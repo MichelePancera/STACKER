@@ -75,7 +75,7 @@ Wherever you ask the AI for something, **How should it work?** offers the same c
 | **Quick** | The Guide has it written, changed or answered at once; STACK checks it, and the practice students try a new question while you look. No plan. Up to 8 questions together. | About a minute | Most things |
 | **Careful** | Everything on this page: a plan, the build, the two students, a review. | 3 to 10 minutes | A question that must be right, or hard to describe |
 | **Small steps** | Like Careful, for the smallest, cheapest models: the assistant fills in one short form, and code writes the rest of the question from it. | The build: under a minute, usually | Simple questions at the lowest cost |
-| **Analyze** | Checks a group of questions and [says](../pages/analysis.md) what is wrong and what is missing, then makes the fixes you choose. | A minute for a few questions | A bank you have, or one from Moodle |
+| **Analyze**, a button on the Overview and on Questions | Checks a group of questions and [says](../pages/analysis.md) what is wrong and what is missing, then makes the fixes you choose. | A minute for a few questions | A bank you have, or one from Moodle |
 
 Under **More…** are **Finest** (for a question that has to be as good as it gets: a stronger AI author, an examiner who types what students would without seeing how it is marked, and an author who mends and improves the question from that; about 6 to 10 minutes and 1 to 1.5 dollars a question), **Ben system (demonstration)**, Ben Davies's toolkit inside STACKER (his planner, author, reviewer and enricher, with his own instructions and checks; STACKER's review, students and bank around them), and any [way of working you made yourself](../tasks/make-your-own-pipeline.md).
 

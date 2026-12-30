@@ -184,11 +184,11 @@ def as_desktop(page):
 def desktop_pipeline(page, base):
     """The Assistants page as the desktop app shows it: each box with its switch, model and effort (faked, as above)."""
     agents = page.request.get(base + "/api/agents").json()["agents"]
-    models = [{"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5", "key": "ANTHROPIC_API_KEY",
+    models = [{"id": "claude-sonnet-5-6", "name": "Claude Sonnet 5.6", "key": "ANTHROPIC_API_KEY",
                "efforts": ["low", "medium", "high"]}]
-    view = {"agents": [{"agent": a["agent"], "name": a["name"], "role": a["role"], "model": "claude-sonnet-5-5",
+    view = {"agents": [{"agent": a["agent"], "name": a["name"], "role": a["role"], "model": "claude-sonnet-5-6",
                         "effort": "medium", "efforts": ["low", "medium", "high"],
-                        "recommended": {"model": "claude-sonnet-5-5", "effort": "medium"},
+                        "recommended": {"model": "claude-sonnet-5-6", "effort": "medium"},
                         "can_switch_off": a["can_switch_off"], "enabled": True, "off_means": a["off_means"]}
                        for a in agents],
             "models": models, "author_enabled": True, "cache_ttl": "5m", "cache_ttls": ["5m", "1h"]}

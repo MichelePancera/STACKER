@@ -11,6 +11,7 @@
  * the batch limits) is folded on the Pipeline page, "For all assistants" (ForAllAssistants below;
  * it was Settings > Assistants until 2026-10-30).
  */
+import { ModelOptions } from "../components/ModelOptions";
 import { useCallback, useEffect, useState } from "react";
 import { settingsApi, type ApiError, type AssistantRow, type AssistantsView, type SettingsView } from "../api";
 import { Button, Icon, useToast } from "../components/ui";
@@ -185,11 +186,8 @@ export function ModelPick({ row, assistants }: { row: AssistantRow; assistants: 
       title={currentOff ? `This model ${currentOff}: choose another, or add the key in Settings › AI keys.`
         : row.model !== row.recommended.model && recommended ? `Recommended: ${recommended}` : undefined}
       onChange={(e) => assistants.change(row.agent, { model: e.target.value })}>
-      {models.map((m) => {
-        const off = assistants.unusable(m.key);
-        // The chosen one stays selectable (it is the value), but says why it won't run.
-        return <option key={m.id} value={m.id} disabled={!!off && m.id !== row.model}>{m.name}{off ? ` (${off})` : ""}</option>;
-      })}
+      {/* The chosen one stays selectable (it is the value), but says why it won't run. */}
+      <ModelOptions models={models} chosen={row.model} off={(m) => assistants.unusable(m.key)} />
     </select>
   );
 }

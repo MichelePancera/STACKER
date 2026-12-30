@@ -22,6 +22,92 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 - Would a STACK expert sign it? Quick and Careful on Sonnet, read line by line
+
+Michele asked for the two pipelines to be tried for quality, on Sonnet, "so that expert stack users are satisfied with the questions".
+Eight requests as a lecturer would write them (`tools/planner_bench/quality_cases.json`: eigenvectors, integration by parts, a linear equation, complex
+roots, Taylor with an error, series, a system with a parameter, a tangent read from a graph), and every question read as fields: the mathematics, what is
+marked wrong though right, what the feedback says, whether a second part follows from the student's own first.
+
+| | passed | each | cost each |
+|---|---|---|---|
+| Quick, Sonnet 5.5 | 8 of 8 | 43 to 109 s | about $0.10 |
+| Quick, Sonnet 5.6 | 8 of 8 | 67 to 153 s | about $0.13 |
+| Careful, Sonnet 5.6 | 8 of 8 | 200 to 300 s | $0.31 to $0.51 |
+
+**Sonnet 5.6 is now the recommended model instead of 5.5.** Same price for a token. On 5.5 a set of right roots written another way scored 0, the tangent question printed the parabola's
+equation it asked the student to read, and one second part didn't follow from the first; 5.6 did none of these, and it names the usual mistake where 5.5 says "check your work". It writes more, so it
+costs a third more. *The other choice*, 5.5 for Quick and 5.6 for Careful, would save three cents and give the worse question to whoever is trying the app for the first time. Grok stays at 4.6: 4.7 hasn't been tried.
+
+**What was wrong was mostly ours**, and is now done by the code:
+
+- *Red marks on a right answer.* A test comparing `[ans2, ans3]` with the swapped pair made STACK print "the entries underlined in red are incorrect" beside "both are
+  correct". A list the question makes of its own boxes is now compared quietly (`quiet_own_lists`, a step on the Pipeline page).
+- *"f'(5) = -6 = -6"*: a step simplified as it is shown. Told as a clumsy writing, not blocking.
+- *A choice whose right option is the same on every variant* is told.
+- *The question's own tests were hard to read*: two pages of conditions about empty boxes, `-1*2+3` in a matrix, the model answer's test there twice. Cleaned.
+- *A PENALTY written on one line* was refused, and cost a round.
+
+**A test for each route that gives part marks.** Four of the eight Careful questions were sent back by their own review for nothing but a missing test, a second build each time. The rule was Michele's (2026-08-11, "never
+one case per end node"), from when a test that failed cost a round. Since October the build writes down what a test gives, so a test can't fail for that. The rule stays, with one exception: one answer
+for each branch giving part marks or follow-through. Tried on five: no route left untested, no round lost, and integration by parts went from "send back" to "approve" on its first build.
+It costs Quick some time (Taylor and the tangent took 44 and 22 seconds more, one run each). *The other choice*, telling the review not to mind, would leave the lecturer with "nobody has seen this route work".
+
+**A crash that only the new model shows.** An assistant that uses all its rounds is asked to finish without its tools, and we took the tools out of the request. Sonnet 5.6 refuses a
+conversation whose tools changed (its thinking is tied to them), so a long review ended in an error. The tools now stay and `tool_choice` says none. Tried for real on Sonnet 5.6 and Haiku 5.5.
+
+**Errors said to a lecturer, not to us.** A refused key said "your .env file", STACK not answering said "docker compose in the stack-api folder": the installed app has neither. They now name the
+page in Settings. A request the model declines has its own words, and its cost is recorded.
+
+Spent: about $6.60, on Sonnet. To repeat it: `tools/quick_bench.py`, and `tools/planner_bench.py --build --review` with the same requests.
+Left: in a system the terms come out as "ky - 15x"; an expert would write the x first.
+
+## 2026-12-30 - What is happening, what it costs, and where to begin: Michele's evening with the app
+
+Michele used the app for an evening and wrote down what got in the way. Most of it was one fault seen from several sides: the app knew
+something and didn't show it.
+
+**Add to bank let nobody go.** The window stayed until GitHub had answered, about half a minute. Two changes. The bank's half: the draft was copied twice
+and GitHub visited about seven times, one after the other; now one fetch, everything put together here, and one push that moves the draft, the bank and
+the issues at once, or none of them. The page's half: the window closes at once and a small box in the corner of every page says it is on its way, that it is
+in, or why not (`work/adding.ts`, `work/AddingTray.tsx`). *The other choice* was to say "it is in your bank" as soon as this computer had it, and push later.
+Refused: a colleague's push in between would make that sentence false after the person had believed it.
+This reverses yesterday's choice to hold the person on the page until it was in: the reason then was that a refusal would be told to nobody, and the box now tells it.
+
+**Improve has a page of its own** (`work/ImproveView.tsx`). It had been the analysis's page with some parts hidden, and it wasn't clear what to press when. Now the four steps
+stand at the top, one filled button at each, the question is beside the list, and **Before** and **After** switch it on the same variant. When the difference can't be seen
+there, because it is in the marking, the page says so and how to see it. "What if I improve twice without saving?": each improvement is on the draft as soon as it is made, and Look
+again starts from it.
+
+**Analyze is a button**, on the Overview and on Questions, that asks which: the whole bank, a category, a quiz, the ticked ones. It had been a way of working, beside Quick
+and Careful, though it makes no question. While it runs, a square for each question takes its colour as it is checked, and the parts of the report hold their place.
+
+**The model and what it costs are in the top bar.** One press changes the model of every assistant, from its next answer, in the open conversation too. A model for each stays on the
+Assistants page. The cost is read from this computer's own journal of calls (`spent_by_day`, only the lines added since the last look), not from the provider: none
+tells an app what a key has spent. The panel says so.
+
+**Several questions at once are easy to miss.** "Not very clear that creating a batch of questions is even a thing or how." The four ways to start are cards with a line each on + New
+question, three of them stand under the Overview's box, and an arrow beside + New question goes straight to each. *Renaming the button* to "New questions" was the other choice: most
+people come for one.
+
+**Colour means something, the same thing everywhere.** The page looked flat. Violet: the AI is at work, or does it. Amber: it waits for you. Copper: not saved yet. Blue: a draft.
+Green: in your bank, or right. Teal: STACK, and what you press. Always with a word beside it, for whoever doesn't see the difference. The top bar is deep petrol in both themes, so the page under it
+reads as the work; cards stand a little off a slightly darker ground. "Not saved yet" was violet and moved to copper to leave violet to the AI.
+`tools/contrast_check.py` measures the new pairs too.
+
+Smaller: the whole form is what opens for editing, and Settings › Display changes that; an open chat stays open when an assistant moves the page; **Bring one in**, on the Assistants page, says that
+sharing pipelines is in the works, since nobody has such a file yet.
+
+**A question filed under another's name.** The browser test failed twice at the same place and passed when repeated alone, which looked like a slow computer. It wasn't: whoever pressed Make the question
+before the last chat's history had been read got the new question inside the last one's conversation, so Past conversations never named it. The server is now asked at that moment
+whether the last one has ended. The test holds the history back, so it happens every time without the fix.
+
+**Models to choose from.** Claude Fable 5.2, GPT-6.3 Astra and Grok 4.7 directly; through OpenRouter also Gemini 4 Carbon, Gemini Helium, Mistral 5 Flash, Kimi K3.2 Flash, GLM-5.4, DeepSeek V4.1 Flash
+1214 and Qwen4 35B. The lists are grouped by whose key a model runs on, with its price beside it, and the ones a newer model replaces are together at the end. **None of the new ones has been tried here**: prices, efforts and tool calls are from the makers' pages and OpenRouter's list, read that day.
+
+**Small steps on seven plans it had never seen** (Haiku, B67 to B73, $0.045): all seven passed STACK's checks in the end, three at the first try, the others after two or three rounds; 18 to 95
+seconds. Read by hand, line by line: no error in the mathematics or the marking; two are awkwardly worded. One round was lost to "non-zero integer -7..7", a range written in words, which the form now reads.
+
 ## 2026-12-29 - The first quarter hour, on an empty computer
 
 Every tester so far had met an app already set up, with banks and an AI key. The first people outside IDEMS will not. T30 opens the desktop app's own

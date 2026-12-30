@@ -22,7 +22,8 @@ def test_a_form_reads_and_becomes_a_whole_question():
 
 
 @pytest.mark.parametrize("written, items", [
-    ("1..5", 5), ("-5..5 not 0", 10), ("-5..5 (not 0)", 10), ("one of 2, 3, 5", 3), ("one of -2..-1, 1..2", 4),
+    ("non-zero integer -7..7", 14), ("a nonzero integer from -3 to 3", 6), ("non-zero integers between -3 and 3", 6),
+    ("positive integer 1..4", 4), ("1..5", 5), ("-5..5 not 0", 10), ("-5..5 (not 0)", 10), ("one of 2, 3, 5", 3), ("one of -2..-1, 1..2", 4),
     ("10..100 integer", 91), ("90..99 %", 10), ("1..10 integer (µF)", 10), ("1e-6..9e-6 step 1e-6", 9), ("1000..10000", 901),
     ("0.1..0.5 step 0.1", 5), ("matrix 2x2 of 1..3", 3)])
 def test_the_ways_a_value_is_written(written, items):

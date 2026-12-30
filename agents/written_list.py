@@ -8,11 +8,13 @@ CONTRACT. WrittenList(file, called) keeps its lines in `file`, in the run's own 
   of its own, and answers what its line says when it is done; it raises ValueError in words when it can't. A line
   already there with the same key starts over. RuntimeError when the ones before are still being written.
 - stop(run): the ones being written are finished, no other is started. alive(run).
-- keep(folder, **said): beside the lines, such as the draft's branch. view(run, folder) -> {"running", "branch", "items"}.
+- keep(folder, **said): beside the lines, such as the draft's branch. view(run, folder) -> {"running", "branch",
+  "started", "items"}.
 """
 
 import contextvars
 import dataclasses
+import datetime
 import json
 import os
 import threading
@@ -85,13 +87,14 @@ class WrittenList:
             if state in (WAITING, WRITING) and not going:
                 state, item = FAILED, {**item, "said": "It was stopped before it was done."}
             items.append({**item, "state": state, "said": self._doing.get((run, item["key"]), "") if state == WRITING else item["said"]})
-        return {"running": going, "branch": kept["branch"], "items": items}
+        return {"running": going, "branch": kept["branch"], "started": kept.get("started", ""), "items": items}
 
     def start(self, run: str, folder: str, items: list, work: Callable[[dict], dict]) -> None:
         with self._lock:
             if self.alive(run):
                 raise RuntimeError("The ones chosen before are still being written.")
             kept, keys = self.read(folder), {item["key"] for item in items}
+            kept["started"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")   # the page counts from here
             kept["items"] = [one for one in kept["items"] if one["key"] not in keys] + [
                 {"checked": [], **item, "state": WAITING, "said": ""} for item in items]
             self._write(folder, kept)

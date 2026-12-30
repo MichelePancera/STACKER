@@ -8,6 +8,7 @@
  * when a build could run it: the server reads it back, and its reason shows by what was changed. Save as a file and
  * Bring one in carry a pipeline to another computer or person.
  */
+import { ModelOptions } from "../components/ModelOptions";
 import { useRef, useState, type ChangeEvent } from "react";
 import { ApiError, pipelineApi, type AssistantModel, type PipelineChange, type OwnReader, type PipelineOption, type PipelineSetting, type PipelineView } from "../api";
 import { LIGHTNING, pickMode, pickedMode } from "../components/Modes";
@@ -87,11 +88,13 @@ export function PipelineActions({ pipeline, inUse, using, use, opened, removed }
   );
 }
 
-/* Bring one in: a pipeline somebody saved as a file. It isn't used until the person says so. */
+/* Bring one in: a pipeline somebody saved as a file. It isn't used until the person says so. Said to be in the works: nobody
+   has such a file yet but who saved one here (Michele, 2026-12-30: "no one has one in our format"). */
 export function BringIn({ opened }: { opened: (name: string) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState("");
   const picked = (e: ChangeEvent<HTMLInputElement>) => {
     const chosen = e.target.files?.[0];
@@ -102,12 +105,22 @@ export function BringIn({ opened }: { opened: (name: string) => void }) {
     chosen.text().then((text) => pipelineApi.bringIn(text)).then((made) => {
       toast(`${made.title} is here. ${made.left_out || "Look at it, then use it."}`, true);
       opened(made.name);
-    }).catch((e: ApiError) => setProblem(e.detail)).finally(() => setBusy(false));
+    }).catch((e: ApiError) => setProblem(e.detail)).finally(() => { setBusy(false); setAsking(false); });
   };
   return (
     <span className="pipe-bring">
-      <Button size="sm" kind="quiet" icon="upload" loading={busy} onClick={() => file.current?.click()}
-        title="A pipeline saved as a file, from another computer or person">Bring one in…</Button>
+      <Button size="sm" kind="quiet" icon="upload" onClick={() => setAsking(true)}>Bring one in…</Button>
+      <span className="in-works">In the works</span>
+      {asking ? (
+        <Dialog title="Bring in somebody's way of working" onClose={() => setAsking(false)}
+          foot={<><Button onClick={() => setAsking(false)}>Close</Button>
+            <Button icon="upload" loading={busy} loadingLabel="Opening…" onClick={() => file.current?.click()}>Open a saved file</Button></>}>
+          <div className="stack-s">
+            <p><span className="in-works">In the works</span> You will choose here from pipelines that colleagues and other groups share. There is no such list yet.</p>
+            <p>What works today: a pipeline saved from this app, with <b>Save as a file</b> on a copy of your own, opens here or on a colleague's computer. No other kind of file does.</p>
+          </div>
+        </Dialog>
+      ) : null}
       <input ref={file} type="file" accept=".json,application/json" aria-label="A pipeline saved as a file" hidden onChange={picked} />
       {problem ? <span className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></span> : null}
     </span>
@@ -158,7 +171,7 @@ export function OwnPicks({ agent, name, canSwitchOff, pipeline, models, assistan
         <select className="select input--sm" aria-label={`${name}: model in this pipeline`} value={own.model ?? ""}
           onChange={(e) => set({ model: e.target.value || null })}>
           <option value="">Model: as usual{usual ? ` (${assistants.modelName(usual.model)})` : ""}</option>
-          {models.map((m) => <option key={m.id} value={m.id} disabled={!m.ready && m.id !== own.model}>{m.name}{m.ready ? "" : " (no key yet)"}</option>)}
+          <ModelOptions models={models} chosen={own.model ?? undefined} off={(m) => (m.ready ? "" : "no key yet")} />
         </select>
         {efforts.length ? (
           <select className="select input--sm" aria-label={`${name}: thinking effort in this pipeline`} value={own.effort ?? ""}

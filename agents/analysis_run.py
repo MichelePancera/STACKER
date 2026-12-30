@@ -23,6 +23,7 @@ THE CONTRACT
 
 import contextlib
 import contextvars
+import datetime
 import os
 import re
 import threading
@@ -90,6 +91,9 @@ def go(run: str, ai: Optional[bool] = None) -> None:
     with _lock:
         if alive(run):
             return
+        state = _state(folder)
+        state["started"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")   # the page counts from here
+        write_json(os.path.join(folder, _STATE_FILE), state)
         stop_event = _stops[run] = threading.Event()
         context = contextvars.copy_context()
         thread = _threads[run] = threading.Thread(target=context.run, args=(_all, run, folder, stop_event), daemon=True)
@@ -377,7 +381,7 @@ def view(run: str) -> dict:
     shown = {
         "improve": improving and {"plans": [{"path": p, "name": titles.get(p, p), "state": how} for p, how in improving["plans"].items()],
                                   "drafts": improving["drafts"]},
-        "run": run, "bank": info["name"], "only": info.get("only") or [], "created": info["created"],
+        "run": run, "bank": info["name"], "only": info.get("only") or [], "created": info["created"], "started": state.get("started", ""),
         "total": len(info["questions"]), "checked": len(results), "unchecked": unchecked,
         "read": len(bank_analysis._jsonl(os.path.join(folder, "review.jsonl"))),
         "many_variants": many, "variants_left": len(bank_analysis.left_to_try(info, results)),

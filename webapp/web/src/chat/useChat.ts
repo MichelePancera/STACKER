@@ -35,8 +35,9 @@ export interface ChatState {
   /* The conversation's id, made now when there is none yet (free). */
   ensure: () => Promise<string>;
   /* Where a new question with the AI goes: this conversation, or a fresh one when a Planner (or the
-     orchestrator) is in it, which goes on and stays in the top bar's list (issue #38). */
-  forNewWork: () => Promise<string>;
+     orchestrator) is in it, which goes on and stays in the top bar's list (issue #38). `another`: the work isn't
+     this conversation's own question, so one that has ended stays behind too. */
+  forNewWork: (another?: boolean) => Promise<string>;
   /* A page started a sitting in this conversation (New question, Start working on this). */
   adopt: (sittingId: string) => void;
   /* Start a fresh conversation; answers why not in words, or null. */
@@ -62,6 +63,8 @@ export interface ChatState {
    */
   compose: (to?: ComposeTo) => string | null;
   composeAsked: number;
+  /* Just before an assistant moves the screen to `address`: a chat that is open stays open there. */
+  bringAlong: (address: string) => void;
   /* What the tab's conversation is about (chat/subject.ts), and whether a sitting of it is running or waiting for you. */
   subject: Subject;
   live: boolean;

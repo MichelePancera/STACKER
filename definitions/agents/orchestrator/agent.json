@@ -2,7 +2,7 @@
   "title": "Coordinator",
   "role": "runs an issue with several questions as a batch: one Planner for each",
   "order": 2,
-  "default": {"model": "claude-sonnet-5-5", "effort": "low"},
+  "default": {"model": "claude-sonnet-5-6", "effort": "low"},
   "xai_only": {"model": "grok-4.6", "effort": "low"},
   "can_switch_off": true,
   "off_means": "the Guide hands over one question at a time, as before; a batch's page still runs by hand",

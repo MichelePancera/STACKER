@@ -4,9 +4,9 @@ page: analysis
 ---
 # An analysis
 
-An analysis looks at many questions together and says how they stand, then puts right what you choose. Start one from [the Overview](overview.md): pick **Analyze**, choose the whole [bank](../glossary.md#bank) or one [category](../glossary.md#category), press **Analyze**. Questions you [bring in from Moodle](questions.md) are checked on STACK as they arrive, for free, unless you untick **Then analyze them**. You can also ask in the chat: "is this bank any good?".
+An analysis looks at many questions together and says how they stand, then puts right what you choose. Press **Analyze** on [the Overview](overview.md) or on [the bank's questions](questions.md) and choose which: the whole [bank](../glossary.md#bank), one [category](../glossary.md#category), one [quiz](quizzes.md), or the questions you ticked in the list. Questions you [bring in from Moodle](questions.md) are checked on STACK as they arrive, for free, unless you untick **Then analyze them**. You can also ask in the chat: "is this bank any good?".
 
-The page fills in while the work goes on. You can leave it and come back: the Overview lists your earlier analyses under **Analyze**.
+The page fills in while the work goes on: a violet band says what is happening now and for how long, a small square stands for each question and takes its colour when it is checked, and the parts of the report still to come hold their place. You can leave it and come back: **Analyze** lists your earlier ones.
 
 ![An analysis: how far it is, a bar that says how many questions are to fix, to judge or could be better, and the findings under it, each with a box to tick.](../assets/screens/analysis.png)
 
@@ -38,11 +38,14 @@ The page fills in while the work goes on. You can leave it and come back: the Ov
 
 ## Improve: one question, or a few
 
-**Improve**, on [a question's page](question.md), on its draft or on the questions you ticked in [the list](questions.md), opens this same page about those questions only. It reads each as it stands now: its draft when it has one, else the bank's version.
+**Improve**, on [a question's page](question.md), on its draft or on the questions you ticked in [the list](questions.md), opens a page about those questions only, with the question beside it as students see it. It reads each as it stands now: its draft when it has one, else the bank's version. The four steps are at the top: **Look**, **Choose**, **Improve**, **See and add**.
 
 1. STACK checks it, on every random variant, and the AI types the answers a student might give, right and wrong. For one question this takes less than half a minute.
 2. What could be better is listed, already ticked. Untick what you don't want: it stays exactly as it is. An idea for a question that already works well is listed without a tick. When there is nothing, it says "It works well: nothing needs changing."
-3. **Improve it** makes the ticked changes, and only those. The question itself, its words, its numbers and its right answer, stays as it is unless you tick something that asks to change it: those lines come unticked and say so. The changes come as a draft, with **What changed** under it, and a line in amber if the question itself changed all the same; your bank stays as it is until you add it.
+3. **Improve it** makes the ticked changes, and only those. The question itself, its words, its numbers and its right answer, stays as it is unless you tick something that asks to change it: those lines come unticked and say so. It takes one to three minutes, and you can leave the page.
+4. You see the result. **Before** and **After** switch the question beside it between the two, on the same variant; when the page looks the same, it says so: the difference is in the marking, and shows when you type the same answer in both. **What changed** shows the lines, with one in amber if the question itself changed all the same. It is saved on a draft: your bank stays as it is until **Add to bank**.
+
+**Improving twice.** Every improvement is on the draft as soon as it is made, so **Look again** starts from there and nothing is lost. What you left out waits under **Not changed**: tick it to have it done too. **Edit** opens the draft to change it by hand, and **Discard** throws it away.
 
 **The plan.** A question made with Quick, or brought in from Moodle, has no [plan](../glossary.md#plan). **Write its plan** is ticked for it: one is written from the question as it is after the changes, and saved with it. From then on you can carry on with it as with a Careful question. A question that has a plan gets it brought up to date with what changed.
 

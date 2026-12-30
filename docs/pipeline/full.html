@@ -368,7 +368,7 @@ footer{border-top:1px solid var(--line);padding-top:1.4rem;font-size:.86rem;colo
     <div class="rail">
       <div class="st t agent dim-able"><span class="n">3</span><h4>The Author writes the question as fields</h4>
         <p>Never XML: it writes the fields (text, variables, inputs, PRTs, qtests) or a JSON diff on the existing fields, plus any <code>DEVIATIONS:</code> from the plan. It can read documentation (<code>read_reference_file</code>) and the issue (<code>read_issue</code>). Round 1's sheets stay in the cached block, unchanged, for every round.</p></div>
-      <div class="side">Model: Sonnet 5.5, low effort. Instructions ~12,950 characters (cap 13,000). Gets the rule layers.</div>
+      <div class="side">Model: Sonnet 5.6, low effort. Instructions ~12,950 characters (cap 13,000). Gets the rule layers.</div>
       <div class="gap"></div><div></div>
       <div class="st t code dim-able"><span class="n">4</span><h4>Reading the reply</h4>
         <p>It must be a fields block or a valid diff; an empty diff when there is an error to fix is refused; the diff is applied (<code>edit_apply</code>), and a piece that can't be found comes back with the nearest matching text.</p></div>
@@ -561,16 +561,16 @@ footer{border-top:1px solid var(--line);padding-top:1.4rem;font-size:.86rem;colo
     <p class="note">Today's default models (<code>agent_settings.RECOMMENDED</code>). With only an xAI key, another set is used: Grok 4.6, and Grok 4.20 non-reasoning for the Retriever.</p>
   </header>
   <div class="agents">
-    <div class="ag t agent dim-able"><h3>Concierge</h3><span class="model">Sonnet 5.5 · low effort</span>
+    <div class="ag t agent dim-able"><h3>Concierge</h3><span class="model">Sonnet 5.6 · low effort</span>
       <p>The way in, knowledge of the banks, issues and branches, handoff to the Planner; the person comes back to it after each question.</p>
       <div class="sub">Parts</div><ul><li>1_job · 2_talk · 3_remembering_and_reporting</li></ul></div>
-    <div class="ag t agent dim-able"><h3>Planner</h3><span class="model">Sonnet 5.5 · medium effort</span>
+    <div class="ag t agent dim-able"><h3>Planner</h3><span class="model">Sonnet 5.6 · medium effort</span>
       <p>Teaching: the plan with the person, then the critic's review of the draft. Writes no XML. Can't be switched off: every decision runs through it.</p>
       <div class="sub">Parts</div><ul><li>1_job · 2_teaching_choices · 3_talk · 4_STACK</li><li>5_remembering_and_reporting · 6_reference · 7_review</li></ul></div>
     <div class="ag t agent dim-able"><h3>Retriever</h3><span class="model">Haiku 5.5 · low effort</span>
       <p>Picks the few STACK sheets this question needs (the rest stay out). Two modes: planning, and fixing after an error. One tool: <code>select_sheets</code>.</p>
       <div class="sub">Parts</div><ul><li>1_job</li></ul></div>
-    <div class="ag t agent dim-able"><h3>Author</h3><span class="model">Sonnet 5.5 · low effort</span>
+    <div class="ag t agent dim-able"><h3>Author</h3><span class="model">Sonnet 5.6 · low effort</span>
       <p>Writes the whole question as fields, grading included. Can be switched off: then the existing draft is only re-checked.</p>
       <div class="sub">Parts</div><ul><li>1_job · 2_worked_example · 3_teaching_choices · 4_writing_style</li><li>5_STACK: question_text · question_variables · inputs · grading · tests</li><li>6_reply (the reply form, which used to be hidden in the code)</li></ul></div>
   </div>
@@ -587,7 +587,7 @@ footer{border-top:1px solid var(--line);padding-top:1.4rem;font-size:.86rem;colo
       <ul>
         <li><code>backend_router</code>: on every call, picks the backend for the model set at that moment; times it, records the cost, emits the "cost" event.</li>
         <li><code>backend.py</code> (Anthropic) and <code>openai_backend.py</code> (xAI Grok, DeepSeek, OpenRouter).</li>
-        <li><code>model_registry</code>: Claude (Opus 5.5 / 4.8, Sonnet 5.5 / 5, Haiku 5.5 / 4.5), Grok 4.6, Grok 4.20, DeepSeek V4 Pro, 4 OpenRouter models, self-hosted Qwen.</li>
+        <li><code>model_registry</code>: Claude (Fable 5.2, Opus 5.6 / 5.5 / 4.8, Sonnet 5.6 / 5.5 / 5, Haiku 5.5 / 4.5), Grok 4.6, Grok 4.20, DeepSeek V4 Pro, 4 OpenRouter models, self-hosted Qwen.</li>
         <li><code>replay_backend</code>: records a run once (billed) and replays it for free.</li>
       </ul></div>
     <div class="box t git dim-able"><span class="tag">Banks</span><h3>One GitHub repo per bank</h3>

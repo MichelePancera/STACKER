@@ -294,7 +294,7 @@ def test_a_key_that_works_is_kept_and_puts_every_assistant_on_its_provider(clien
     assert os.environ["ANTHROPIC_API_KEY"] == "good-key"
     view = client.get("/api/settings").json()
     assert view["ai"]["providers"][0]["saved"] is True
-    assert view["ai"]["setup"]["planner"]["model"] == "claude-sonnet-5-5"   # one provider is enough
+    assert view["ai"]["setup"]["planner"]["model"] == "claude-sonnet-5-6"   # one provider is enough
     assert checker.seen == [("anthropic", "good-key")]
 
 
@@ -1054,3 +1054,44 @@ def test_publish_says_when_the_name_is_in_use_and_refuses_a_bank_on_github(clien
     client.post("/api/settings/banks", json={"path": folder, "name": "Online"})
     assert client.post("/api/settings/banks/Online/publish", json={"owner": "someone", "repo": "x"}).status_code == 409
     assert client.post("/api/settings/banks/Mine/publish", json={"owner": "some one", "repo": "x"}).status_code == 422
+
+
+def test_one_model_for_every_assistant_reaches_the_conversations_open_now(client, monkeypatch):
+    """The model chip in the top bar (Michele, 2026-12-30): kept as Settings keeps it, and used from the next answer."""
+    from types import SimpleNamespace
+    from agents import agent_settings
+    from agents.agent_settings import AGENT_NAMES, LiveSettings
+    open_now = SimpleNamespace(settings=LiveSettings(agent_settings.RECOMMENDED))
+    monkeypatch.setattr(client.app.state.host, "open_sessions", lambda: [open_now])
+    assert client.put("/api/settings/model", json={"model": "claude-haiku-5-5"}).status_code == 200
+    kept = client.get("/api/settings/assistants").json()
+    assert {open_now.settings.get(name).model for name in AGENT_NAMES} == {"claude-haiku-5-5"}
+    assert "claude-haiku-5-5" in json.dumps(kept)
+    assert client.put("/api/settings/model", json={"model": "no-such-model"}).status_code == 422
+
+
+def test_the_top_bar_s_spending_reads_only_what_is_new(client, tmp_path, monkeypatch):
+    import datetime
+    from agents import pipeline_usage_log as log
+    today, journal = datetime.date.today().isoformat(), tmp_path / "usage.csv"
+    monkeypatch.setattr(log, "JOURNAL_PATH", str(journal))
+    assert client.get("/api/settings/spending").json() == {"today": 0, "month": 0}
+    journal.write_text(f"timestamp,cost_usd\n2020-01-01T10:00:00,5\n{today}T10:00:00,0.25\n", encoding="utf-8")
+    assert client.get("/api/settings/spending").json()["today"] == 0.25
+    with open(journal, "a", encoding="utf-8") as f:
+        f.write(f"{today}T10:01:00,0.5\n{today}T10:02:00,9")          # the last line is still being written
+    assert client.get("/api/settings/spending").json() == {"today": 0.75, "month": 0.75}
+
+
+def test_the_list_of_models_shows_whose_key_the_price_and_the_earlier_ones_apart(client):
+    """Michele, 2026-12-30: many makers to choose from, and still a list one can read."""
+    from agents import agent_settings
+    from webapp.server import model_list
+    models = {m["id"]: m for m in client.get("/api/settings/assistants").json()["models"]}
+    assert models["claude-fable-5-2"]["group"] == "Anthropic" and models["claude-fable-5-2"]["price"] == [8.0, 40.0]
+    assert models["gpt-6.3-astra"]["group"] == "OpenAI" and models["grok-4.7"]["group"] == "xAI"
+    assert models["gemini-helium"]["group"].startswith("OpenRouter")
+    assert models["claude-opus-4-8"]["group"] == model_list.EARLIER
+    for keys in (agent_settings.RECOMMENDED, agent_settings.XAI_ONLY, agent_settings.OPENAI_ONLY, agent_settings.OPENROUTER_ONLY):
+        for setting in keys.values():
+            assert models[setting.model]["group"] != model_list.EARLIER, f"{setting.model} is recommended, and shown as an earlier one"

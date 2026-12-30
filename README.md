@@ -59,9 +59,9 @@ Each collaborator uses **their own** AI-provider API keys (step 5, `.env`, gitig
 >
 > | Provider | Models | Key in `.env` |
 > |----------|--------|---------------|
-> | **Anthropic** | Claude: Sonnet 5.5 for most assistants, Haiku 5.5 for the small jobs; Opus to choose | `ANTHROPIC_API_KEY` |
-> | **xAI** | Grok 4.6, and Grok 4.20 (no reasoning) for the small jobs | `XAI_API_KEY` |
-> | **OpenAI** | GPT-6.2 Sol; GPT-6.2 Astra to choose | `OPENAI_API_KEY` |
+> | **Anthropic** | Claude: Sonnet 5.6 for most assistants, Haiku 5.5 for the small jobs; Opus 5.6 and Fable 5.2 to choose | `ANTHROPIC_API_KEY` |
+> | **xAI** | Grok 4.6, and Grok 4.20 (no reasoning) for the small jobs; Grok 4.7 to choose | `XAI_API_KEY` |
+> | **OpenAI** | GPT-6.2 Sol; GPT-6.3 Astra to choose | `OPENAI_API_KEY` |
 > | **OpenRouter** (hosted) | GPT-6.2 Sol, with GLM-5.3 Flash for the Reference picker; many others to choose, open models among them. See [Open models through OpenRouter](#open-models-through-openrouter) | `OPENROUTER_API_KEY` |
 > | **DeepSeek** | DeepSeek V4 Pro, only if you choose it for an assistant | `DEEPSEEK_API_KEY` |
 > | **Your own server** (open weights) | Qwen3 30B-A3B, Apache-2.0, see [Running the open Qwen model](#running-the-open-qwen-model) | `QWEN_BASE_URL` (no key needed) |
@@ -92,7 +92,7 @@ gh auth status     # should show your account, with no warnings
 
 All git/GitHub operations in this codebase shell out to `git`/`gh` directly (see `agents/question_bank.py`) rather than using a Python library — deliberately, so every operation is one you could also run by hand. That does mean both tools genuinely have to be installed and authenticated; there's no fallback path.
 
-> **On cost:** every message to an assistant is billed by the provider it runs on. To try the pages without any of that, use the stand-in server (step 7). Measured in November 2026, one question from plan to first review (the build, the checks and the two simulated students included) cost about 3–5 cents with every assistant on Claude Haiku 5.5, and about 28 cents with Claude Sonnet 5.5 as Planner and author (only three questions measured). Fixing and building again after the review adds to it, so take it as an order of magnitude. Each run's cost is written to your local `experiments/pipeline_usage_log.csv`. Set a spend limit on your API key before your first run if that matters to you.
+> **On cost:** every message to an assistant is billed by the provider it runs on. To try the pages without any of that, use the stand-in server (step 7). Measured in November 2026, one question from plan to first review (the build, the checks and the two simulated students included) cost about 3–5 cents with every assistant on Claude Haiku 5.5, and 30 to 50 cents with Claude Sonnet 5.6 as Planner and author (eight questions, December 2026; in Quick, without a plan or a review, 10 to 30 cents). Fixing and building again after the review adds to it, so take it as an order of magnitude. Each run's cost is written to your local `experiments/pipeline_usage_log.csv`. Set a spend limit on your API key before your first run if that matters to you.
 
 ### 2. Clone this repo and install Python dependencies
 

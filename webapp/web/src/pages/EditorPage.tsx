@@ -38,7 +38,7 @@ import { verbLabel } from "../components/nextActions";
 import { BackLink, Badge, Button, Dialog, ErrorCard, Icon, MenuButton, Road, useToast, type RoadEnd } from "../components/ui";
 import { editReducer, isChanged, nameIn, sectionsOf, type Box, type EditAction } from "../editor/editState";
 import { BroughtBackLine } from "../editor/BroughtBack";
-import { useKeptEdits } from "../editor/keptEdits";
+import { handOverEdits, useKeptEdits } from "../editor/keptEdits";
 import { EditorSection } from "../editor/EditorSection";
 import { formChangesSettled } from "../editor/forms";
 import { CodeBox, CommitInput, CommitTextarea, Field, ReadOnly } from "../editor/fields";
@@ -306,18 +306,14 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const [sending, setSending] = useState(false);
   // Any way out with unsaved changes asks first; the boxes are read at the moment of the move
   // (boxesNow), so a save or "Throw them away" just before it lets it through.
-  const guard = useLeaveGuard(() => boxesNow.current.some(isChanged) || shortNow.current);
-  /* Another page asked for while the question is being added: it was told "this question isn't saved" (tester T30,
-     2026-12-29). The move waits, and goes on by itself once the question is in. */
-  const [adding, setAdding] = useState(false);
+  /* While the question is being added the page can be left: it goes on by itself (work/adding.ts), and what was typed is kept
+     on this computer until it is in, so a refusal loses nothing. */
+  const adding = useRef(false);
+  const guard = useLeaveGuard(() => !adding.current && (boxesNow.current.some(isChanged) || shortNow.current));
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   const guardNow = useRef(guard);
   useLayoutEffect(() => { guardNow.current = guard; });
-  const goOn = () => {
-    if (!guardNow.current.asking) return false;
-    toast("In your bank now.", true);
-    guardNow.current.leave();
-    return true;
-  };
 
   // Back where you came from: a step back through the history (the page comes back as it was
   // left), else its address; opened by address, the question (or, for a new one, your questions).
@@ -368,7 +364,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         // Its draft exists now: carry on in that draft's own editor.
         guard.letGo();
         rememberName(pathNow.current, title);
-        navigate(short ? draftHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true });
+        const more = handOverEdits(`${bank}|${pathNow.current}`, boxesNow.current);
+        navigate(short && !more ? draftHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true });
         return;
       }
       readVersions();
@@ -393,7 +390,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     if (blank) {
       rememberAdded(bank, [pathNow.current]);
       await settle(seq, sent).catch(() => {});   // so the page doesn't say "not saved yet" while the next one loads
-      if (goOn()) return;
+      if (gone.current) return;
+      const more = handOverEdits(`${bank}|${pathNow.current}`, boxesNow.current);
       // In the bank now as version 1: on to its own editor, as a save does (this address would
       // start a new blank question on a reload), where the Next bar shows.
       setJustAdded(true);
@@ -402,11 +400,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       rememberName(pathNow.current, title);
       // From the short form, the question as students see it: a tester who had written two lines landed on 22 of
       // Maxima and wondered whether it was saved (2026-12-29). From all the fields, those fields.
-      navigate(short ? questionHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true, state: { added: 1 } satisfies Arrived });
+      navigate(short && !more ? questionHref(bank, pathNow.current) : editHref(bank, pathNow.current), { replace: true, state: { added: 1 } satisfies Arrived });
       return;
     }
+    if (gone.current) return;
     await settle(seq, sent);
-    if (goOn()) return;
     setOnDraft(false);
     const listed = await readVersions();
     setAddedNumber(listed?.filter((v) => !v.draft).length ?? inBank + 1);
@@ -594,7 +592,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               setDescriptionChecks(descriptionChecksOf(result));
               afterAdded(result.seq, sentForAdd.current);
             }}
-            onAdding={setAdding} onRefused={addRefused} />
+            onAdding={(now) => { adding.current = now; }} onRefused={addRefused} />
         ),
         send_to_planner: (
           <Button kind="primary" icon="chat" loading={sending} loadingLabel="Sending…" disabled={!!sendReason}
@@ -845,11 +843,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         </Keep>
       ) : null}
 
-      {guard.asking && (adding || busy === "add") ? (
-        <Dialog title="Adding it to your bank" onClose={guard.stay} foot={<Button onClick={guard.stay}>Stay here</Button>}>
-          <p className="row-s"><span className="spinner" aria-hidden="true" /> A few seconds: then you go on where you were going.</p>
-        </Dialog>
-      ) : guard.asking ? (
+      {guard.asking ? (
         <Dialog title={short ? "This question isn't saved" : changes === 1 ? "You have 1 unsaved change" : `You have ${changes} unsaved changes`} onClose={guard.stay}
           foot={<>
             <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); kept.forget(); guard.leave(); }}>{short ? "Throw it away" : "Throw them away"}</Button>

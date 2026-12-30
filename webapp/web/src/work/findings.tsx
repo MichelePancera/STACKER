@@ -1,0 +1,93 @@
+/*
+ * What an analysis and an Improve both show of a question: what was found, to tick or not, and the steps of the look
+ * (pages/AnalysisPage.tsx, work/ImproveView.tsx).
+ */
+import type { ReactNode } from "react";
+import type { AnalysisFinding, AnalysisPart, AnalysisQuestion, AnalysisTried, AnalysisView } from "../api";
+import { inline } from "../chat/ChatPanel";
+import { Button, Icon } from "../components/ui";
+
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+export const PART_WORDS: Record<AnalysisPart["id"], string> = {
+  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Groups reviewed", missing: "What is missing", teaching: "Studied as teaching",
+};
+/* The parts in the order they tend to end, for the eye; making the groups and reviewing them is one step to the person. */
+const STEPS: AnalysisPart["id"][] = ["check", "groups", "group_review", "missing", "reading", "teaching", "variants"];
+/* What a question's row can do, shared by the two ways of listing. */
+export interface Acts {
+  bank: string; run: string; busy: string; open: string; setOpen: (path: string) => void;
+  choose: (finding: string, path: string, on: boolean, fine?: boolean) => void;
+  improve: AnalysisView["improve"];
+}
+
+/* Settled: put right in the draft, or fine as the person says. */
+export const isSettled = (q: AnalysisQuestion) => q.decision === "fixed" || q.decision === "skipped";
+export const isOpen = (f: AnalysisFinding) => f.questions.some((q) => !isSettled(q));
+
+export function stepsOf(view: AnalysisView): AnalysisPart[] {
+  const byId = new Map(view.parts.map((p) => [p.id, p]));
+  const review = byId.get("group_review");
+  if (byId.get("groups")?.state === "done" && review) byId.delete("groups"); else if (review) byId.delete("group_review");
+  return STEPS.map((id) => byId.get(id)).filter((p): p is AnalysisPart => !!p);
+}
+
+export function Part({ part, view }: { part: AnalysisPart; view: AnalysisView }) {
+  const count = view.total === 1 ? "" : part.id === "check" ? ` ${view.checked} of ${view.total}` : part.id === "variants" && part.state !== "waiting" ? ` ${view.many_variants - view.variants_left} of ${view.many_variants}`
+    : part.id === "reading" && view.read ? ` ${view.read} of ${view.total}` : "";
+  return (
+    <li className={`an-part an-part--${part.state}`}>
+      {part.state === "running" ? <span className="pulse pulse--live" aria-hidden="true" /> : part.state === "done" ? <Icon name="check" /> : part.state === "failed" ? <Icon name="alert" /> : <span className="an-dot" aria-hidden="true" />}
+      <span>{PART_WORDS[part.id]}{count}<span className="sr-only"> ({part.state})</span>{part.state === "stopped" ? " (stopped)" : ""}</span>
+    </li>
+  );
+}
+
+/* What is going on at this moment, a line for each part at work: a page that only says "running" reads as stuck. */
+export function Now({ view }: { view: AnalysisView }) {
+  const at = (id: AnalysisPart["id"]) => view.parts.find((p) => p.id === id)?.state === "running";
+  const names = view.now.slice(0, 3).join(", ") + (view.now.length > 3 ? ` and ${view.now.length - 3} more` : "");
+  const lines = [
+    at("check") && (names ? `STACK is typing the model answers and the usual slips into ${names}.` : "STACK is starting on the questions."),
+    at("variants") && `STACK is going through every random variant${names ? ` of ${names}` : ""}. What you see above holds for the first few.`,
+    at("groups") && "The AI is sorting the questions into groups by topic.",
+    at("reading") && "The AI is typing answers a student might give, right and wrong. STACK marks them, and a second reader looks at every mark that seems unfair.",
+    at("group_review") && "The AI is reading each group as a set: the order, the repeats.",
+    at("missing") && "The AI is looking for what these questions don't cover yet.",
+    at("teaching") && "The AI is studying the whole set as teaching: what a student learns from it, and what is never asked.",
+  ].filter((l): l is string => !!l);
+  return <ul className="an-now small muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>;
+}
+
+/* One question under one finding: tick it, look at it, or say it is fine. */
+export function Row({ finding, q, acts, name, look }: { finding: AnalysisFinding; q: AnalysisQuestion; acts: Acts; name?: boolean; look?: ReactNode }) {
+  const opened = name && acts.open === `${finding.id} ${q.path}`;
+  return (
+    <div className="stack-s">
+      <div className="an-row">
+        <input type="checkbox" aria-label={`Put right: ${q.name}, ${finding.title.toLowerCase()}`} checked={q.decision === "batch"} disabled={acts.busy === finding.id}
+          onChange={(e) => acts.choose(finding.id, q.path, e.target.checked)} />
+        <div className="an-row__what">
+          {name ? <span><b>{q.name}</b>{q.where ? <span className="small muted"> · {q.where}</span> : null}</span> : <b className="small">{finding.title}</b>}
+          {q.tried.length ? q.tried.map((t, i) => <Tried key={i} t={t} />) : <span className="small muted">{inline(q.detail)}</span>}
+          {acts.improve && finding.of_question ? <span className="small muted">This changes the question itself: tick it if you want that.</span> : null}
+        </div>
+        <div className="btn-group">
+          {name ? <Button kind="quiet" size="sm" expanded={opened} onClick={() => acts.setOpen(`${finding.id} ${q.path}`)}>{opened ? "Close" : "Look at it"}</Button> : null}
+          {/* In an Improve everything comes ticked: taking the tick away says it, and two ways to say one thing were read as two things. */}
+          {acts.improve ? null : <Button kind="quiet" size="sm" disabled={acts.busy === finding.id} onClick={() => acts.choose(finding.id, q.path, true, true)}>It's fine</Button>}
+        </div>
+      </div>
+      {opened ? look : null}
+    </div>
+  );
+}
+
+/* An answer the AI typed, what STACK gave it, and what the AI thinks of that. */
+function Tried({ t }: { t: AnalysisTried }) {
+  const got = t.invalid ? "is refused by the box" : t.full === t.variants ? "gets full marks" : t.full === 0 ? "loses marks"
+    : `gets full marks on ${t.full} of ${t.variants} variants`;
+  return (
+    <span className="small"><code className="an-typed">{t.typed}</code> {got}. <span className="muted">The AI says it is {t.said}{t.why ? <>: {inline(t.why.replace(/[.\s]+$/, ""))}</> : null}.</span></span>
+  );
+}
+

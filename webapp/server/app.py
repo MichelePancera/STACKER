@@ -76,7 +76,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.sse import format_sse_event
 from pydantic import BaseModel, Field
 
-from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, model_registry, new_question,
+from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
 from agents import bring_in, guide_work, modes, work
@@ -110,6 +110,7 @@ from agents.navigation_request import NAVIGATION_MARKER, NavigationRequest
 from agents.question_banks import resolve_bank
 from agents.session import new_session, use_session
 from webapp.server import foundations
+from webapp.server import model_list
 from webapp.server.conversations import (
     ConversationStore,
     joined_by,
@@ -1017,8 +1018,7 @@ def create_app(
 
     def models_view() -> list:
         """Every model a pipeline of the person's own can give an assistant, and whether its key is here."""
-        return [{"id": m, "name": model_registry.spec(m).display_name, "efforts": list(model_registry.spec(m).effort_levels),
-                 "ready": not missing_key_message(m)} for m in model_registry.selectable_ids()]
+        return [{**m, "ready": not missing_key_message(m["id"])} for m in model_list.choices()]
 
     @app.get("/api/agents")
     def agents_instructions(request: Request, pipeline: str = "", allowed: Allowed = Depends(guard("account.read", "workspace"))):

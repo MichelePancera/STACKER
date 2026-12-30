@@ -39,12 +39,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useBanks } from "../bankData";
 import { useChat } from "../chat/useChat";
+import { ROADS } from "../components/NewRoads";
 import { ChatDock, ChatRail } from "../chat/ChatDock";
 import { isLive } from "../chat/conversation";
 import { api, ApiError, chatApi, type ChatConversationItem, type SittingState } from "../api";
 import { ChatAwayLine, CHAT_ID, useChatWindow, useCompose } from "../chat/chatWindow";
 import { AlphaTag, BrandMark, Button, Dialog, Icon, IconButton, MenuButton, type MenuEntry } from "../components/ui";
 import { useDesktopSettings } from "../settings/parts";
+import { AddingTray } from "../work/AddingTray";
 import { useWaitingCount } from "../work/waiting";
 import { Keep, KeepProvider, KeepWarm } from "./Keep";
 import { GetReady } from "../preview/readyQueue";
@@ -54,6 +56,7 @@ import { StudentPreview } from "../preview/StudentPreview";
 const noop = () => undefined;
 import { OverviewDialog, useOverview } from "./Overview";
 import { WordHints } from "./WordHints";
+import { ModelAndCost } from "./ModelAndCost";
 import { NewVersion } from "./NewVersion";
 import { useRecordBackTrail } from "./backTrail";
 import { useScrollToTopOnNewPage } from "./scrollReset";
@@ -138,8 +141,9 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
       <RunPill />
       <AlsoAtWork />
       <ChatToggle />
-      {current ? <Button size="sm" kind="primary" icon="plus" to={hrefFor("new_question", { bank: current })}>New question</Button> : null}
+      {current ? <NewButton bank={current} /> : null}
       <span className="topbar__sep" aria-hidden="true" />
+      <ModelAndCost />
       {/* A newer version is out (#57): told, never installed; desktop only. */}
       <NewVersion enabled={desktop === true} />
       <IconButton icon="help" label={ABOUT_WORDS.title} onClick={onHelp} />
@@ -148,6 +152,24 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
       <Link className={inSettings ? "icon-btn is-on" : "icon-btn"} to={hrefFor("settings", { section: "keys" })}
         aria-label="Settings" title="Settings, and the Assistants" aria-current={inSettings ? "location" : undefined}><Icon name="settings" /></Link>
     </header>
+  );
+}
+
+/* + New question, and beside it the four ways to start, several together among them: on the page behind the button alone,
+   Michele didn't find that a batch was a thing (2026-12-30). */
+function NewButton({ bank }: { bank: string }) {
+  const navigate = useNavigate();
+  return (
+    <div className="split-btn">
+      <Button size="sm" kind="primary" icon="plus" to={hrefFor("new_question", { bank })}>New question</Button>
+      <MenuButton id="new" right
+        items={ROADS.map((r) => ({ text: r.name, icon: r.icon, hint: r.says, hintBelow: true, explain: r.name,
+          onSelect: () => navigate(hrefFor("new_question", { bank }, { way: r.id })) }))}
+        button={(open, toggle) => (
+          <button type="button" className="btn btn--primary btn--sm split-btn__more" onClick={toggle} aria-expanded={open} aria-haspopup="menu"
+            aria-label="Several questions, and other ways to start" title="Several questions, and other ways to start"><Icon name="chev-down" /></button>
+        )} />
+    </div>
   );
 }
 
@@ -201,6 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </KeepProvider>
       {overview.shown && !bare ? <OverviewDialog first={overview.shown === "first"} onClose={overview.close} onAbout={overview.open} /> : null}
+      <AddingTray />
       {bare ? null : <WordHints />}
     </div>
   );

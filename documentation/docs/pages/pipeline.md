@@ -60,7 +60,7 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 - A pipeline's tab: shows its boxes, arrows and how it works.
 - **Use this one**, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it, and it is chosen wherever **How should it work?** is asked. Quick, chosen there, has no pipeline.
 - **Make a copy to change**: a pipeline of your own, marked **Yours**, that starts as this one. See [Make your own way of working](../tasks/make-your-own-pipeline.md).
-- **Bring one in…**, beside the tabs: adds a pipeline saved as a file.
+- **Bring one in…**, beside the tabs: adds a pipeline saved as a file with **Save as a file**. Choosing one that other people share is in the works.
 - In a pipeline of your own:
     - its **name** and **what it is for**, saved when you leave the box;
     - in each assistant's box, its model, effort and switch **in this pipeline**. **As usual** leaves your own settings;

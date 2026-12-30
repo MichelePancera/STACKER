@@ -1,6 +1,13 @@
 {
   "_about": "What each control is and does, one short line, shown when the pointer rests on it (shell/explain.ts). By its name on screen, any case; * stands for anything. A section by page id (shell/pages.json) wins over 'everywhere'. 'links': what a page is for, for a link with no line of its own.",
   "everywhere": {
+    "Choose a file": "Opens a file of your computer.",
+    "Find the questions": "The AI reads the document and lists the questions it can give. You tick the ones to make.",
+    "Bring one in…": "Somebody else's way of working: what can be opened today, and what is in the works.",
+    "Put it right": "The AI corrects this question. You see the result before it goes into the bank.",
+    "New reader: name": "What to call this reader of your questions.",
+    "New reader: *": "What this reader looks at in every question, in your own words.",
+    "Add this reader": "From now on this reader looks at your questions too.",
     "STACKER (home, your questions)": "The first page: your bank at a glance.",
     "Skip to the page": "Jumps over the bar at the top, for those who use the keyboard.",
     "New question": "Starts a new question: with the AI, from a document, or by hand.",
@@ -56,7 +63,6 @@
     "Starting…": "It starts in a moment.",
     "Reading…": "Being read now.",
     "Making the file…": "The file is being made. It goes to your downloads.",
-    "Checking and adding…": "STACK checks it, then it goes into the bank. About half a minute.",
     "Removing…": "Being removed now.",
     "Putting it back…": "The earlier version is coming back.",
     "Stop": "Stops the work under way. What is already done is kept.",
@@ -119,7 +125,7 @@
     "Keep as a draft": "Leaves it under In progress, to decide later.",
     "Ask for changes": "Say what isn't right yet, and it is written again.",
     "Write another": "Starts a new question.",
-    "Write it myself": "An empty question to fill in by hand, no AI.",
+    "Write it myself": "An empty question to fill in by hand. Free, no AI.",
     "Write it myself, without AI": "An empty question to fill in by hand.",
     "Print": "A sheet of paper with the questions, answers on a page of their own if you want them.",
     "Improve": "Looks for what could be better in it. You choose what is changed.",
@@ -160,7 +166,7 @@
     "What should change?": "In your own words: what should be different.",
     "Make the question": "Starts writing it.",
     "Make the questions": "Lists them, then writes them side by side.",
-    "One question": "One question.",
+    "One question": "Say it in your own words, and it is written.",
     "Several together": "Several questions on one page, written side by side.",
     "From a document": "Finds the exercises in a sheet, a photo or a PDF.",
     "Show me the plan first*": "Ticked: you read and change the plan before anything is written.",
@@ -556,7 +562,7 @@
     "Continue anyway": "Starts, though a colleague is on it too.",
     "Update the proposal": "Your colleagues see the new text in place of the one you proposed.",
     "Creating…": "Being made now.",
-    "Adding…": "Being added now.",
+    "Adding…": "On its way into the bank. You can go on working.",
     "Show preview": "Puts the preview beside the question again.",
     "Open in its own window": "Opens it in a window of its own, for a second screen.",
     "#*": "Opens it on GitHub, in your browser.",
@@ -567,7 +573,17 @@
     "*Works": "Tick it to bring it in.",
     "*Has a problem": "Tick it to bring it in as it is, and put it right here.",
     "STACK": "The program that checks and marks the questions.",
-    "*Not tried": "Tick it to bring it in."
+    "*Not tried": "Tick it to bring it in.",
+    "Look again": "Looks for more to improve, starting from this draft.",
+    "Before": "The question as it was.",
+    "After": "The question with the changes.",
+    "Discard": "Throws the draft away. It asks you first.",
+    "Do the * just ticked": "Makes the changes you have just ticked, on the same draft.",
+    "Several questions, and other ways to start": "One question, several together, from a document, or by hand.",
+    "Model: *": "The AI model in use and what it cost today. Press to change it.",
+    "Model for every assistant": "One model for all of them, from the next answer.",
+    "A different model for each assistant": "Choose each assistant's model on its page.",
+    "Open a saved file": "A pipeline saved from this app. No other file works."
   },
   "requests": {
     "Close": "Marks it as done, or as not to be done.",
@@ -578,6 +594,7 @@
     "Open": "Opens it where you left it."
   },
   "pipeline": {
+    "Your own way of working": "One of your own ways of working: opens it, to see and change.",
     "Remove *": "Takes this reader out of this way of working."
   },
   "settings": {

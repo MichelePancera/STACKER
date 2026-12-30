@@ -117,7 +117,7 @@ def test_the_students_defaults_and_switches():
     # Both as the Planner and the Author since 2026-10-23: at low effort, and Haiku for the typical
     # student, they stopped early and stayed on variant 1 (Michele, after the live batch test).
     for name in ("breaker", "student"):
-        assert agent_settings.RECOMMENDED[name].model == "claude-sonnet-5-5"
+        assert agent_settings.RECOMMENDED[name].model == "claude-sonnet-5-6"
         assert agent_settings.RECOMMENDED[name].effort == "medium"
         assert agent_settings.XAI_ONLY[name].model == "grok-4.6"
     assert agent_settings.TOGGLABLE_AGENTS == ("orchestrator", "author", "breaker", "student", "solver", "ben_enricher")

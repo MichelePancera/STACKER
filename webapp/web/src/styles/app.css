@@ -467,3 +467,16 @@ body.is-resizing iframe { pointer-events: none; }
 .desc-change__old, .desc-change__new { padding: 4px 8px; border-radius: var(--r-control); white-space: pre-wrap; overflow-wrap: anywhere; }
 .desc-change__old { background: var(--danger-soft); text-decoration: line-through; text-decoration-color: var(--danger); }
 .desc-change__new { background: var(--success-soft); }
+
+/* What is on its way into a bank, in the corner of every page (work/AddingTray.tsx). */
+.adding { position: fixed; left: var(--s3); bottom: var(--s3); z-index: 60; width: min(380px, calc(100vw - 2 * var(--s3))); display: grid; gap: var(--s1); }
+.adding__one { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s2) var(--s3); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--r-card); background: var(--raised); box-shadow: var(--shadow); }
+.adding__one.is-refused { border-left-color: var(--danger); }
+.adding__one.is-refused > .icon { color: var(--danger); }
+.adding__what { overflow-wrap: anywhere; }
+.stack-xs { display: grid; gap: var(--s0); }
+/* Something is going on, with no way to say how far: a light running along a line. */
+.bar-going { display: block; height: 4px; border-radius: var(--r-pill); overflow: hidden; background: linear-gradient(90deg, var(--going-soft, var(--accent-soft)) 0 35%, var(--going, var(--accent)) 50%, var(--going-soft, var(--accent-soft)) 65% 100%); background-size: 300% 100%; animation: bar-going 1.6s linear infinite; }
+@keyframes bar-going { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .bar-going { animation: none; } }
+body:has(.adding) .toast-region { bottom: 136px; }

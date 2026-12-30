@@ -1,8 +1,8 @@
 {
   "_about": "A bank's Overview (pages/OverviewPage.tsx): what choosing a bank opens. At rest its head leads to the questions, with the bank's other ways out beside it; + New question stays in the top bar. With an AI key the box to say what you want (components/AskBox.tsx) has the filled button, Ask, and See the questions leaves the row: Questions is in the top bar right above it, and every tester found this page crowded (2026-12-29). Quizzes and Your materials are on Questions, not here too, for the same reason. A bank with no questions yet offers the start instead: what the person has in Moodle first, since that is what most come with (2026-12-29), then the two roads to a new question.",
 
-  "at_rest": { "ends": false, "primary": "see_questions", "actions": ["bring_in", "download_for_moodle"] },
-  "at_rest_with_ai": { "ends": false, "actions": ["bring_in", "download_for_moodle"] },
+  "at_rest": { "ends": false, "primary": "see_questions", "actions": ["analyze", "bring_in", "download_for_moodle"] },
+  "at_rest_with_ai": { "ends": false, "actions": ["analyze", "bring_in", "download_for_moodle"] },
   "empty_with_ai": { "ends": false, "say": "No questions yet. Have some in Moodle already? Bring them in, and see how they stand.", "primary": "bring_in", "actions": ["from_document", "write_with_ai", "write_myself"] },
   "empty": { "ends": false, "say": "No questions yet. Have some in Moodle already? Bring them in, and see how they stand.", "primary": "bring_in", "actions": ["write_myself", "write_with_ai"] }
 }

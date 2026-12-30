@@ -13,7 +13,8 @@
  *     (the review card, or the page around it, is already the decision);
  *   - that choice, made once the question is in the bank (PUT .../sharing, after the add: the
  *     add itself is unchanged, and a choice that fails or never arrives leaves it private);
- *   - the busy and error states (the server's words, beside the button; nothing is lost);
+ *   - the busy and error states (the server's words, beside the button; nothing is lost). While it is added the app is
+ *     free to use: the dialog closes at once, and a line in the corner says it on every page (work/adding.ts);
  *   - Add anyway, when the server refused because the question's own tests fail (agents/own_tests.py,
  *     Michele 2026-11-02): the refusal lists them, and adding it anyway is the person's own act;
  *   - telling the page when it is done (onDone), so the page shows its Next bar.
@@ -25,7 +26,7 @@
  *   { kind: "review", sitting, review }        the AI review's question (the "decide: add" command)
  *   { kind: "batch", bank, n, position }       a batch row whose add stopped on an error
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   api, ApiError, batchApi, workApi,
   type BatchView, type Command, type DraftHolds, type SaveChoice, type Section,
@@ -33,6 +34,7 @@ import {
 import { forgetBankListing, knownInBank } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, Icon, useToast } from "../components/ui";
+import { beginAdding, finishAdding, forgetAdding, refuseAdding, useAdded, useIsAdding } from "./adding";
 import { forgetBankWork } from "./workData";
 import { keepsPrivate, rememberPrivate, applySharing, rememberSharing, SharingChoice, sharingDoneWords, useSharing } from "./sharing";
 import type { Sharing } from "../api";
@@ -73,7 +75,7 @@ export interface AddToBankProps {
   onDone?: (result: AddResult) => void;
   /* A refusal the page handles itself (the editor's "which draft?" choice, a 409): true when it did. */
   onRefused?: (error: ApiError) => boolean;
-  /* While it is being added: a page left meanwhile waits for the answer instead of asking about unsaved work. */
+  /* While it is being added: a page left meanwhile doesn't ask about unsaved work. */
   onAdding?: (now: boolean) => void;
   /*
    * Ask whether it is a Community or a Private question (work/sharing.tsx): the bank, and the questions'
@@ -142,10 +144,26 @@ async function perform(target: AddTarget, anyway: boolean): Promise<AddResult> {
   }
 }
 
+/* What is being added, by a name of its own (work/adding.ts). */
+function keyOf(target: AddTarget, paths: string[]): string {
+  switch (target.kind) {
+    case "draft": return `draft|${target.bank}|${target.branch}`;
+    case "edit": return `edit|${target.bank ?? ""}|${paths[0] ?? target.sitting}`;
+    case "review": return `review|${target.sitting}|${target.review}`;
+    case "batch": return `batch|${target.bank}|${target.n}|${target.position}`;
+  }
+}
+
 export function AddToBank({ target, titles = [], closes = [], others = [], reading = false, warning, disabled, kind = "primary", size, label,
   announce = true, onDone, onRefused, onAdding, share }: AddToBankProps) {
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const key = keyOf(target, share?.paths ?? []);
+  const busy = useIsAdding(key);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  // Added from this page, left and come back to meanwhile: the page as it is now hears of it. (Not a form: it holds another one's record.)
+  const mine = useRef(false);
+  useAdded(key, (result) => { if (!mine.current && target.kind !== "edit") onDone?.(result as AddResult); });
   const [pressed, setPressed] = useState(false);
   const [problem, setProblem] = useState("");
   /* What a quiz's check found, listed under the refusal's words (else the person sees no reason). */
@@ -180,26 +198,33 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
   };
 
   const add = (anyway = false) => {
-    setBusy(true);
+    mine.current = true;
+    const { pathname, search } = window.location;
+    const what = titles.length === 1 ? titles[0]! : titles.length > 1 ? `${titles.length} questions` : "it";
+    setAsking(false);
+    beginAdding({ key, what, href: pathname + search });
     onAdding?.(true);
     setProblem("");
     setProblems([]);
     setCanForce(false);
     perform(target, anyway).then(
       (result) => {
-        setAsking(false);
-        if (announce) toast("In your bank now.", true);
+        if (!here.current) toast(titles.length === 1 ? `${what} is in your bank now.` : "In your bank now.", true);
+        else if (announce) toast("In your bank now.", true);
+        finishAdding(key, result);
         afterAdd(result);
         onDone?.(result);
       },
       (e) => {
         const error = e instanceof ApiError ? e : new ApiError(0, String(e));
-        if (onRefused?.(error)) { setAsking(false); return; }
+        if (!here.current) { refuseAdding(key, { problem: refusalWords(error.detail), problems: refusalProblems(error), anyway: offersAnyway(error) ? () => add(true) : undefined }); return; }
+        forgetAdding(key);
+        if (onRefused?.(error)) return;
         setProblem(error.detail);
         setProblems(refusalProblems(error));
         setCanForce(offersAnyway(error));
       },
-    ).finally(() => { setBusy(false); onAdding?.(false); });
+    ).finally(() => { mine.current = false; onAdding?.(false); });
   };
   const click = () => { setProblem(""); setProblems([]); setCanForce(false); if (hasSomethingToSay) setAsking(true); else if (reading) setPressed(true); else add(); };
   useEffect(() => { if (pressed && !reading) { setPressed(false); click(); } }); // the press that waited, with what was read
@@ -210,30 +235,26 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
   return (
     <span className="add-to-bank">
       <Button kind={kind} size={size} icon="check" onClick={click} disabled={!!disabled} reason={disabled}
-        loading={pressed || (busy && !asking)} loadingLabel="Checking and adding…">{name}</Button>
-      {/* What the wait is (the walk round of 2026-10-30: "Adding…" for up to half a minute, and nothing more). */}
-      {busy && !asking ? <span className="muted small" role="status">STACK checks it, then it goes into your bank: up to half a minute.</span> : null}
+        loading={pressed || busy} loadingLabel="Adding…">{name}</Button>
       {/* The bank's default says Community: said beside the button, since one click adds it so. */}
       {newVersion && before === "community" && !busy && !problem && !asking
         ? <span className="muted small">A community question: this version goes to the open bank too.</span> : null}
       {share && bankDefault === "community" && !(newVersion && before === "community") && !busy && !problem && !asking
         ? <span className="muted small">It goes in as a community question (this bank's setting).</span> : null}
-      {problem && !asking ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{refusalWords(problem)}{problemList}{anywayButton}</span></span> : null}
+      {problem && !asking && !busy ? <span className="field-error small" role="alert"><Icon name="alert" /><span>{refusalWords(problem)}{problemList}{anywayButton}</span></span> : null}
       {asking ? (
-        <Dialog title="Add this to your bank?" onClose={() => setAsking(false)} blocking={busy} alert
+        <Dialog title="Add this to your bank?" onClose={() => setAsking(false)} alert
           foot={<>
-            <Button kind="quiet" onClick={() => setAsking(false)} disabled={busy}>Cancel</Button>
-            <Button kind="primary" onClick={() => add()} loading={busy} loadingLabel="Checking and adding…">{name}</Button>
+            <Button kind="quiet" onClick={() => setAsking(false)}>Cancel</Button>
+            <Button kind="primary" onClick={() => add()}>{name}</Button>
           </>}>
           <div className="stack">
             {titles.length ? <ul>{titles.map((t) => <li key={t}><b>{t}</b></li>)}</ul> : null}
             {closes.length ? <p>It closes {issuesWords(closes)}.</p> : null}
             {others.length ? <p>{peopleWords(others)}</p> : null}
             {warning ? <div>{warning}</div> : null}
-            {share ? <SharingChoice value={shareChoice} onChange={setPicked} disabled={busy} bank={share.bank} /> : null}
-            <p className="muted small" role={busy ? "status" : undefined}>{busy ? "STACK checks it, then it goes into your bank: up to half a minute."
-              : "STACK checks it first; if the check doesn't pass, nothing changes."}</p>
-            {problem ? <div className="field-error" role="alert"><Icon name="alert" /><span>{problem}{problemList}{anywayButton}</span></div> : null}
+            {share ? <SharingChoice value={shareChoice} onChange={setPicked} bank={share.bank} /> : null}
+            <p className="muted small">STACK checks it first; if the check doesn't pass, nothing changes. You can go on working meanwhile.</p>
           </div>
         </Dialog>
       ) : null}

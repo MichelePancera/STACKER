@@ -352,6 +352,11 @@ def _value(line: str) -> Value:
         spec = re.sub(r"\(\s*((?:not|except|but|excluding|without|step)\b[^()]*)\)", r"\1", spec)
         spec = re.sub(r"(?:\s*(?:\([^()]*[A-Za-zµ°][^()]*\)|\bintegers?\b|\bwhole numbers?\b|%))+$", "", spec)
         spec = re.sub(r"\b(\d+(?:\.\d+)?)[eE]-(\d)\b", lambda m: f"{float(m.group(0)):.12f}".rstrip("0"), spec)
+    # `non-zero integer -7..7`: what is left out, said in front (B68 on Haiku lost a round to it, 2026-12-30).
+    said = re.fullmatch(r"(?:an? |any |random )*(?:(non-?\s?zero|positive|negative)\s+)?(?:integers?\s+|whole numbers?\s+|numbers?\s+)?(?:in |from |between )?\s*"
+                        r"(-?[\d.]*\d)\s*(?:\.\.+|to|and)\s*(-?\d[\d.]*)", spec, flags=re.I)
+    if said:
+        spec = f"{said.group(2)}..{said.group(3)}" + (" not 0" if re.match("non", said.group(1) or "", re.I) else "")
     spec = re.sub(r"^(?:any(?: number)? |integers? )?(?:from|between)\s+(-?[\d.]+)\s+(?:to|and)\s+(-?[\d.]+)", r"\1..\2", spec, flags=re.I)
     if "∪" in spec or re.search(r"\bor\b|\band\b", spec):   # (-5..-1) ∪ (1..5)
         spec = "one of " + re.sub(r"\s*(?:∪|\bor\b|\band\b)\s*", ", ", re.sub(r"[(){}\[\]]", "", spec))

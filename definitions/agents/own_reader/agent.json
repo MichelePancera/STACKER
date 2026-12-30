@@ -2,7 +2,7 @@
   "title": "Your own readers",
   "role": "read each passing draft for what you ask, in a pipeline you add them to",
   "order": 32,
-  "default": {"model": "claude-sonnet-5-5", "effort": "medium"},
+  "default": {"model": "claude-sonnet-5-6", "effort": "medium"},
   "xai_only": {"model": "grok-4.6", "effort": "medium"},
   "can_switch_off": false,
   "placeholders": {

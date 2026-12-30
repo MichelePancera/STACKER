@@ -200,8 +200,8 @@ export function PipelinePage() {
             <div className="tabs" role="tablist" aria-label="Pipelines">
               {data.all.map((p) => (
                 <button key={p.name} type="button" role="tab" className="tab" aria-selected={p.name === shown.name}
-                  onClick={() => show(p.name)}>
-                  {p.title}{p.in_use ? <Badge tone="success">In use</Badge> : p.ours ? null : <Badge plain>Yours</Badge>}
+                  data-explain={p.ours ? undefined : "Your own way of working"} onClick={() => show(p.name)}>
+                  {p.title}{p.in_use ? <>{" "}<Badge tone="success">In use</Badge></> : p.ours ? null : <>{" "}<Badge plain>Yours</Badge></>}
                 </button>
               ))}
             </div>

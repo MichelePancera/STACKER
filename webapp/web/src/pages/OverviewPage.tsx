@@ -6,7 +6,8 @@
  * From the top, since 2026-12-29 (Michele: "anch'io la trovo affollata"), one thing to do and four lines:
  *   - the bank's name, its page on GitHub, and what comes in from Moodle and goes out to it (next/overview.json).
  *     Quizzes and Your materials are on Questions, one click away; on an empty bank, the roads to a first question;
- *   - the box to say what you want (components/AskBox.tsx): the chat's first message;
+ *   - the box to say what you want (components/AskBox.tsx): the chat's first message; under it the three other ways to
+ *     make questions, several together first (components/NewRoads.tsx);
  *   - four folds, each saying on its line what most people open it for (Fold):
  *       About this bank: the description, the bank's README.md (so GitHub shows the same one), read as
  *       Markdown, edited in place and saved as one commit to main (agents/bank_overview.py; refused when
@@ -27,6 +28,7 @@ import { api, ApiError, type BankActivity, type BankOverview, type BankSettings,
   type FeedbackPlacement, type QuestionItem, type SharingDefault } from "../api";
 import { categoryOf, NO_CATEGORY, plural, shortDate, useBankQuestions, useBanks } from "../bankData";
 import { AskBox, CheckBox } from "../components/AskBox";
+import { WaysToStart } from "../components/NewRoads";
 import { BringInButton } from "../work/BringIn";
 import { Markdown } from "../components/Markdown";
 import { NextSteps } from "../components/NextSteps";
@@ -38,6 +40,7 @@ import { useDesktopSettings } from "../settings/parts";
 import { BANK_CHANGED } from "../shell/agentNavigation";
 import { hrefFor, lastBank } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
+import { AnalyzeButton } from "../work/Analyze";
 import { useDrafts } from "../work/workData";
 
 /* The overview as last read in each bank, kept while the app runs: coming back shows it at once. */
@@ -118,7 +121,7 @@ export function OverviewPage() {
         </div>
         {listing ? (
           <NextSteps page="overview" state={empty ? (aiReady ? "empty_with_ai" : "empty") : aiReady ? "at_rest_with_ai" : "at_rest"} params={{ bank }}
-            on={{ download_for_moodle: questions.length ? <BankDownloadMenu bank={bank} questions={questions} gitsync={gitsync} /> : false,
+            on={{ analyze: <AnalyzeButton bank={bank} questions={questions} />, download_for_moodle: questions.length ? <BankDownloadMenu bank={bank} questions={questions} gitsync={gitsync} /> : false,
               bring_in: <BringInButton bank={bank} categories={[...new Set(questions.map((q) => q.category))].sort()} /> }} />
         ) : null}
       </header>
@@ -128,7 +131,7 @@ export function OverviewPage() {
           actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
       ) : null}
 
-      {!questions.length ? null : aiReady ? <AskBox bank={bank} questions={questions} /> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
+      {!questions.length ? null : aiReady ? <><AskBox bank={bank} /><WaysToStart bank={bank} /></> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
 
       <div className="card ov-folds">
         <About bank={bank} overview={overview} />

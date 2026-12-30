@@ -119,7 +119,7 @@ export function NewQuestionPage() {
     setBusy(true);
     setFailure(null);
     // The new sitting joins the tab's chat (made now, free, if there is none yet).
-    chat.forNewWork().then((conversationId) => api.newQuestion(bank, changePath ? "" : category, description, attachments.images,
+    chat.forNewWork(true).then((conversationId) => api.newQuestion(bank, changePath ? "" : category, description, attachments.images,
       attachments.materials, conversationId, changePath, goOn, mode))
       .then((s) => {
         if (!changePath) rememberNewCategory(bank, category);
@@ -138,7 +138,7 @@ export function NewQuestionPage() {
     const said = changePath ? `Change “${title}” now (${changePath}): ${words}`
       : moodleFile ? `Check the question in this file and put it right${category ? `, in the category “${category}”` : ""}.${words ? ` ${words}` : ""}`
       : `Write this question now${category ? `, in the category “${category}”` : ""}: ${words}`;
-    await chat.forNewWork();
+    await chat.forNewWork(true);
     if (chatLive && talkingTo(chatState) !== "concierge") chat.startNew();
     const refused = await chat.send(said, attachments.images, attachments.materials, LIGHTNING);
     setBusy(false);
@@ -166,7 +166,7 @@ export function NewQuestionPage() {
     forgetBankWork(bank);
     // From here the batch's page says what is wrong and offers it again (Choose documents, Talk to the Coordinator).
     if (attachments.materials.length) await batchApi.setSources(bank, number, attachments.materials).catch(() => undefined);
-    await chat.forNewWork().then((id) => batchApi.talk(bank, number, id)).then((st) => chat.adopt(st.id)).catch(() => undefined);
+    await chat.forNewWork(true).then((id) => batchApi.talk(bank, number, id)).then((st) => chat.adopt(st.id)).catch(() => undefined);
     go(hrefFor("batch", { bank, number }));
   };
   /* Several, made together on one page of their own (agents/question_set.py): Careful shows the list first. Another
@@ -234,15 +234,12 @@ export function NewQuestionPage() {
       <BackLink to={changePath ? hrefFor("question", { bank, path: changePath }) : hrefFor("questions", { bank })}
         label={changePath ? "Question" : "Questions"} />
       <div className="stack-s">
-        <h1 className="t-h1">{title}</h1>
+        <div className="spread"><h1 className="t-h1">{title}</h1>{changePath ? null : <BringInButton bank={bank} size="sm" categories={categories} />}</div>
         {changing ? <p className="muted">{changing.title || nameFromPath(changing.path)}</p> : null}
       </div>
       {steps}
       {changePath ? null : (
-        <div className="spread">
-          <NewRoads current={road} onPick={setPicked} />
-          <BringInButton bank={bank} size="sm" categories={categories} />
-        </div>
+        <NewRoads current={road} onPick={setPicked} />
       )}
       {road === "document" ? <FromDocument bank={bank} material={fromMaterial} aiReady={aiReady} /> : <>
       <section className="card card--pad-l stack-l" aria-label={withAI ? (changePath ? "What should change" : "Describe it") : "Start from"}>

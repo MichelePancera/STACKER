@@ -5,6 +5,8 @@
  * the server's plain-words "detail", which the pages show as they are.
  */
 
+import type { ModelChoice } from "./components/ModelOptions";
+
 export class ApiError extends Error {
   status: number;
   detail: string;
@@ -534,7 +536,7 @@ export type PipelineChange = {
   assistants?: Record<string, { model?: string | null; effort?: string | null; on?: boolean | null }>;
 };
 /* A model a pipeline can give an assistant; `ready`: its key is here. */
-export type AssistantModel = { id: string; name: string; efforts: string[]; ready: boolean };
+export type AssistantModel = ModelChoice & { ready: boolean };
 /* The steps on the pipeline's arrows (agents/pipeline_steps.py, issue #66). */
 export type PipelineStep = {
   name: string; title: string; what: string;
@@ -907,9 +909,9 @@ export const chatApi = {
 export interface AnalysisTried { typed: string; said: "right" | "wrong"; why: string; full: number; variants: number; invalid: boolean }
 export interface AnalysisQuestion { path: string; file: string; name: string; where: string; tried: AnalysisTried[]; detail: string; seed: number | null; decision: string }
 /* Questions being written side by side, a line each (agents/written_list.py). */
-export interface Written { running: boolean; branch: string; items: WrittenLine[] }
+export interface Written { running: boolean; branch: string; started?: string; items: WrittenLine[] }
 export interface WrittenLine {
-  key: string; path: string; file: string; title: string; new: boolean; state: "waiting" | "writing" | "done" | "failed"; said: string; checked: string[]; changes?: Pick<VersionChanges, "parts" | "others">;
+  key: string; path: string; file: string; title: string; new: boolean; state: "waiting" | "writing" | "done" | "failed"; said: string; checked: string[]; branch?: string; changes?: Pick<VersionChanges, "parts" | "others">;
 }
 /* `of_question`: putting it right changes what students are asked, so an Improve leaves it unticked. */
 export interface AnalysisFinding { id: string; title: string; level: "fix" | "doubt" | "better"; of_question: boolean; questions: AnalysisQuestion[] }
@@ -922,7 +924,7 @@ export interface AnalysisTeaching {
 }
 export interface AnalysisPart { id: "check" | "variants" | "groups" | "reading" | "group_review" | "missing" | "teaching"; state: "waiting" | "running" | "done" | "failed" | "stopped"; said: string }
 export interface AnalysisView {
-  run: string; bank: string; only: string[]; created: string; total: number; checked: number; unchecked: number; read: number;
+  run: string; bank: string; only: string[]; created: string; started: string; total: number; checked: number; unchecked: number; read: number;
   ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string; conclusion: string;
   many_variants: number; variants_left: number; now: string[];   // the questions STACK is working on at this moment
   counts: { fix: number; doubt: number; better: number; fine: number; fixed: number };
@@ -952,8 +954,8 @@ export const analysisApi = {
   /* `fine`: the person says it is fine as it is (or takes that back). */
   choose: (bank: string, run: string, finding: string, path: string, on: boolean, fine = false) =>
     call<AnalysisView>("POST", `${analysesPath(bank, run)}/choose`, { finding, path, on, fine }),
-  question: (bank: string, run: string, path: string) =>
-    call<{ xml: string }>("GET", `${analysesPath(bank, run)}/question?path=${encodeURIComponent(path)}`),
+  question: (bank: string, run: string, path: string, now = false) =>
+    call<{ xml: string }>("GET", `${analysesPath(bank, run)}/question?path=${encodeURIComponent(path)}${now ? "&now=true" : ""}`),
   fixNow: (bank: string, run: string) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/fix-now`),
   fixStop: (bank: string, run: string) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/fix-stop`),
   fix: (bank: string, run: string) => call<{ number: number }>("POST", `${analysesPath(bank, run)}/fix`),
@@ -1374,7 +1376,7 @@ export interface AssistantRow {
 }
 export interface AssistantsView {
   agents: AssistantRow[];
-  models: { id: string; name: string; key: string; efforts: string[] }[];
+  models: (ModelChoice & { key: string })[];
   author_enabled: boolean;
   cache_ttl: string;
   cache_ttls: string[];
@@ -1427,6 +1429,9 @@ export const settingsApi = {
   saveAssistants: (body: { agents: Record<string, { model: string; effort?: string }>; enabled: Record<string, boolean>; cache_ttl?: string }) =>
     call<AssistantsView>("PUT", "/api/settings/assistants", body),
   resetAssistants: () => call<AssistantsView>("POST", "/api/settings/assistants/reset"),
+  /* One model for every assistant, on the conversations open now too. */
+  setModel: (model: string) => call<AssistantsView>("PUT", "/api/settings/model", { model }),
+  spending: () => call<{ today: number; month: number }>("GET", "/api/settings/spending"),
   setWeb: (mode: WebMode) => call<{ mode: WebMode }>("PUT", "/api/settings/web", { mode }),
   setReporting: (issues: string, upstream: string, fixes: string, repo: string) =>
     call<{ issues: string; upstream: string; fixes: string; repo: string }>("PUT", "/api/settings/reporting", { issues, upstream, fixes, repo }),

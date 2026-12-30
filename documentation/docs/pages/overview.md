@@ -9,9 +9,9 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 ## What it shows
 
 - **The bank's name** and **On GitHub ↗**, with "Synced with Moodle" on a bank [linked to Moodle](../glossary.md#linked-to-moodle).
-- **What would you like to do?**, once you have an AI key: pick [how it should work](../concepts/assistants.md#the-four-ways-to-work), write what you want in your own words and press **Ask**. It opens the chat beside the page with your words as the first message, and the [Guide](../concepts/assistants.md) does it: writes a question, finds one, checks one, or answers. **one question**, **three, easy to hard** and **what is missing here** fill it with an example; nothing is sent until you press **Ask**. Drop an exercise sheet, a chapter or a photo in the box (or use the paperclip) and say what you want from it. With **Careful** or **Small steps**, **Show me the plan first, and wait for me** stops before anything is written. **Write it myself, without AI**, under the box, is the other road: [the short form](blank_question.md) makes the question from a text and its right answer.
+- **What would you like to do?**, once you have an AI key: pick [how it should work](../concepts/assistants.md#the-four-ways-to-work), write what you want in your own words and press **Ask**. It opens the chat beside the page with your words as the first message, and the [Guide](../concepts/assistants.md) does it: writes a question, finds one, checks one, or answers. **one question**, **three, easy to hard** and **what is missing here** fill it with an example; nothing is sent until you press **Ask**. Drop an exercise sheet, a chapter or a photo in the box (or use the paperclip) and say what you want from it. With **Careful** or **Small steps**, **Show me the plan first, and wait for me** stops before anything is written.
 - **Are they all right?** takes its place while there is no AI key: STACK checks the whole bank or a category for free, and [the report](analysis.md) says what to fix.
-- With **Analyze** picked, the box asks which questions instead: the whole bank or a category. **Analyze** opens [the analysis](analysis.md), which fills in at once. Untick "Have the AI try answers" for STACK's check alone, which is free. **What should they cover?** takes a syllabus or a level, for what is missing. Your earlier analyses are listed under it.
+- **Three other ways to make questions**, under the box: **Several together** ([a set or a quiz](set.md), written side by side), **From a document** ([an exercise sheet](document.md), whose exercises you choose from) and **Write it myself** ([the form](blank_question.md), free and without AI).
 
 Below the box there are four lines, each with a few words on what is inside. Click one to open it.
 
@@ -30,6 +30,7 @@ Below the box there are four lines, each with a few words on what is inside. Cli
 ## Buttons
 
 - **See the questions**, while there is no AI key: opens [the bank's questions](questions.md).
+- **Analyze**: asks which questions, the whole bank, a category or a quiz, and opens [the analysis](analysis.md), which fills in at once. Untick "Have the AI try answers" for STACK's check alone, which is free. **What should they cover?** takes a syllabus or a level, for what is missing. Your earlier analyses are listed there.
 - **Bring in from Moodle**: your own questions from a Moodle XML file, [analyzed](analysis.md) as they arrive.
 - **Download for Moodle**: the same menu as on [Questions](questions.md): all questions, one category, and your Moodles' import pages.
 - [Quizzes](quizzes.md) and [Your materials](materials.md) open from [the bank's questions](questions.md), one click away on **Questions**.

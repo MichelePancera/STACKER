@@ -70,30 +70,33 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .topbar {
   position: sticky; top: 0; z-index: 50; height: var(--top-h);
   display: flex; align-items: center; gap: var(--s2); padding: 0 var(--gutter);
-  background: var(--surface); border-bottom: 1px solid var(--border);
+  background: var(--bar); color: var(--bar-ink);
 }
-.brand { display: inline-flex; align-items: center; gap: var(--s1); font-weight: 700; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.brand { display: inline-flex; align-items: center; gap: var(--s1); font-weight: 700; color: var(--bar-ink); text-decoration: none; white-space: nowrap; }
 .brand__mark { width: 26px; height: 26px; flex: none; }
 .brand__name { font-size: .95rem; letter-spacing: .01em; }
 .alpha-tag {
-  flex: none; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--warning);
-  color: var(--warning); font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: help;
+  flex: none; padding: 1px 7px; border-radius: 999px; border: 1px solid #f0bd6b;
+  color: #f6cd8b; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: help;
 }
-.topbar__sep { width: 1px; height: 24px; background: var(--border); flex: none; }
+.topbar__sep { width: 1px; height: 24px; background: var(--bar-line); flex: none; }
+.topbar :focus-visible { outline-color: var(--bar-ink); }
+.topbar .menu :focus-visible, .topbar .btn--primary:focus-visible { outline-color: var(--focus); }
 /* A newer version is out (shell/NewVersion.tsx, #57): a quiet line by the gear, never a banner. */
-.new-version { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+.new-version { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font-size: var(--fs-small); color: var(--bar-muted); white-space: nowrap; }
+.new-version a, .new-version button { color: var(--bar-ink); }
 .bank-switch {
   display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border-radius: var(--r-control);
   border: 1px solid transparent; background: transparent; cursor: pointer; font-weight: 600; white-space: nowrap; min-width: 0;
 }
-.bank-switch:hover { border-color: var(--border-strong); }
+.bank-switch:hover { background: var(--bar-hover); }
 /* The bank's name (its Overview) and v (your banks), one group (2026-11-09). */
 .bank-switch-group { display: inline-flex; align-items: center; }
-.bank-switch--home { color: var(--ink); text-decoration: none; padding-right: 6px; }
+.bank-switch--home { color: var(--bar-ink); text-decoration: none; padding-right: 6px; }
 /* Marked as a place is (an accent line under it); drawn on the link, since the name clips what overflows it. */
-.bank-switch--home[aria-current] { box-shadow: inset 0 -2px 0 var(--accent); border-radius: var(--r-control) var(--r-control) 0 0; }
-.bank-switch--menu { padding: 0 6px; color: var(--muted); }
-.bank-switch--menu:hover, .bank-switch--menu[aria-expanded="true"] { color: var(--ink); }
+.bank-switch--home[aria-current] { box-shadow: inset 0 -3px 0 var(--bar-ink); border-radius: var(--r-control) var(--r-control) 0 0; }
+.bank-switch--menu { padding: 0 6px; color: var(--bar-muted); }
+.bank-switch--menu:hover, .bank-switch--menu[aria-expanded="true"] { color: var(--bar-ink); }
 /* The bank's name, whole up to about 24 characters; a longer one ends in "…", whole on hover (the button's title). */
 .bank-switch__name { overflow: hidden; text-overflow: ellipsis; max-width: 24ch; }
 .topbar__spacer { flex: 1 1 auto; min-width: var(--s2); }
@@ -105,11 +108,11 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
    (2026-11-09: To do split into In progress and Issues), so the run pill's words still fit at 1440 px. */
 .places { display: flex; align-items: stretch; align-self: stretch; gap: 0; flex: none; }
 .place {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: var(--muted); font-weight: 600;
-  text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; border-top: 2px solid transparent;
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--bar-muted); font-weight: 600;
+  text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; border-top: 3px solid transparent;
 }
-.place:hover { color: var(--ink); }
-.place[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
+.place:hover { color: var(--bar-ink); background: var(--bar-hover); }
+.place[aria-current] { color: var(--bar-ink); border-bottom-color: var(--bar-ink); }
 .place__count {
   font-variant-numeric: tabular-nums; background: var(--warning-soft); color: var(--ink); border: 1px solid var(--warning);
   border-radius: var(--r-pill); padding: 0 6px; font-size: .75rem; line-height: 1.4;
@@ -121,6 +124,20 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
   border: 1px solid transparent; background: transparent; cursor: pointer; color: var(--ink);
 }
 .icon-btn:hover { background: var(--sunken); }
+.topbar > .icon-btn { color: var(--bar-ink); }
+.topbar > .icon-btn:hover { background: var(--bar-hover); }
+.topbar > .icon-btn.is-on { background: var(--bar-ink); color: var(--bar); }
+/* The bar's only filled button is the light one; the others are drawn in outline. */
+.topbar > .split-btn .btn--primary { --btn-bg: var(--bar-ink); --btn-fg: #0b5555; --btn-bd: var(--bar-ink); }
+.topbar > .split-btn .btn--primary:hover { --btn-bg: #d5ebea; --btn-bd: #d5ebea; }
+.split-btn { display: inline-flex; align-items: stretch; flex: none; }
+.split-btn > .popover-anchor { display: flex; }
+.split-btn > .btn { border-radius: var(--r-control) 0 0 var(--r-control); }
+.split-btn__more { min-width: 28px; padding: 2px 6px; border-radius: 0 var(--r-control) var(--r-control) 0; box-shadow: inset 1px 0 0 #b5d3d2; }
+.split-btn .menu { min-width: 300px; }
+.topbar .chat-toggle { --btn-bg: transparent; --btn-fg: var(--bar-ink); --btn-bd: var(--bar-line); }
+.topbar .chat-toggle:hover { --btn-bg: var(--bar-hover); }
+.topbar .chat-toggle.is-on { --btn-bg: var(--bar-hover); --btn-bd: var(--bar-muted); --btn-fg: var(--bar-ink); }
 .avatar {
   display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; flex: none;
   background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-size: .85rem; border: 1px solid var(--border-strong);
@@ -235,9 +252,9 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .road__sub { color: var(--muted); font-weight: 400; }
 
 /* ---------- Cards and surfaces ---------- */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s3); min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: var(--s3); min-width: 0; box-shadow: var(--lift); }
 .card--pad-l { padding: var(--s4); }
-.card--sunken { background: var(--sunken); }
+.card--sunken { background: var(--sunken); box-shadow: none; }
 .card--accent { border-color: var(--accent); }
 .card--warning { border-color: var(--warning); background: var(--warning-soft); }
 .card--danger { border-color: var(--danger); }
@@ -668,6 +685,23 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 .mode:hover { border-color: var(--accent); }
 .mode[aria-checked="true"], .mode[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .mode__short { font-weight: 400; font-size: var(--fs-small); color: var(--ink-2, var(--muted)); margin-left: 6px; }
+/* The ways to start (components/NewRoads.tsx). Violet: the AI does it. */
+.roads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.roads--three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.roads .way { text-decoration: none; box-shadow: var(--lift); font: inherit; }
+.roads .way__icon .icon { width: 22px; height: 22px; }
+/* On + New question they are a choice above the form: low, so its button stays in sight. */
+.roads:not(.roads--three) .way { align-items: flex-start; gap: var(--s1); padding: var(--s2); }
+.roads:not(.roads--three) .way__icon { width: 26px; height: 26px; border-radius: var(--r-control); }
+.roads:not(.roads--three) .way__icon .icon { width: 16px; height: 16px; }
+.roads .way[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.roads .way[aria-checked="true"] b { color: var(--accent-ink); }
+.way .way__icon--ai { background: var(--ai-soft); color: var(--ai); }
+@media (max-width: 900px) { .roads, .roads--three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* What sets the AI to work has a violet sign, unless the button is filled. */
+.btn:not(.btn--primary) > .icon-better, .mode > .icon-bolt { color: var(--ai); }
+/* Not whole yet, and said so. */
+.in-works { flex: none; padding: 1px 8px; border-radius: var(--r-pill); background: var(--warning-soft); color: var(--warning); font-size: .75rem; font-weight: 700; }
 .mode--more { font-weight: 400; border-color: transparent; background: none; text-decoration: underline; }
 .mode-select { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; }
 
@@ -709,7 +743,7 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 @media (prefers-reduced-motion: reduce) { .an-standing__part { transition: none; } }
 .an-asks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); max-width: 560px; }
 .an-asks li { display: grid; grid-template-columns: minmax(0, 1fr) 160px 2.5ch; align-items: center; gap: var(--s3); }
-.an-asks__bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.an-asks__bar { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
 .an-asks__bar i { display: block; height: 100%; background: var(--accent); }
 .an-asks b { text-align: right; }
 .an-now { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
@@ -781,9 +815,9 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .live-work__cards li { padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); display: grid; gap: 2px; }
 .live-work__cards p { margin: 0; }
 .live-work__tried li { display: flex; justify-content: space-between; gap: var(--s3); overflow-wrap: anywhere; font-size: var(--fs-small); border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
-/* A question being written (work/LiveBoard.tsx). Teal: under way; green: done, it works; amber: being put right. */
-.live-work { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r-card); overflow: hidden; }
-.live-work__head { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--accent-soft); }
+/* A question being written (work/LiveBoard.tsx). Violet: the AI is at it; green: done, it works; amber: being put right. */
+.live-work { background: var(--surface); border: 1px solid var(--ai); border-radius: var(--r-card); overflow: hidden; }
+.live-work__head { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--ai-soft); }
 .live-work__head > b { flex: 1; }
 .live-work__body { display: grid; gap: var(--s3); padding: var(--s3); }
 .live-steps { display: grid; gap: var(--s2); }
@@ -792,7 +826,7 @@ button.an-count[aria-pressed="true"] { border-color: var(--accent); background: 
 .live-step { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border: 1px solid var(--border); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-small); cursor: pointer; animation: live-arrive .35s var(--ease) both; transition: background .25s var(--ease), border-color .25s var(--ease); }
 .live-step:hover, .live-step[aria-expanded="true"] { border-color: currentColor; }
 .live-step--done { color: var(--success); background: var(--success-soft); border-color: transparent; }
-.live-step--now { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); }
+.live-step--now { color: var(--ai); background: var(--ai-soft); border-color: var(--ai); }
 .live-step--todo { color: var(--muted); border-style: dashed; cursor: default; }
 .live-step--todo:hover { border-color: var(--border); }
 .live-steps__show { max-height: 30vh; overflow: auto; padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); animation: live-arrive .25s var(--ease) both; }
@@ -819,3 +853,56 @@ details[open] > summary ~ * { animation: fade-in .2s ease-out; }
 .badge, .qrow { transition: background-color .2s var(--ease), color .2s var(--ease); }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* The app at work (components/AtWork.tsx): what it does now, for how long, and a light running along the foot. */
+.at-work { border: 1px solid var(--ai-line); border-radius: var(--r-card); background: var(--ai-soft); overflow: hidden; }
+.at-work__row { display: flex; align-items: flex-start; gap: var(--s3); padding: var(--s3) var(--s4); }
+.at-work__time { font-variant-numeric: tabular-nums; color: var(--ai); font-weight: 600; white-space: nowrap; padding-top: 4px; }
+.at-work .bar-going { height: 5px; border-radius: 0; --going: var(--ai); --going-soft: var(--ai-line); }
+.at-work__orb { display: inline-flex; gap: 4px; align-items: center; height: 26px; flex: none; }
+.at-work__orb i { width: 9px; height: 9px; border-radius: 50%; background: var(--ai); animation: at-work 1.2s var(--ease) infinite; }
+.at-work__orb i:nth-child(2) { animation-delay: .15s; }
+.at-work__orb i:nth-child(3) { animation-delay: .3s; }
+@keyframes at-work { 0%, 70%, 100% { transform: none; opacity: .45; } 35% { transform: translateY(-6px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .at-work__orb i { animation: none; opacity: 1; } }
+/* A short road, whole from the start. */
+.stages { display: flex; flex-wrap: wrap; gap: var(--s1); list-style: none; margin: 0; padding: 0; font-size: var(--fs-small); }
+.stages li { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); padding: 4px 12px 4px 4px; border-radius: var(--r-pill); }
+.stages__n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); font-size: 12px; font-weight: 700; }
+.stages .is-done .stages__n { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+.stages .is-now { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.stages .is-now .stages__n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* Improve (work/ImproveView.tsx): what is said of the question, and the question itself beside it. */
+.imp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.imp__side { position: sticky; top: calc(var(--top-h) + var(--s3)); padding-bottom: 88px; }
+@media (max-width: 1100px) { .imp { grid-template-columns: minmax(0, 1fr); } .imp__side { position: static; } }
+.imp .is-shown { border-color: var(--accent); }
+.imp-verdict { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s3); border-left: 4px solid var(--accent); }
+.imp-verdict.is-done { border-left-color: var(--success); }
+.imp-checked { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s0); }
+.imp-checked li { display: flex; gap: 6px; align-items: flex-start; }
+.imp-checked .icon { color: var(--success); flex: none; }
+
+/* An analysis forming (pages/AnalysisPage.tsx). */
+.an-mosaic { display: flex; flex-wrap: wrap; gap: 3px; }
+.an-mosaic span { width: 14px; height: 14px; border-radius: 3px; background: var(--an, var(--border)); transition: background-color .4s var(--ease); }
+.an-mosaic .is-waiting { background: var(--sunken); box-shadow: inset 0 0 0 1px var(--border); }
+.an-mosaic .is-looking { background: var(--ai); animation: at-work 1.2s var(--ease) infinite; }
+.an-forming { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s3); }
+.an-forming .card { border-style: dashed; }
+.an-forming .skel { display: block; height: 10px; width: 92%; }
+.an-forming .skel + .skel { width: 60%; }
+@media (prefers-reduced-motion: reduce) { .an-mosaic .is-looking { animation: none; } }
+
+/* The model in use and what it has cost today (shell/ModelAndCost.tsx). */
+.model-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 10px; border: 1px solid var(--bar-line); border-radius: var(--r-pill); background: transparent; color: var(--bar-ink); font: inherit; font-size: var(--fs-small); cursor: pointer; white-space: nowrap; }
+.model-chip:hover, .model-chip[aria-expanded="true"] { background: var(--bar-hover); border-color: var(--bar-muted); }
+.model-chip__name { font-weight: 600; }
+.model-chip__cost { font-variant-numeric: tabular-nums; color: #d6c4ff; font-weight: 600; }
+.model-chip .icon { width: 14px; height: 14px; }
+.model-chip.is-working .model-chip__cost { animation: chip-live 1.6s ease-in-out infinite; }
+@keyframes chip-live { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .model-chip.is-working .model-chip__cost { animation: none; } }
+.model-panel { width: 340px; padding: var(--s3); white-space: normal; }
+.model-panel__spent { display: grid; grid-template-columns: 1fr auto; gap: var(--s0) var(--s3); margin: 0; padding: var(--s1) 0; border-block: 1px solid var(--border); font-size: var(--fs-small); }
+.model-panel__spent dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }

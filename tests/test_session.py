@@ -125,11 +125,11 @@ def test_a_backend_reads_the_settings_of_the_session_it_runs_in(tmp_path, record
 
     with use_session(alice):
         author = AnthropicBackend(agent_name="author")
-        assert author._resolve_for_turn() == ("claude-sonnet-5-5", "low")
+        assert author._resolve_for_turn() == ("claude-sonnet-5-6", "low")
 
     with use_session(bob):
         author = AnthropicBackend(agent_name="author")
-        assert author._resolve_for_turn() == ("claude-sonnet-5-5", RECOMMENDED["author"].effort)
+        assert author._resolve_for_turn() == ("claude-sonnet-5-6", RECOMMENDED["author"].effort)
 
 
 # --- log isolation: the interleaved-transcript bug -----------------------

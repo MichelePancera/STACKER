@@ -229,12 +229,26 @@ class ModelSpec:
     # stays text-only and any model can run them. False unless the vendor's
     # docs say so: a text-only model given an image fails the call.
     reads_images: bool = False
+    # A newer one of the same maker and size is in the list: this one stays for whoever uses it, in a group of its own at the end.
+    # Never on a model an assistant is recommended (tests/test_webapp_settings.py).
+    older: bool = False
 
 
 # Every model this project knows about, most capable first — this order is
 # what the UI's dropdown offers (see AVAILABLE_MODELS in agents/agent_settings.py,
 # which is derived from the selectable ones here).
 _SPECS = (
+    # Anthropic's strongest (added 2026-12-30, Michele: "add to the options the latest anthropic models"), at twice Opus 5.6's
+    # price. The 5.5 models' request shape: thinking always on, no forced tool call. Not yet tried on our pipelines.
+    ModelSpec(
+        id="claude-fable-5-2",
+        reads_images=True,
+        display_name="Claude Fable 5.2",
+        provider=ANTHROPIC,
+        effort_levels=CLAUDE_EFFORT_LEVELS,
+        default_effort="high",
+        supports_cache_ttl=True,
+    ),
     # Opus 5.6 and Sonnet 5.6 (added 2026-12-29, for the Finest pipeline): the prices, efforts and refusals of the 5.5
     # models below. No assistant of the other pipelines moves to them until it is compared.
     ModelSpec(
@@ -263,6 +277,7 @@ _SPECS = (
     # not "high".
     ModelSpec(
         id="claude-opus-5-5",
+        older=True,
         reads_images=True,
         display_name="Claude Opus 5.5",
         provider=ANTHROPIC,
@@ -272,6 +287,7 @@ _SPECS = (
     ),
     ModelSpec(
         id="claude-opus-4-8",
+        older=True,
         reads_images=True,
         display_name="Claude Opus 4.8",
         provider=ANTHROPIC,
@@ -287,6 +303,7 @@ _SPECS = (
     # same amount of work: compare before moving an agent across.
     ModelSpec(
         id="claude-sonnet-5-5",
+        older=True,
         reads_images=True,
         display_name="Claude Sonnet 5.5",
         provider=ANTHROPIC,
@@ -296,12 +313,29 @@ _SPECS = (
     ),
     ModelSpec(
         id="claude-sonnet-5",
+        older=True,
         reads_images=True,
         display_name="Claude Sonnet 5",
         provider=ANTHROPIC,
         effort_levels=CLAUDE_EFFORT_LEVELS,
         default_effort="high",
         supports_cache_ttl=True,
+    ),
+    # The same four efforts, prices and wire facts as Grok 4.6 (docs.grok.com, read 2026-12-30). Not yet tried here.
+    ModelSpec(
+        id="grok-4.7",
+        reads_images=True,
+        display_name="Grok 4.7",
+        provider=OPENAI_COMPATIBLE,
+        effort_levels=GROK_EFFORT_LEVELS,
+        default_effort="high",
+        supports_cache_ttl=False,
+        cache_affinity_header="x-grok-conv-id",
+        api_key_env="XAI_API_KEY",
+        api_key_url="https://console.x.ai",
+        base_url_env="XAI_BASE_URL",
+        default_base_url="https://api.x.ai/v1",
+        max_output_tokens=64000,
     ),
     ModelSpec(
         id="grok-4.6",
@@ -353,8 +387,16 @@ _SPECS = (
         display_name="GPT-6.2 Sol",   # OpenAI: "our go-to model for everyday work"
         **_OPENAI,
     ),
+    # OpenAI's flagship since 2026-12-11, at 6.2 Astra's price; its page lists Chat Completions and function calling (read
+    # 2026-12-30), without saying whether the two go together while it reasons. Not yet tried here.
+    ModelSpec(
+        id="gpt-6.3-astra",
+        display_name="GPT-6.3 Astra",
+        **_OPENAI,
+    ),
     ModelSpec(
         id="gpt-6.2-astra",
+        older=True,
         display_name="GPT-6.2 Astra",  # OpenAI's flagship, four times Sol's price
         **_OPENAI,
     ),
@@ -373,6 +415,7 @@ _SPECS = (
     ),
     ModelSpec(
         id="claude-haiku-4-5",
+        older=True,
         reads_images=True,
         display_name="Claude Haiku 4.5",
         provider=ANTHROPIC,
@@ -482,6 +525,7 @@ _SPECS = (
     ),
     ModelSpec(
         id="qwen3.8-27b",
+        older=True,
         display_name="Qwen3.8 27B (open, via OpenRouter)",
         wire_model_id="qwen/qwen3.8-27b",
         # Apache-2.0. Can also be self-hosted later, like qwen3-30b-a3b.
@@ -499,6 +543,7 @@ _SPECS = (
     # Its seven hosts all allow at least 65,536 output tokens and 262K context.
     ModelSpec(
         id="qwen3.5-27b",
+        older=True,
         display_name="Qwen3.5 27B (open, via OpenRouter)",
         wire_model_id="qwen/qwen3.5-27b",
         max_output_tokens=64000,
@@ -507,6 +552,7 @@ _SPECS = (
     ),
     ModelSpec(
         id="glm-5.3",
+        older=True,
         display_name="GLM-5.3 (open weights, via OpenRouter)",
         wire_model_id="z-ai/glm-5.3",
         # Weights public, under Z.ai's own "glm-5.3" licence, not a standard
@@ -528,6 +574,7 @@ _SPECS = (
     ),
     ModelSpec(
         id="deepseek-v4.1-flash",
+        older=True,
         display_name="DeepSeek V4.1 Flash (open, via OpenRouter)",
         wire_model_id="deepseek/deepseek-v4.1-flash",
         # MIT. Very cheap — a candidate for the Concierge or Planner.
@@ -576,6 +623,7 @@ _SPECS = (
     ),
     ModelSpec(
         id="gpt-6.2-astra-openrouter",
+        older=True,
         display_name="GPT-6.2 Astra (via OpenRouter)",
         wire_model_id="openai/gpt-6.2-astra",
         reads_images=True,
@@ -598,6 +646,73 @@ _SPECS = (
         max_output_tokens=64000,
         **_OPENROUTER,
     ),
+    # --- The newest of each maker, through OpenRouter (added 2026-12-30) -------
+    # Michele: "add ... openai models, and maybe other models". One strong and one cheap where a maker has both; each lists
+    # tools and reasoning_effort on OpenRouter that day. None has been run on our pipelines yet.
+    ModelSpec(
+        id="gpt-6.3-astra-openrouter",
+        display_name="GPT-6.3 Astra (via OpenRouter)",
+        wire_model_id="openai/gpt-6.3-astra",
+        reads_images=True,
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gemini-4-carbon",
+        display_name="Gemini 4 Carbon (via OpenRouter)",   # Google's frontier model
+        wire_model_id="google/gemini-4-carbon",
+        reads_images=True,
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="gemini-helium",
+        display_name="Gemini Helium (via OpenRouter)",     # the fast one, successor of Gemini 4 Hydrogen
+        wire_model_id="google/gemini-helium",
+        reads_images=True,
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="mistral-5-flash",
+        display_name="Mistral 5 Flash (via OpenRouter)",
+        wire_model_id="mistralai/mistral-5-flash",
+        reads_images=True,
+        max_output_tokens=64000,
+        **{**_OPENROUTER, "effort_levels": ("low", "high", "max")},   # no "medium" on its page
+    ),
+    ModelSpec(
+        id="kimi-k3.2-flash",
+        display_name="Kimi K3.2 Flash (via OpenRouter)",
+        wire_model_id="moonshotai/kimi-k3.2-flash",
+        reads_images=True,
+        max_output_tokens=64000,
+        **_OPENROUTER,
+    ),
+    ModelSpec(
+        id="glm-5.4",
+        display_name="GLM-5.4 (via OpenRouter)",
+        wire_model_id="z-ai/glm-5.4",
+        reads_images=True,
+        max_output_tokens=64000,
+        **{**_OPENROUTER, "effort_levels": ("low", "high", "max")},
+    ),
+    ModelSpec(
+        id="deepseek-v4.1-flash-1214",
+        display_name="DeepSeek V4.1 Flash 1214 (via OpenRouter)",
+        wire_model_id="deepseek/deepseek-v4.1-flash-1214",
+        reads_images=True,
+        max_output_tokens=64000,
+        **{**_OPENROUTER, "effort_levels": ("low", "high", "max")},
+    ),
+    ModelSpec(
+        id="qwen4-35b-a3b",
+        display_name="Qwen4 35B (open, via OpenRouter)",
+        wire_model_id="qwen/qwen4-35b-a3b",
+        reads_images=True,
+        max_output_tokens=64000,
+        **{**_OPENROUTER, "effort_levels": ("low", "high", "xhigh")},
+    ),
     # --- Candidates for the Maxima author (added 2026-11-05) --------------
     # Michele: "il punto per il modello di maxima non è che sia piccolo, ma che
     # sia minore o uguale di glm e più bravo in maxima, se esiste". So: open
@@ -609,6 +724,7 @@ _SPECS = (
     # --settings stop_after_core=true; Qwen3.8 27B above is the fourth).
     ModelSpec(
         id="deepseek-v4-flash-0731",
+        older=True,
         # MIT, 304B in all (13B active); coding 69.1, agentic 41.
         display_name="DeepSeek V4 Flash 0731 (open, via OpenRouter)",
         wire_model_id="deepseek/deepseek-v4-flash-0731",

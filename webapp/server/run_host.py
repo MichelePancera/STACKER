@@ -320,6 +320,7 @@ class RunHost:
     def live_draft(self, sitting_id: str) -> list: raise NotImplementedError
     def state(self, sitting_id: str) -> dict: raise NotImplementedError
     def crash_text(self, sitting_id: str) -> str: raise NotImplementedError
+    def open_sessions(self) -> list: return []
     def record(self, sitting_id: str, seq: int) -> Optional[dict]: raise NotImplementedError
 
 
@@ -703,6 +704,12 @@ class InProcessRunHost(RunHost):
 
     def wait_for_news(self, sitting_id: str, after_seq: int, live_version: int, timeout: float) -> bool:
         return self.sitting(sitting_id).run.session.events.wait_for_news(after_seq, live_version, timeout)
+
+    def open_sessions(self) -> list:
+        """The sessions of the conversations that haven't ended: a model changed in the top bar is theirs too."""
+        with self._lock:
+            sittings = list(self._sittings.values())
+        return [s.run.session for s in sittings if self.state(s.id)["state"] not in ENDED_STATES]
 
     def live_thinking(self, sitting_id: str) -> tuple:
         """(version, {"agent", "text"} or None): the thinking in flight, and a number that moves when it changes."""

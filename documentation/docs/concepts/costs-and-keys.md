@@ -22,17 +22,22 @@ Each assistant has a model and a thinking effort: how much the model works an an
 
 | Assistant | With an Anthropic key | With only an xAI key |
 |---|---|---|
-| Guide | Claude Sonnet 5.5, low | Grok 4.6, low |
-| Coordinator | Claude Sonnet 5.5, low | Grok 4.6, low |
-| Planner | Claude Sonnet 5.5, medium | Grok 4.6, medium |
+| Guide | Claude Sonnet 5.6, low | Grok 4.6, low |
+| Coordinator | Claude Sonnet 5.6, low | Grok 4.6, low |
+| Planner | Claude Sonnet 5.6, medium | Grok 4.6, medium |
 | Reference picker | Claude Haiku 5.5, low | Grok 4.20 (fast, no reasoning), no effort setting |
-| AI author | Claude Sonnet 5.5, low | Grok 4.6, low |
-| Tricky student | Claude Sonnet 5.5, medium | Grok 4.6, medium |
-| Typical student | Claude Sonnet 5.5, medium | Grok 4.6, medium |
+| AI author | Claude Sonnet 5.6, low | Grok 4.6, low |
+| Tricky student | Claude Sonnet 5.6, medium | Grok 4.6, medium |
+| Typical student | Claude Sonnet 5.6, medium | Grok 4.6, medium |
 
 With only an OpenAI key, every assistant runs on GPT-6.2 Sol (the Reference picker at low effort). With only an OpenRouter key, the assistants run on GPT-6.2 Sol through OpenRouter, and the Reference picker on GLM-5.3 Flash, an open model.
 
 With several keys, the recommended setup is that of the first one of Anthropic, xAI, OpenAI and OpenRouter you have. You change any assistant's model and effort in its box on the [Assistants page](../pages/pipeline.md), where you can also switch off the AI author, the two students and the Coordinator.
+
+To put **every** assistant on one model, press the model's name in the bar at the top. The list shows whose key each model runs on and its price for a million tokens, read / written; a page of text is roughly 500 tokens. The strongest and dearest are there too (Claude Fable 5.2, Claude Opus 5.6, GPT-6.3 Astra), and through OpenRouter Google's, Mistral's, Moonshot's, Z.ai's, DeepSeek's and Qwen's. Models a newer one replaces are together at the end, as **Earlier models**.
+
+!!! warning "Not all of them have been tried"
+    STACKER is measured with Claude Sonnet and Claude Haiku. The others are there for you to try: look at a few questions before you make many.
 
 !!! note "You decide"
     Which provider, which model and how much effort each assistant gets, and so what the AI costs you. The Assistants page shows "Your choice" on a box you changed, with **Back to default**.

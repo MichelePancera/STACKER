@@ -156,7 +156,7 @@ section{display:flex;flex-direction:column;gap:1rem}
   <h2>One build round</h2>
   <div class="rail">
     <div class="st t agent"><div class="what"><b>Retriever</b> picks the few cheat-sheets the plan needs</div><div class="if">After a STACK error it picks again, for that error</div></div>
-    <div class="st t agent"><div class="what"><b>Author</b> writes the question as fields, never XML</div><div class="if">Sonnet 5.5; instructions ~13,000 characters</div></div>
+    <div class="st t agent"><div class="what"><b>Author</b> writes the question as fields, never XML</div><div class="if">Sonnet 5.6; instructions ~13,000 characters</div></div>
     <div class="st t code"><div class="what"><b>Forbidden names</b> fixed where the fix is exact</div><div class="if">Never blocks; reported to the review</div></div>
     <div class="st t code"><div class="what"><b>Local checks</b>: fields, scope, argument counts, integration constant, answer tests, scores; then the XML is assembled</div><div class="if bad">Fails → one free retry, no engine call spent</div></div>
     <div class="st t stack"><div class="what"><b>Unknown functions</b> asked to Maxima</div><div class="if bad">Found → same free retry</div></div>
@@ -183,7 +183,7 @@ section{display:flex;flex-direction:column;gap:1rem}
     <ul>
       <li>The rules onion: bank rules, my rules, my rules per bank; the Agents page <span>(issue #13)</span></li>
       <li>Problems every user would hit are filed as issues automatically; small instruction fixes become PRs</li>
-      <li>Sonnet 5.5 and Haiku 5.5 are the defaults</li>
+      <li>Sonnet 5.6 and Haiku 5.5 are the defaults</li>
       <li>Four checks before the engine: forbidden names, argument counts, integration constant, unknown functions</li>
       <li>qtests written from what the engine does, not from the Author's predictions; the Author leaves EXPECT out</li>
       <li>The plan names each likely mistake as the wrong answer itself</li>

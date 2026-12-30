@@ -22,6 +22,10 @@ spec.loader.exec_module(mockup)
 
 # The mockup's bar is not part of the product.
 PAIRS = [pair for pair in mockup.PAIRS if not pair[0].startswith("chrome") and not pair[1].startswith("chrome")]
+# And what the mockup didn't have: the petrol bar, and violet for the AI (2026-12-30).
+PAIRS += [("bar-ink", "bar", 4.5, "the top bar's words"), ("bar-muted", "bar", 4.5, "the places you aren't in"), ("bar-ink", "bar-hover", 4.5, "one under the pointer"),
+          ("ai", "ai-soft", 4.5, "what the AI is doing"), ("ai", "surface", 4.5, "a violet sign on a card"), ("ink", "ai-soft", 4.5, "words in a violet band"),
+          ("muted", "ai-soft", 4.5, "small words in a violet band"), ("unsaved", "unsaved-soft", 4.5, "Not saved yet")]
 
 
 def main() -> int:

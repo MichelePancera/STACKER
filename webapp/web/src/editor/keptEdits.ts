@@ -32,6 +32,13 @@ function write<X>(id: string, kept: Kept<X>) {
   } catch { /* storage full or blocked: as before, only in this page */ }
 }
 
+/* What was typed while the page was turning into the question's own editor goes with it, under that page's `id`. */
+export function handOverEdits(id: string, boxes: Box[]): boolean {
+  const changed = boxes.filter(isChanged).map(({ label, body, saved }) => ({ label, body, saved }));
+  if (changed.length) write(id, { at: new Date().toISOString(), boxes: changed });
+  return changed.length > 0;
+}
+
 export interface BroughtBack<X> { at: string; clashes: string[]; extra?: X }
 
 /* `extra`: what the page holds besides its boxes (the short form), or undefined when there is nothing of it to keep. */

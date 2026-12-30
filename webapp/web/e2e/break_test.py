@@ -176,20 +176,24 @@ def main() -> int:
                 expect(add).to_be_enabled(timeout=20_000)
                 add.click()
                 confirm_add_private(page)
-                expect(page.get_by_role("button", name="Checking and adding")).to_be_visible(timeout=20_000)
+                tray = page.locator(".adding")
+                expect(tray).to_be_visible(timeout=20_000)
                 page.locator("header").get_by_role("link", name="Questions", exact=True).click()
-                expect(page.get_by_text("then you go on where you were going")).to_be_visible()
+                expect(page).to_have_url(re.compile(r"/questions/?$"))   # at once: nothing to wait for
+                expect(tray).to_be_visible()
                 if shots:
                     page.screenshot(path=str(shots / "left-while-adding.png"))
                 page.wait_for_timeout(500)
                 held[0].continue_()
-                expect(page).to_have_url(re.compile(r"/questions/?$"), timeout=30_000)   # on by itself, where they were going
+                expect(page.get_by_text("is in your bank now").first).to_be_visible(timeout=30_000)
+                expect(tray).to_have_count(0)
+                expect(page).to_have_url(re.compile(r"/questions/?$"))   # and nobody is moved from where they are
                 expect(page.get_by_text("Double {a} at once").or_(page.get_by_text("Double", exact=False)).first).to_be_visible(timeout=20_000)
                 expect(page.get_by_text("Just added").first).to_be_visible()
                 if shots:
                     page.screenshot(path=str(shots / "after-adding.png"))
                 assert truth.holds("at once."), "it says it is in the bank, and main hasn't got it"
-            check("another page asked for while a question is being added: it waits, then goes there", left_while_adding)
+            check("another page asked for while a question is being added: it opens at once, and the question gets in", left_while_adding)
 
             def twice(context):
                 page, text = question(context, "Solve a linear equation")

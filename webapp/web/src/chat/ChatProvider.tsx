@@ -309,8 +309,15 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   // and stays reachable, with its Stop, in the top bar's list of what is at work (AlsoAtWork).
   // Only a Guide waiting for the person is ended instead (as before): nothing of it is lost.
   const keepsGoing = busy && !(sittingState?.state === "waiting_for_user" && sittingState.talking_to === "concierge");
-  const forNewWork = useCallback(async () => {
+  // `another`: a question that isn't this conversation's own (New question). One that has ended makes way for it, asked of the
+  // server now: the effect below does the same on opening the page, but only once the history is read, and whoever pressed
+  // Make the question sooner had it filed under the last question's name (the browser test, 2026-12-30).
+  const forNewWork = useCallback(async (another = false) => {
     if (keepsGoing) fresh();
+    else if (another && idRef.current) {
+      const now = await chatApi.get(idRef.current).catch(() => null);
+      if (now && now.sittings.length > 0 && !now.current_sitting) fresh();
+    }
     return ensure();
   }, [keepsGoing, fresh, ensure]);
 
@@ -392,6 +399,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       try { sessionStorage.setItem(FULL_OPEN_KEY, next ? "0" : "1"); } catch { /* fine: not remembered */ }
     }
   }, []);
+  // An assistant moves the screen to an editor page while the chat is open: it stays open there. It folded as soon as the question
+  // began to fill in, in the middle of the conversation about it (Michele, 2026-12-30).
+  const comesAlong = useRef(false);
+  comesAlong.current = panelOpen && !railed;
+  const bringAlong = useCallback((address: string) => { if (comesAlong.current) setOpenBeside(address); }, []);
   const hostHere = useCallback(() => {
     setHosts((n) => n + 1);
     return () => setHosts((n) => n - 1);
@@ -420,8 +432,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ChatState>(() => ({
     ready, problem, serverAiReady, conversation, transcript, sitting, send, ensure, forNewWork, adopt, startNew, open, report,
-    panelOpen, setPanelOpen, hostedByPage, hostHere, compose, composeAsked, subject, live, railHere, railed, setRailed,
+    panelOpen, setPanelOpen, hostedByPage, hostHere, compose, composeAsked, bringAlong, subject, live, railHere, railed, setRailed,
   }), [ready, problem, serverAiReady, conversation, transcript, sitting, send, ensure, forNewWork, adopt, startNew, open, report, panelOpen, setPanelOpen,
-    hostedByPage, hostHere, compose, composeAsked, subject, live, railHere, railed, setRailed]);
+    hostedByPage, hostHere, compose, composeAsked, bringAlong, subject, live, railHere, railed, setRailed]);
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }

@@ -1,9 +1,9 @@
 /* Questions, home and your materials (slice S1 of docs/ui_restructure.md): the bank list, the Waiting box,
    the empty bank's start card, the question page. Tokens only, so both themes hold. */
 
-/* Waiting for you (work/WaitingForYou.tsx): a quiet box on top of the list, its lines one under another. */
+/* Waiting for you (work/WaitingForYou.tsx): a box on top of the list, its lines one under another; amber, as whatever waits for you. */
 .waiting { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3);
-  border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--r-card); background: var(--sunken); }
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--border)); border-left: 4px solid var(--warning); border-radius: var(--r-card); background: color-mix(in srgb, var(--warning-soft) 55%, var(--surface)); }
 .waiting__title { margin: 0; font-size: var(--fs-eyebrow); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .waiting__lines { display: flex; flex-direction: column; gap: var(--s1); }
 .waiting__more { align-self: flex-end; color: var(--accent-ink); }

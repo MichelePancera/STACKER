@@ -4,13 +4,13 @@ page: new_question
 ---
 # New question
 
-This page starts a question, or several together, with the AI or by hand. **+ New question** in the top bar opens it, and so do **Write it with the AI** and **Write it myself** elsewhere in the app. **Change with the AI** on [a question](question.md) opens it too, to change that question.
+This page starts a question, or several together, with the AI or by hand. **+ New question** in the top bar opens it (the arrow beside it goes straight to one of the four ways, such as **Several together**), and so do **Write it with the AI** and **Write it myself** elsewhere in the app. **Change with the AI** on [a question](question.md) opens it too, to change that question.
 
 ![New question: One question, Several together, From a document or Write it myself, the box to describe it, How should it work with Quick, Careful and Small steps, and Make the question.](../assets/screens/new_question.png)
 
 ## What it shows
 
-- **What do you want to do?**: **One question**, **Several together**, **From a document** or **Write it myself**, a short form (the text and its right answer) or all of Moodle's fields, with nothing charged. Beside them, **Bring in from Moodle** takes questions you already have. Without an AI key the page says so and, in the desktop app, offers **Add an AI key**.
+- **What do you want to do?**: **One question**, **Several together**, **From a document** or **Write it myself**, a short form (the text and its right answer) or all of Moodle's fields, with nothing charged. Above them, **Bring in from Moodle** takes questions you already have. Without an AI key the page says so and, in the desktop app, offers **Add an AI key**.
 - **What question do you want?**: say it as you would to a colleague. What you leave out, the AI decides and tells you. You can attach a photo or screenshot of an exercise, or a PDF, Word or text file (or paste or drop one in the box), or pick a file from [Your materials](materials.md). An image is read into text, which you can correct: only that text goes to the assistant. A document joins your materials, for you only, and the assistant reads it there.
 - **Where it goes in your bank**: its [category](../glossary.md#category). It starts at the one you last used for a new question in this bank.
 - **How should it work?**: the way of working ([the four ways](../concepts/assistants.md#the-four-ways-to-work)). The one you picked last is picked again.

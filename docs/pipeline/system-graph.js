@@ -153,7 +153,7 @@
       what: "The Retriever picks the cheat-sheets; the Author writes the question as fields, never XML.",
       file: "agents/retriever.py · agents/author.py" },
     { id: "providers", col: "OUT", row: 9, kind: "ext", lines: ["Model providers"],
-      what: "Anthropic (Sonnet 5.5 and Haiku 5.5 by default), xAI Grok, DeepSeek, OpenRouter, a self-hosted Qwen; every call goes through the backend router.",
+      what: "Anthropic (Sonnet 5.6 and Haiku 5.5 by default), xAI Grok, DeepSeek, OpenRouter, a self-hosted Qwen; every call goes through the backend router.",
       file: "agents/model_registry.py · agents/backend_router.py" },
     { id: "checks", col: "PIPE", row: 10, kind: "stack", lines: ["Checks + STACK check", "≤ 3 rounds"],
       what: "Local checks with no model and no engine, then the observed qtests and the full check on 10 variants. One commit per round.",

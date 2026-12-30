@@ -30,7 +30,7 @@ THE ROUTES (all under /api/settings, all through guard()):
   GET  /open-bank             the open bank's view alone (what Setup asks while a copy runs: no GitHub call)
   PUT  /open-bank             {url}: the open bank's address (OPEN_BANK_URL; blank: IDEMS's), copied at once
   POST /open-bank/update      copy or update the open bank now (Setup's and Settings' Try again, Update now)
-  GET/PUT /assistants, POST /assistants/reset
+  GET/PUT /assistants, POST /assistants/reset, PUT /model (one for all of them), GET /spending
   PUT  /batches               {max_runs}: how many of a batch's questions run at once (agents/batch.py), in settings.env
   PUT  /pipeline              {name}: the pipeline new conversations use (agents/pipelines.py), PIPELINE in settings.env
   PUT  /moodle, POST /setup/done, GET /computer/report
@@ -41,6 +41,7 @@ key store are passed in, so the tests use stand-ins and nothing here ever
 reaches GitHub or an AI provider from a test.
 """
 
+import datetime
 import json
 import os
 import platform
@@ -60,7 +61,9 @@ from agents import (agent_registry, agent_settings, batch, community_banks, comp
                     moodle_sites, open_bank, pipelines, question_banks, reporting, web_access)
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
+from agents.pipeline_usage_log import spent_by_day
 from agents.whole_files import replace_whole
+from webapp.server import model_list
 from webapp.server.foundations import LOCAL_WORKSPACE_ID
 from webapp.server.run_host import CREATED, ENDED_STATES, WAITING_FOR_USER
 from webapp.server.update_check import UpdateCheck
@@ -616,6 +619,10 @@ class AssistantChoice(BaseModel):
     effort: Optional[str] = None
 
 
+class ModelBody(BaseModel):
+    model: str
+
+
 class AssistantsBody(BaseModel):
     agents: dict[str, AssistantChoice] = {}
     enabled: dict[str, bool] = {}               # per switchable assistant
@@ -1124,10 +1131,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
                          "off_means": info.off_means,
                          "efforts": list(spec.effort_levels) if spec else [],
                          "recommended": {"model": recommended[agent].model, "effort": recommended[agent].effort}})
-        models = [{"id": m, "name": model_registry.spec(m).display_name,
-                   "key": (model_registry.spec(m).api_key_env or "ANTHROPIC_API_KEY"),
-                   "efforts": list(model_registry.spec(m).effort_levels)} for m in agent_settings.AVAILABLE_MODELS]
-        return {"agents": rows, "models": models, "author_enabled": enabled.get("author", True),
+        return {"agents": rows, "models": model_list.choices(), "author_enabled": enabled.get("author", True),
                 "cache_ttl": chosen.get("cache_ttl") or agent_settings.DEFAULT_CACHE_TTL,
                 "cache_ttls": list(agent_settings.CACHE_TTLS)}
 
@@ -1157,6 +1161,27 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         settings.save_assistants({"agents": {a: c.model_dump() for a, c in body.agents.items()},
                                   "enabled": enabled,
                                   **({"cache_ttl": body.cache_ttl} if body.cache_ttl else {})})
+        return assistants_view()
+
+    @router.get("/spending")
+    def spending(allowed=Depends(read)):
+        """What the AI cost today and this month, in dollars, from the calls this computer made (the top bar)."""
+        days, today = spent_by_day(), datetime.date.today().isoformat()
+        return {"today": round(days.get(today, 0.0), 4), "month": round(sum(v for d, v in days.items() if d[:7] == today[:7]), 4)}
+
+    @router.put("/model")
+    def one_model(body: ModelBody, request: Request, allowed=Depends(write)):
+        """Every assistant on one model, from its next answer: kept as Settings keeps it, and on the conversations open now."""
+        if body.model not in agent_settings.AVAILABLE_MODELS:
+            raise HTTPException(422, f"There's no model called {body.model!r}.")
+        levels, before = model_registry.spec(body.model).effort_levels, settings.assistants()
+        recommended, agents = agent_settings.recommended_for_keys(os.environ), {}
+        for name in agent_settings.AGENT_NAMES:
+            effort = ((before.get("agents") or {}).get(name) or {}).get("effort") or recommended[name].effort
+            agents[name] = {"model": body.model, "effort": effort if not levels or effort in levels else model_registry.default_effort(body.model)}
+        settings.save_assistants({**before, "agents": agents})
+        for session in request.app.state.host.open_sessions():
+            session.settings.all_on(body.model)
         return assistants_view()
 
     @router.post("/assistants/reset")

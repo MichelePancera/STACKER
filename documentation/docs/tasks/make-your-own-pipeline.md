@@ -31,7 +31,7 @@ You can have up to four; each is one more AI call for every draft. For something
 ## Keep it, or give it to somebody
 
 - **Save as a file** puts everything in one file: the models, the settings, your readers and the instructions. It holds no keys and no questions.
-- **Bring one in…**, beside the tabs, opens such a file. It is added as one of yours, and nothing uses it until you press **Use this one**. Look at its instructions first: they are somebody else's words to your assistants.
+- **Bring one in…**, beside the tabs, opens such a file, on this computer or another. Choosing from pipelines other people share is in the works; for now a file saved here is the only kind there is. What you open is added as one of yours, and nothing uses it until you press **Use this one**. Look at its instructions first: they are somebody else's words to your assistants.
 - A model in it whose key you don't have is passed over: that assistant runs on your usual one, and its box says so.
 
 !!! note "You decide"

@@ -8,7 +8,7 @@ An analysis of a bank's questions, on its page (agents/analysis_run.py; Michele,
   POST .../{run}/go {ai}   .../{run}/stop          carry it on (with the AI's parts, or as it was); stop it
   POST .../{run}/choose {finding, path, on}        fix this (a finding's question, "*" for all of them; a missing question)
   POST .../{run}/fix-now   .../{run}/fix-stop      what is chosen, put right at once in one draft (agents/analysis_fix.py)
-  GET  .../{run}/question?path=                    a question's XML as it was analysed, for its preview
+  GET  .../{run}/question?path=&now=               a question's XML as it was analysed, or as it stands now (its draft), for its preview
   POST .../{run}/fix                               the person pressed "Fix them": an issue and its batch, in draft
   GET  .../{run}/report                            the report as a page to keep
 
@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from agents import analysis_fix, analysis_handover, analysis_report, analysis_run, bank_analysis, improve
 from agents.app_service import new_user_session
+from agents.human_edit import save_targets_for_questions
 from agents.new_question import NO_AI_KEY
 from agents.question_banks import resolve_bank
 from agents.session import use_session
@@ -132,11 +133,14 @@ def analysis_routes(guard: Callable) -> APIRouter:
         return analysis_run.view(run)
 
     @router.get(base + "/{run}/question")
-    def question(bank_name: str, run: str, path: str, request: Request, allowed=Depends(read)):
+    def question(bank_name: str, run: str, path: str, request: Request, now: bool = False, allowed=Depends(read)):
         _, info = bank_analysis._load(of_bank(bank_name, run))
         found = next((q for q in info["questions"] if q["path"] == path), None)
         if found is None:
             raise HTTPException(404, "That question isn't in this analysis.")
+        if now:
+            bank, file = resolve_bank(bank_name), analysis_run.question_file(path, info)
+            return {"xml": save_targets_for_questions([file], bank_root=bank.path, layout=bank.layout)[file][0].current_xml}
         with open(found["xml"], encoding="utf-8", errors="replace") as f:
             return {"xml": f.read()}
 

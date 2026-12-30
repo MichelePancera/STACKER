@@ -94,12 +94,12 @@ def test_recommended_efforts_are_the_agreed_ones():
     assert RECOMMENDED["planner"].effort == "medium"
     assert RECOMMENDED["concierge"].effort == "low"
     # Models re-pinned 2026-10-19 (Michele): Concierge/Planner/Author on
-    # Sonnet 5.5, the Retriever on Haiku 5.5 (they were on Grok 4.6 from
+    # Sonnet 5.6, the Retriever on Haiku 5.5 (they were on Grok 4.6 from
     # 2026-09-03). The efforts above deliberately did NOT move: they're
     # per-role judgements that transfer.
-    assert RECOMMENDED["author"].model == "claude-sonnet-5-5"
-    assert RECOMMENDED["planner"].model == "claude-sonnet-5-5"
-    assert RECOMMENDED["concierge"].model == "claude-sonnet-5-5"
+    assert RECOMMENDED["author"].model == "claude-sonnet-5-6"
+    assert RECOMMENDED["planner"].model == "claude-sonnet-5-6"
+    assert RECOMMENDED["concierge"].model == "claude-sonnet-5-6"
 
 
 def test_every_offered_model_can_actually_be_priced():
@@ -351,11 +351,11 @@ def test_backend_resolves_its_settings_live_not_at_construction(dummy_client):
     then a slider moves.
     """
     author = AnthropicBackend(agent_name="author")
-    assert author._resolve_for_turn() == ("claude-sonnet-5-5", RECOMMENDED["author"].effort)
+    assert author._resolve_for_turn() == ("claude-sonnet-5-6", RECOMMENDED["author"].effort)
 
     live_settings().set_effort("author", "xhigh")
 
-    assert author._resolve_for_turn() == ("claude-sonnet-5-5", "xhigh")
+    assert author._resolve_for_turn() == ("claude-sonnet-5-6", "xhigh")
 
 
 def test_backend_pins_win_over_live_settings(dummy_client):
@@ -845,7 +845,7 @@ def test_one_key_puts_every_assistant_on_that_provider():
             assert (spec.api_key_env or "ANTHROPIC_API_KEY") == provider_key, setting.model
     assert ANTHROPIC_ONLY["retriever"].model == "claude-haiku-5-5"           # a small, fast model
     assert XAI_ONLY["retriever"].model == "grok-4.20-0309-non-reasoning"
-    assert {ANTHROPIC_ONLY[a].model for a in ("concierge", "planner", "author")} == {"claude-sonnet-5-5"}
+    assert {ANTHROPIC_ONLY[a].model for a in ("concierge", "planner", "author")} == {"claude-sonnet-5-6"}
 
 
 def test_a_new_session_starts_from_the_setup_its_keys_allow(monkeypatch):
@@ -855,7 +855,7 @@ def test_a_new_session_starts_from_the_setup_its_keys_allow(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     session = new_session(write_log_file=False)
-    assert session.settings.get("planner").model == "claude-sonnet-5-5"
+    assert session.settings.get("planner").model == "claude-sonnet-5-6"
 
 
 def test_an_openai_or_openrouter_key_alone_runs_every_assistant_on_it():

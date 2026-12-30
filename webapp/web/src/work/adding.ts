@@ -1,0 +1,43 @@
+/*
+ * What is on its way into a bank. Add to bank used to hold its dialog, or its page, until GitHub had answered (Michele,
+ * 2026-12-30: "we should be able to use the app as usual while adding"). Now it goes on by itself: a line in the corner,
+ * on every page, says so (work/AddingTray.tsx), and what is refused stays there with its reason.
+ *
+ * It says "in your bank" only when it is: the bank's own branch moves when GitHub has taken the change, never before.
+ * A thing being added is known by its `key`, so its button is busy wherever it is drawn again meanwhile.
+ */
+import { useEffect, useRef, useSyncExternalStore } from "react";
+
+export interface Adding {
+  key: string;
+  what: string;          // its name, as the page had it
+  href: string;          // the page it was added from
+  problem?: string;      // refused: the reason, in the server's words
+  problems?: string[];
+  anyway?: () => void;   // the refusal offers Add anyway
+}
+
+let all: Adding[] = [];
+const listeners = new Set<() => void>();
+const added = new Set<(key: string, result: unknown) => void>();
+const set = (next: Adding[]) => { all = next; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+export const beginAdding = (one: Adding) => set([...all.filter((a) => a.key !== one.key), one]);
+export const refuseAdding = (key: string, why: Pick<Adding, "problem" | "problems" | "anyway">) => set(all.map((a) => (a.key === key ? { ...a, ...why } : a)));
+export const forgetAdding = (key: string) => set(all.filter((a) => a.key !== key));
+export function finishAdding(key: string, result: unknown) { forgetAdding(key); added.forEach((l) => l(key, result)); }
+
+export const useAllAdding = () => useSyncExternalStore(subscribe, () => all);
+export const useIsAdding = (key: string) => useAllAdding().some((a) => a.key === key && !a.problem);
+
+/* Told when `key` is in, however it was started: from here, or from a page left meanwhile. */
+export function useAdded(key: string, tell: (result: unknown) => void) {
+  const now = useRef(tell);
+  useEffect(() => { now.current = tell; });
+  useEffect(() => {
+    const l = (which: string, result: unknown) => { if (which === key) now.current(result); };
+    added.add(l);
+    return () => { added.delete(l); };
+  }, [key]);
+}

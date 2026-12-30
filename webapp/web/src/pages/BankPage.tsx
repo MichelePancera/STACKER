@@ -38,6 +38,7 @@ import { Badge, Button, EmptyState, ErrorCard, Icon, SkeletonRows, Tags } from "
 import { BankDownloadMenu } from "../moodle/BankDownloadMenu";
 import { PrintSheet } from "../moodle/PrintSheet";
 import { MoodleDownload } from "../moodle/MoodleDownload";
+import { AnalyzeButton } from "../work/Analyze";
 import { ImproveButton } from "../work/Improve";
 import { BankHead } from "../work/parts";
 import { BackgroundNotes, DeleteDialog, MoveDialog } from "../work/bankDialogs";
@@ -211,6 +212,7 @@ export function BankPage() {
     <div className="page">
       <BankHead bank={bank} tab="questions" extra={listing ? (
         <>
+          {all.length ? <AnalyzeButton bank={bank} questions={all} size="sm" /> : null}
           <BringInButton bank={bank} size="sm" categories={[...new Set(all.map((q) => q.category))].sort()} />
           {all.length ? <BankDownloadMenu bank={bank} questions={all} gitsync={banks?.find((b) => b.name === bank)?.layout === "gitsync"} /> : null}
         </>
@@ -237,6 +239,7 @@ export function BankPage() {
               on={{
                 download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: ticked }} />,
                 improve: <ImproveButton bank={bank} paths={ticked} />,
+                analyze: <AnalyzeButton bank={bank} questions={all} ticked={ticked} />,
                 print_sheet: <PrintSheet size="sm" target={{ bank, paths: ticked }} />,
                 // The quiz editor starts with them in it: their paths, comma-separated, in one ?questions=.
                 make_quiz: hrefFor("new_quiz", { bank }, { questions: ticked.join(",") }),

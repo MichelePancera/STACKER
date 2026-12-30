@@ -3,7 +3,7 @@
   "role": "groups a set of questions into groups and subgroups for review (a bank's units, its quizzes, a course), each in the order a student meets them, with you",
   "order": 27,
   "default": {
-    "model": "claude-sonnet-5-5",
+    "model": "claude-sonnet-5-6",
     "effort": "medium"
   },
   "xai_only": {

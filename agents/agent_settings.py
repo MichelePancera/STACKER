@@ -217,6 +217,9 @@ class AgentSetting:
     enabled: bool = True
 
 
+# Sonnet 5.6 since 2026-12-30, at Sonnet 5.5's price: on eight requests of university mathematics both passed STACK, and
+# 5.6's questions named the usual mistakes, followed a wrong first part through and mostly came right in one call
+# (PROJECT_LOG.md, that day). Before it:
 # Concierge/Planner/Author default to Claude Sonnet 5.5, the Retriever to
 # Claude Haiku 5.5 — Michele's call, 2026-10-19, when both were added. Before
 # that the trio ran on Grok 4.6 (2026-09-03, off a same-question A/B where it
@@ -543,6 +546,18 @@ class LiveSettings:
                 previous_effort=snapped_from, new_effort=new_effort,
             )
         return True
+
+    def all_on(self, model: str) -> None:
+        """Every assistant on `model` from its next turn: the person's choice in the top bar, on a conversation already open. Nothing is written in it."""
+        if model not in AVAILABLE_MODELS:
+            raise ValueError(f"Unknown model '{model}'.")
+        levels = model_registry.effort_levels(model)
+        with self._lock:
+            for agent_name in AGENT_NAMES:
+                effort = self.get(agent_name).effort
+                if levels and effort not in levels:
+                    effort = model_registry.default_effort(model)
+                self._say(agent_name, replace(self._by_agent[agent_name], model=model, effort=effort), "model", "effort")
 
     def set_enabled(self, agent_name: str, enabled: bool) -> bool:
         """

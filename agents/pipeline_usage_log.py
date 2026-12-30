@@ -277,6 +277,39 @@ def journal_totals_since(start_iso_timestamp: str, sitting: Optional[str] = None
         return 0, 0.0
 
 
+_days: dict = {"path": "", "read": 0, "header": None, "by_day": {}}
+_days_lock = threading.Lock()
+
+
+def spent_by_day() -> dict:
+    """
+    {"2026-12-30": dollars} for every day of the journal: what the app's top bar shows, asked for every few seconds, so
+    only the lines added since the last time are read. {} when there is no journal, or it can't be read.
+    """
+    with _days_lock:
+        try:
+            size = os.path.getsize(JOURNAL_PATH)
+            if _days["path"] != JOURNAL_PATH or size < _days["read"]:   # another journal, or begun again
+                _days.update(path=JOURNAL_PATH, read=0, header=None, by_day={})
+            if size > _days["read"]:
+                with open(JOURNAL_PATH, "rb") as f:
+                    f.seek(_days["read"])
+                    new = f.read()
+                new = new[:new.rfind(b"\n") + 1]   # a line half written is read the next time
+                rows = csv.reader(new.decode("utf-8", errors="replace").splitlines())
+                if _days["header"] is None:
+                    _days["header"] = next(rows, None)
+                when, cost = _days["header"].index("timestamp"), _days["header"].index("cost_usd")
+                for row in rows:
+                    if len(row) > cost:
+                        day = row[when][:10]
+                        _days["by_day"][day] = _days["by_day"].get(day, 0.0) + float(row[cost] or 0.0)
+                _days["read"] += len(new)
+            return dict(_days["by_day"])
+        except (OSError, ValueError, AttributeError):
+            return {}
+
+
 def journal_totals_by_run(start_iso_timestamp: str, run_ids) -> dict:
     """
     {run_id: (calls, cost_usd)} for each of `run_ids`, in one read of the

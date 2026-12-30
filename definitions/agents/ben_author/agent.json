@@ -3,7 +3,7 @@
   "role": "writes the question's XML and runs his checks until they pass",
   "order": 21,
   "default": {
-    "model": "claude-sonnet-5-5",
+    "model": "claude-sonnet-5-6",
     "effort": "medium"
   },
   "xai_only": {

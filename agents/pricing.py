@@ -62,6 +62,7 @@ PRICE_PER_MILLION_TOKENS = {
     "claude-sonnet-5": (2.00, 10.00),   # the launch price became standard; no rise to $3/$15 (see docstring)
     "claude-sonnet-5-6": (2.00, 10.00),   # Anthropic's list, read 2026-12-29: the 5.6 models cost what the 5.5 do
     "claude-opus-5-6": (4.00, 20.00),
+    "claude-fable-5-2": (8.00, 40.00),    # Anthropic's list, 2026-12-30
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-opus-5-5": (4.00, 20.00),
     "claude-opus-4-8": (5.00, 25.00),
@@ -69,6 +70,7 @@ PRICE_PER_MILLION_TOKENS = {
     "claude-haiku-4-5": (1.00, 5.00),
     "claude-haiku-4-5-20251001": (1.00, 5.00),  # exact dated model ID the API expects/echoes back
     "deepseek-v4-pro": (1.74, 3.48),    # standard list rate; launch promo ended 2026-05-31
+    "grok-4.7": (2.00, 6.00),           # docs.grok.com, 2026-12-30: 4.6's prices, both tiers
     "grok-4.6": (2.00, 6.00),           # xAI's below-200K rate (see module docstring re the 200K tier)
     "grok-4.20-0309-non-reasoning": (1.25, 2.50),  # docs.x.ai/docs/models, 2026-10-08, below-200K rate
     # Self-hosted (see agents/model_registry.py): nobody bills per token, so
@@ -108,6 +110,16 @@ PRICE_PER_MILLION_TOKENS = {
     # tier, prompts up to 272K tokens; above, LONG_PROMPT_PRICES). OpenRouter
     # lists the same prices for its copies, read from its /models that day.
     "gpt-6.2-sol": (2.00, 10.00),
+    "gpt-6.3-astra": (8.00, 40.00),   # its page, 2026-12-30: 6.2 Astra's prices
+    "gpt-6.3-astra-openrouter": (8.00, 40.00),
+    # OpenRouter's /models list, 2026-12-30 (an estimate, as above).
+    "gemini-4-carbon": (4.00, 20.00),
+    "gemini-helium": (1.50, 7.50),
+    "mistral-5-flash": (0.084, 0.24),
+    "kimi-k3.2-flash": (0.30, 1.20),
+    "glm-5.4": (1.40, 4.40),
+    "deepseek-v4.1-flash-1214": (0.21, 1.10),   # its dearest host; the listed price is $0.015/$0.06
+    "qwen4-35b-a3b": (0.06, 0.36),
     "gpt-6.2-astra": (8.00, 40.00),
     "gpt-6.2-sol-openrouter": (2.00, 10.00),
     "gpt-6.2-astra-openrouter": (8.00, 40.00),
@@ -129,6 +141,8 @@ LONG_PROMPT_PRICES = {
     # request. Cache prices follow, being multiples (OPENAI_CACHE_STYLE).
     "gpt-6.2-sol": (272_000, (4.00, 15.00)),
     "gpt-6.2-astra": (272_000, (16.00, 60.00)),
+    "gpt-6.3-astra": (272_000, (16.00, 60.00)),
+    "gpt-6.3-astra-openrouter": (272_000, (16.00, 60.00)),
     "gpt-6.2-sol-openrouter": (272_000, (4.00, 15.00)),
     "gpt-6.2-astra-openrouter": (272_000, (16.00, 60.00)),
     "gpt-6.1-terra-openrouter": (272_000, (2.00, 7.50)),
@@ -147,6 +161,7 @@ CACHE_STYLE_BY_MODEL = {
     "claude-sonnet-5": ANTHROPIC_CACHE_STYLE,
     "claude-sonnet-5-6": ANTHROPIC_CACHE_STYLE,
     "claude-opus-5-6": ANTHROPIC_CACHE_STYLE,
+    "claude-fable-5-2": ANTHROPIC_CACHE_STYLE,
     "claude-sonnet-5-5": ANTHROPIC_CACHE_STYLE,
     "claude-opus-5-5": ANTHROPIC_CACHE_STYLE,
     "claude-opus-4-8": ANTHROPIC_CACHE_STYLE,
@@ -157,6 +172,14 @@ CACHE_STYLE_BY_MODEL = {
     # xAI prices caching the exact same way DeepSeek does — automatic, no
     # TTL, a flat per-model cached-input rate — so Grok reuses the style
     # (named after the vendor that introduced it, not the only one using it).
+    "grok-4.7": DEEPSEEK_CACHE_STYLE,
+    "gemini-4-carbon": DEEPSEEK_CACHE_STYLE,
+    "gemini-helium": DEEPSEEK_CACHE_STYLE,
+    "mistral-5-flash": DEEPSEEK_CACHE_STYLE,
+    "kimi-k3.2-flash": DEEPSEEK_CACHE_STYLE,
+    "glm-5.4": DEEPSEEK_CACHE_STYLE,
+    "deepseek-v4.1-flash-1214": DEEPSEEK_CACHE_STYLE,
+    "qwen4-35b-a3b": DEEPSEEK_CACHE_STYLE,
     "grok-4.6": DEEPSEEK_CACHE_STYLE,
     "grok-4.20-0309-non-reasoning": DEEPSEEK_CACHE_STYLE,
     # No TTL to choose on a self-hosted server either; with every rate at
@@ -181,6 +204,8 @@ CACHE_STYLE_BY_MODEL = {
 CACHE_STYLE_BY_MODEL.update({
     "gpt-6.2-sol": OPENAI_CACHE_STYLE,
     "gpt-6.2-astra": OPENAI_CACHE_STYLE,
+    "gpt-6.3-astra": OPENAI_CACHE_STYLE,
+    "gpt-6.3-astra-openrouter": OPENAI_CACHE_STYLE,
     "gpt-6.2-sol-openrouter": OPENAI_CACHE_STYLE,
     "gpt-6.2-astra-openrouter": OPENAI_CACHE_STYLE,
     "gpt-6.1-terra-openrouter": OPENAI_CACHE_STYLE,
@@ -195,6 +220,8 @@ OPENAI_CACHE_WRITE_MULTIPLIER = 1.25
 OPENAI_CACHE_READ_MULTIPLIER_BY_MODEL = {
     "gpt-6.2-sol": 0.05,
     "gpt-6.2-astra": 0.05,
+    "gpt-6.3-astra": 0.05,
+    "gpt-6.3-astra-openrouter": 0.05,
     "gpt-6.2-sol-openrouter": 0.05,
     "gpt-6.2-astra-openrouter": 0.05,
     "gpt-6.1-terra-openrouter": 0.05,
@@ -213,6 +240,7 @@ CACHE_READ_MULTIPLIER = 0.1
 CACHE_READ_MULTIPLIER_BY_MODEL = {
     "claude-sonnet-5-6": 0.05,
     "claude-opus-5-6": 0.05,
+    "claude-fable-5-2": 0.025,   # $0.20 on $8.00
     "claude-sonnet-5-5": 0.05,
     "claude-opus-5-5": 0.05,
 }
@@ -224,6 +252,14 @@ CACHE_READ_MULTIPLIER_BY_MODEL = {
 # (which is why its automatic caching is nearly free), xAI's is 1/4th.
 DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION = {
     "deepseek-v4-pro": 0.0174,
+    "grok-4.7": 0.50,
+    "gemini-4-carbon": 0.20,
+    "gemini-helium": 0.075,
+    "mistral-5-flash": 0.01,
+    "kimi-k3.2-flash": 0.006,
+    "glm-5.4": 0.26,
+    "deepseek-v4.1-flash-1214": 0.21,   # as uncached: the dearest host's rate isn't listed
+    "qwen4-35b-a3b": 0.003,
     "grok-4.6": 0.50,
     "grok-4.20-0309-non-reasoning": 0.20,
     "qwen3-30b-a3b": 0.00,

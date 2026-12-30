@@ -21,10 +21,13 @@ const ICON_PATHS: Record<string, string> = {
   user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
   print: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v6H7z"/>',
   bolt: '<path d="M13 3L5.5 13.5H11L10 21l7.5-10.5H12z"/>',
+  analyze: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/><path d="M7.8 11.8v1.2M10.5 8.5V13M13.2 10.4V13"/>',
   better: '<path d="M4 17l5.5-5.5 3.5 3.5 7-7.5"/><path d="M15 7.5h5v5"/>',
   copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.5"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
   file: '<path d="M7 3.5h7l4.5 4.5v12.5H7z"/><path d="M14 3.5V8h4.5"/>',
   book: '<path d="M4.5 5.5c2.5-1 5-1 7.5.5v13c-2.5-1.5-5-1.5-7.5-.5zM19.5 5.5c-2.5-1-5-1-7.5.5v13c2.5-1.5 5-1.5 7.5-.5z"/>',
+  // Three sheets, one behind the other: several questions together.
+  several: '<rect x="4" y="9" width="11" height="11" rx="1.5"/><path d="M7 6.2h9.3a1.5 1.5 0 0 1 1.5 1.5V17M10 3.5h9a1.5 1.5 0 0 1 1.5 1.5v9"/>',
   upload: '<path d="M12 19V8M7.5 12.5L12 8l4.5 4.5M5 4.5h14"/>',
   clip: '<path d="M19 11.5l-7.2 7.2a4.5 4.5 0 0 1-6.4-6.4l7.6-7.6a3 3 0 0 1 4.2 4.2l-7.4 7.4a1.5 1.5 0 0 1-2.1-2.1l6.8-6.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -64,7 +67,7 @@ export const ICON_NAMES = Object.keys(ICON_PATHS);
 
 export function Icon({ name }: { name: string }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+    <svg className={`icon icon-${name}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false"
       dangerouslySetInnerHTML={{ __html: ICON_PATHS[name] ?? "" }} />
   );
 }

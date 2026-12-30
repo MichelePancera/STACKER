@@ -46,7 +46,10 @@ starting here.
 
 ## Known, not fixed
 
-- "Add to bank" takes about 30 seconds.
+- "Add to bank" takes about 15 to 30 seconds, now in the background: a box in the corner says when it is in (2026-12-30).
+- **The models added on 2026-12-30** (Fable 5.2, GPT-6.3 Astra, Grok 4.7, and OpenRouter's Gemini, Mistral, Kimi, GLM, DeepSeek, Qwen) have not
+  made a question yet. One Quick question each would say which can be trusted.
+- **Small steps can write a matrix with no name** ("Let [matrix] and [matrix]"), or a number the student was never told (2 of 7 unseen plans, 2026-12-30).
 - The categories of the question list start closed (Michele, 2026-10-08): two runs of T16 expected to see the questions. His to decide, for a small bank.
 - Words not understood: Planner, Coordinator, Issue, sub-issue, PRT, node, "Form only", "Silent marks".
 - After a restart, a finished question is a draft to add, but its review can't be opened again.

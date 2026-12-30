@@ -853,7 +853,7 @@ def test_the_router_journals_a_stopped_call_and_nothing_for_a_stop_before_any_re
         stop = RunStopped("Stopped by the user.")
         if usage:
             stop.agent_label, stop.billed_model, stop.billed_usage, stop.billed_cache_ttl = \
-                "planner (stopped)", "claude-sonnet-5-5", usage, "5m"
+                "planner (stopped)", "claude-sonnet-5-6", usage, "5m"
         return stop
 
     for usage in ({"input_tokens": 1000, "output_tokens": 50}, None):
@@ -976,7 +976,7 @@ def test_the_orchestrators_words_never_answer_a_review(tmp_path):
 
 def test_the_orchestrator_is_registered_switchable_and_presses_build_it_only_through_the_batch():
     info = agent_registry.BY_NAME["orchestrator"]
-    assert info.can_switch_off and info.model == "claude-sonnet-5-5"
+    assert info.can_switch_off and info.model == "claude-sonnet-5-6"
     assert agent_registry.names().index("orchestrator") == agent_registry.names().index("concierge") + 1
     names = {tool["name"] for tool in orchestrator.build_tools("Bank")}
     assert {"read_batch", "set_questions", "start_batch", "save_batch_plan", "message_planner", "read_planner",

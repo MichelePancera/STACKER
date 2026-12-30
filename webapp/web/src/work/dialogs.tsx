@@ -188,7 +188,7 @@ export function StartWorkingDialog({ bank, request, onClose }:
       const how = what === "NEW" ? { mode: "NEW" as const, category, name: name.trim(), closes } : { mode: "EDIT" as const, path, closes };
       // With the AI author, the chat's conversation goes with the draft's request too: the server refuses a
       // busy chat BEFORE making the draft on GitHub, so a refusal never leaves a draft the page says wasn't made.
-      const conversationId = road === "ai" ? await chat.forNewWork() : null;
+      const conversationId = road === "ai" ? await chat.forNewWork(true) : null;
       const made = await workApi.start(bank, request.number, { ...how, conversation_id: conversationId });
       if (what === "NEW") rememberNewCategory(bank, category);
       forgetBankWork(bank);

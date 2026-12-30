@@ -23,6 +23,7 @@ import {
 } from "../settings/parts";
 import { TEXT_SIZES, THEME_KEY, applyTheme, chooseTextSize, currentTextSize, currentTheme, type Theme } from "../settings/theme";
 import { useScreen } from "../chat/useChat";
+import { chooseForm, opensInAllFields } from "../editor/whichForm";
 import { enterSends, rememberEnterSends } from "../chat/enterKey";
 import { hrefFor, useLastBank } from "../shell/pages";
 import { forgetMoodleView } from "../moodle/MoodleDownload";
@@ -613,6 +614,8 @@ function Display() {
   const choose = (t: Theme) => { setTheme(t); applyTheme(t); try { localStorage.setItem(THEME_KEY, t); } catch { /* kept for this window only */ } };
   const [size, setSize] = useState(currentTextSize());
   const [sends, setSends] = useState(enterSends());
+  const [fields, setFields] = useState(opensInAllFields);
+  const pickForm = (all: boolean) => { setFields(all); chooseForm(all); };
   const chooseEnter = (s: boolean) => { setSends(s); rememberEnterSends(s); };
   return (
     <div className="card divider-list" style={{ padding: 0 }}>
@@ -628,6 +631,12 @@ function Display() {
           {TEXT_SIZES.map(([value, name]) => (
             <button key={value} type="button" aria-pressed={size === value} onClick={() => { setSize(value); chooseTextSize(value); }}>{name}</button>
           ))}
+        </div>
+      </div>
+      <div className="set-row"><div><b>A question opens in</b><br /><span className="muted small">When you edit it by hand. The other form is one click away on the page.</span></div>
+        <div className="seg" role="group" aria-label="A question opens in">
+          <button type="button" aria-pressed={fields} onClick={() => pickForm(true)}>All the fields</button>
+          <button type="button" aria-pressed={!fields} onClick={() => pickForm(false)}>Just the words</button>
         </div>
       </div>
       <div className="set-row"><div><b>Enter in the chat</b><br /><span className="muted small">Ctrl+Enter always sends.</span></div>

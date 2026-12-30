@@ -142,11 +142,12 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     handled.current.set(id, last.seq);
     rememberFollowed(id, last.seq);
     const target = (last.details?.target ?? {}) as PageTarget;
+    const move = (address: string) => { chat.bringAlong(address); navigate(address); };
     if (beginsToWrite(last)) {
       // A question asked for in the chat fills in on the editor's page, unless the person is in the middle of something else.
       const on = pageAt(location.pathname, location.search)?.page.id ?? "";
       const at = bankInAddress(location.pathname) ?? lastBank(banks);
-      if (at && !writingPage && ["overview", "questions", "question", "new_question"].includes(on)) navigate(hrefFor("blank_question", { bank: at }, { writing: 1 }));
+      if (at && !writingPage && ["overview", "questions", "question", "new_question"].includes(on)) move(hrefFor("blank_question", { bank: at }, { writing: 1 }));
       return;
     }
     // The page that filled in is that question's editor now: the same form, unlocked.
@@ -162,7 +163,7 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     // The bank the target names, else the one on screen, else the sitting's, else the last one opened.
     const bank = bankInAddress(location.pathname) ?? sitting?.state?.conversation.question.bank_name ?? lastBank(banks);
     const address = addressFor(target, bank, id);
-    if (address) navigate(address);
+    if (address) move(address);
     // A draft just written or changed, perhaps the one on screen already: the same address moves nothing, so it is read again.
     if (target.draft && bank) forgetBankWork(target.bank_name || bank);
     // Only the newest record decides; the location and the back trail are read, not watched.

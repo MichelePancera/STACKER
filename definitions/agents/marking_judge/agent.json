@@ -3,7 +3,7 @@
   "role": "a second opinion on every answer the analysis reviewer says was marked unfairly: only what holds is reported",
   "order": 29,
   "default": {
-    "model": "claude-sonnet-5-5",
+    "model": "claude-sonnet-5-6",
     "effort": "medium"
   },
   "xai_only": {

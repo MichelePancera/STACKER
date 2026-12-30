@@ -1796,9 +1796,15 @@ def main() -> int:
             run.check("Change with the AI: the title says Changing, the bank's version shows first", change_with_the_ai)
 
             def ai_stop():
+                # The last chat's history comes slowly: started before it was read, this question was filed under the
+                # last one's name (2026-12-30); the check after this one looks for its own.
+                slowly = re.compile(r"/history$")
+                page.route(slowly, lambda route: None)   # held until unroute, which lets it go
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 page.get_by_label("What question do you want?").fill("Expand a square")
                 plan_first(page)
+                expect(page).to_have_url(re.compile(r"/ai/[0-9a-f]+$"), timeout=15_000)
+                page.unroute(slowly)
                 expect(page.get_by_role("button", name="Build it")).to_be_visible(timeout=30_000)
                 conversation = page.url
                 page.goto(base + "/banks/Stand-in%20bank/questions")
@@ -1832,6 +1838,9 @@ def main() -> int:
                 # page still shows it.
                 stopped_at = page.url
                 page.locator(".topbar").get_by_role("link", name="New question").click()
+                expect(page.get_by_label("What question do you want?")).to_be_visible(timeout=15_000)
+                if page.locator(".chat-rail").count():
+                    page.locator(".chat-rail").click()     # folded, unless a check before this one opened it
                 dock = page.locator(".chat-dock")
                 expect(dock.get_by_text("Ask me to write a question, change one, make a quiz, or find something in your bank.")).to_be_visible(timeout=15_000)
                 expect(dock).not_to_contain_text("Stopped by you")
@@ -1942,10 +1951,12 @@ def main() -> int:
             def analyze_a_category():
                 """2026-12-29: Analyze on the Overview checks a category and fills in its own page."""
                 page.goto(base + "/banks/Stand-in%20bank")
-                page.get_by_role("radio", name="Analyze").click()
-                page.get_by_label("Which questions?").select_option(index=1)
-                page.get_by_role("checkbox", name=re.compile("Have the AI try")).uncheck()
                 page.get_by_role("button", name="Analyze", exact=True).click()
+                asks = page.get_by_role("dialog", name="Analyze your questions")
+                asks.get_by_label("Which questions?").select_option(index=1)
+                run.shot("analyze-dialog")
+                asks.get_by_role("checkbox", name=re.compile("Have the AI try")).uncheck()
+                asks.get_by_role("button", name="Analyze", exact=True).click()
                 expect(page).to_have_url(re.compile(r"/analysis/"), timeout=15_000)
                 expect(page.get_by_role("button", name="Stop", exact=True)).to_have_count(0, timeout=60_000)
                 expect(page.locator(".an-legend")).to_be_visible()
@@ -1966,8 +1977,9 @@ def main() -> int:
                 run.shot("analysis-teaching")
                 run.axe("analysis-teaching")
                 page.goto(base + "/banks/Stand-in%20bank")
+                page.get_by_role("button", name="Analyze", exact=True).click()
                 expect(page.get_by_text("Earlier:")).to_be_visible(timeout=15_000)
-                page.get_by_role("radio", name="Quick").click()
+                page.keyboard.press("Escape")
             run.check("Analyze: a category is checked on its own page, and is found again on the Overview", analyze_a_category)
 
             def improve_a_question():
@@ -1982,10 +1994,16 @@ def main() -> int:
                 run.shot("improve")
                 run.axe("improve")
                 go.click()
-                expect(page.get_by_role("heading", name="Improved", exact=True)).to_be_visible(timeout=90_000)
+                expect(page.get_by_role("button", name="Add to bank", exact=True)).to_be_enabled(timeout=90_000)
+                expect(page.get_by_role("button", name="Look again")).to_be_visible()
+                shown = frame(page).locator(".frame-content[data-shown] > .que")
+                expect(shown).to_contain_text("Write it without brackets", timeout=15_000)
+                page.get_by_role("button", name="Before", exact=True).click()
+                expect(shown).not_to_contain_text("Write it without brackets", timeout=15_000)
+                page.get_by_role("button", name="After", exact=True).click()
+                expect(shown).to_contain_text("Write it without brackets", timeout=15_000)
                 run.shot("improved")
-                page.get_by_role("link", name="Look at it, and add it").click()
-                expect(page).to_have_url(re.compile(r"expand_a_square.*v=draft"), timeout=15_000)
+                run.axe("improved")
             run.check("Improve: a question's faults come ticked, and are put right in a draft", improve_a_question)
 
             def from_a_document():
@@ -2374,7 +2392,7 @@ def main() -> int:
                     page.get_by_role("tab", name=re.compile(f"^{there}( Yours| In use)?$")).first.click()
                     page.get_by_role("button", name="Delete", exact=True).click()
                     page.get_by_role("button", name="Delete it").click()
-                    expect(page.get_by_role("tab", name=there, exact=False).filter(has_text=re.compile(f"{there}(Yours|In use)?$"))).to_have_count(0)
+                    expect(page.get_by_role("tab", name=there, exact=False).filter(has_text=re.compile(f"{there} ?(Yours|In use)?$"))).to_have_count(0)
                 expect(page.get_by_role("tab", name="Careful")).to_contain_text("In use")
                 page.goto(base + "/banks/Stand-in%20bank/new")
                 expect(page.get_by_role("radio", name="Careful")).to_have_attribute("aria-checked", "true")
@@ -3811,7 +3829,7 @@ def main() -> int:
                     "setup_done": True,
                     "ai": {"providers": [{"id": "anthropic", "name": "Anthropic", "short": "Anthropic",
                                           "env": "ANTHROPIC_API_KEY", "first_run": True, "saved": True,
-                                          "main": "Claude Sonnet 5.5", "small": "Claude Haiku 5.5"},
+                                          "main": "Claude Sonnet 5.6", "small": "Claude Haiku 5.5"},
                                          {"id": "xai", "name": "xAI", "short": "xAI", "env": "XAI_API_KEY",
                                           "first_run": True, "saved": False, "main": "Grok 4.6",
                                           "small": "Grok 4.20 (fast, no reasoning)"}], "setup": {}},
@@ -3825,12 +3843,12 @@ def main() -> int:
                     "reporting": {"issues": "auto", "upstream": "draft", "fixes": "auto", "repo": "x/y", "default_repo": "x/y"},
                     "computer": {"version": "0.1.1", "data_dir": "C:\\data", "logs": "C:\\data\\logs", "bank_folder": "C:\\banks"},
                 }
-                models = [{"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5", "key": "ANTHROPIC_API_KEY", "efforts": ["low", "medium", "high"]},
+                models = [{"id": "claude-sonnet-5-6", "name": "Claude Sonnet 5", "key": "ANTHROPIC_API_KEY", "efforts": ["low", "medium", "high"]},
                           {"id": "grok-4.6", "name": "Grok 4.6", "key": "XAI_API_KEY", "efforts": ["low", "medium", "high"]}]
                 view = {"agents": [{"agent": a["agent"], "name": a["name"], "role": a["role"],
-                                    "model": "grok-4.6" if a["agent"] == "planner" else "claude-sonnet-5-5",
+                                    "model": "grok-4.6" if a["agent"] == "planner" else "claude-sonnet-5-6",
                                     "effort": "high" if a["agent"] == "planner" else "medium", "efforts": ["low", "medium", "high"],
-                                    "recommended": {"model": "claude-sonnet-5-5", "effort": "medium"},
+                                    "recommended": {"model": "claude-sonnet-5-6", "effort": "medium"},
                                     "can_switch_off": a["can_switch_off"], "enabled": True, "off_means": a["off_means"]}
                                    for a in agents],
                         "models": models, "author_enabled": True, "cache_ttl": "5m", "cache_ttls": ["5m", "1h"]}
@@ -3856,7 +3874,36 @@ def main() -> int:
                                 row_["effort"] = (chosen or {}).get("effort") or row_["recommended"]["effort"]
                         route.fulfill(json=copy.deepcopy(view))
                     pg.route("**/api/settings/assistants", assist)
+                    pg.route("**/api/settings/spending", lambda r: r.fulfill(json={"today": 0.042, "month": 1.5}))
+
+                    def one_model(route):
+                        for row_ in view["agents"]:
+                            row_["model"] = route.request.post_data_json["model"]
+                        route.fulfill(json=copy.deepcopy(view))
+                    pg.route("**/api/settings/model", one_model)
                     return ctx, pg
+
+                # The model and what it cost today, in the top bar of every page, and changed there (Michele, 2026-12-30).
+                ctx, pg = desktop_page()
+                try:
+                    pg.goto(base + "/banks/Stand-in%20bank/questions")
+                    chip = pg.locator(".topbar .model-chip")
+                    expect(chip).to_contain_text("2 models", timeout=15_000)
+                    expect(chip).to_contain_text("$0.04")
+                    chip.click()
+                    panel = pg.get_by_role("dialog", name="The AI model and what it costs")
+                    expect(panel).to_contain_text("$1.50")
+                    expect(panel.locator("option", has_text="Grok 4.6 (needs an xAI key)")).to_have_count(1)
+                    if shots:
+                        pg.screenshot(path=str(shots / "model-chip.png"))
+                    panel.get_by_label("Model for every assistant").select_option("claude-sonnet-5-6")
+                    expect(chip).to_contain_text("Sonnet 5")
+                    pg.keyboard.press("Escape")
+                    expect(panel).to_have_count(0)
+                    for row_ in view["agents"]:   # as it was, for what follows
+                        row_["model"] = "grok-4.6" if row_["agent"] == "planner" else "claude-sonnet-5-6"
+                finally:
+                    ctx.close()
 
                 # The first screen: what fails is said and leaves every way open; Write a question goes straight in.
                 ctx, pg = desktop_page()
