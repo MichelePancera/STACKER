@@ -18,6 +18,7 @@ import os
 import pytest
 
 from agents import pipeline_steps, pipelines
+from agents.answer_forms import earlier_answer_problems
 from agents.answers_too_early import answers_too_early_problems
 from agents.author_fields import FIELDS_FORMAT_EXAMPLE, parse_author_fields
 from agents.author_scope_check import check_author_scope
@@ -59,6 +60,7 @@ def _old_local_checks(candidate_fields, existing_fields, topic, existing_xml, qu
     problems += form_only_mark_problems(candidate_fields, existing_fields, topic)
     problems += repeated_matrix_feedback_problems(candidate_fields, existing_fields)
     problems += answers_too_early_problems(candidate_fields, existing_fields)
+    problems += earlier_answer_problems(candidate_fields, existing_fields, topic)
     try:
         xml = apply_fields_to_xml(existing_xml, candidate_fields, question_title)
     except ValueError as e:

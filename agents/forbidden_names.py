@@ -235,12 +235,54 @@ def _unused_name(base: str, text: str) -> str:
     return f"{base}_{n}"
 
 
+# `ok: and(is(a=0), is(b=0))`: `and` and `or` stand between their parts in Maxima, never before them, and STACK refuses the
+# whole question (three rounds lost on it, 2026-12-30). After a value or a closing bracket, `x and (y)`, it is right.
+_BEFORE_ITS_PARTS = re.compile(r"(?:^|(?<=[:=(,;\[$])|(?<=\bthen)|(?<=\belse)|(?<=\bif)|(?<=\bnot)|(?<=\bis)|(?<=\band)|(?<=\bor))(\s*)\b(and|or)\s*\(")
+
+
+def _between_their_parts(code: str) -> tuple:
+    """(code, how many): each `and(a, b, c)` written `(a and b and c)`; the same length is not kept."""
+    mended = 0
+    hidden = _STRING_OR_COMMENT.sub(lambda m: "_" * len(m.group(0)), code)
+    match = _BEFORE_ITS_PARTS.search(hidden)
+    while match:
+        depth, at, cuts = 1, match.end(), []
+        while at < len(hidden) and depth:
+            depth += (hidden[at] in "([{") - (hidden[at] in ")]}")
+            if hidden[at] == "," and depth == 1:
+                cuts.append(at)
+            at += 1
+        if depth:
+            break
+        edges = [match.end() - 1, *cuts, at - 1]
+        parts = [(code[a + 1:b].strip(), hidden[a + 1:b].strip()) for a, b in zip(edges, edges[1:])]
+        code, hidden = (f"{whole[:match.end(1)]}({f' {match.group(2)} '.join(part[i] for part in parts)}){whole[at:]}"
+                        for i, whole in enumerate((code, hidden)))
+        mended += 1
+        match = _BEFORE_ITS_PARTS.search(hidden)
+    return code, mended
+
+
+# The letters a student writes for a constant of their own (agents/answer_forms.py). A question variable under that letter
+# puts the teacher's value into the student's answer: in `y = 2+k*e^(-t)` typed by a student, k became 3, and "give the
+# general solution" was marked as a particular one (2026-12-30).
+def _taken_constants(text: str) -> set:
+    from agents.answer_forms import CONSTANT_LETTERS, OWN_CONSTANT
+    question_text = " ".join(text[start:end] for start, end, _, where in _spans(text) if where == "QUESTIONTEXT")
+    return set(CONSTANT_LETTERS) if OWN_CONSTANT.search(question_text) else set()
+
+
 def fix_forbidden_names(text: str) -> tuple:
     """(fixed text, one sentence per fix): the question's own variables under a forbidden name renamed, random( -> rand(."""
+    between = 0
+    for start, end, _ in sorted(_maxima_stretches(text), reverse=True):
+        code, mended = _between_their_parts(text[start:end])
+        if mended:
+            text, between = text[:start] + code + text[end:], between + mended
     names = maxima_names(text)
     inputs = _input_names(text)
     replacements = []  # (start, old length, new text)
-    fixes = []
+    fixes = ["The build wrote `and(a, b)` as `(a and b)`: Maxima has no other way."] if between else []
     # A variable the question itself sets: renamed wherever the Maxima uses it.
     assigned = {name for name, is_call, is_assignment, _, _ in names
                 if is_assignment and name in FORBIDDEN_VARIABLES and name not in inputs}
@@ -257,6 +299,12 @@ def fix_forbidden_names(text: str) -> tuple:
                          if found == name and not is_call]
         fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: STACK lets students type "
                      f"{name}, which would show them its value.")
+    for name in sorted((_set_at_top_level(text) & _taken_constants(text)) - inputs - assigned):
+        new_name = _unused_name(name, text)
+        replacements += [(start, len(name), new_name) for found, is_call, _, start, _ in names
+                         if found == name and not is_call]
+        fixes.append(f"The build renamed the variable `{name}` to `{new_name}` everywhere: students choose the letter of their "
+                     f"constant here, and {name} would have become its value.")
     # A variable named as one of Maxima's settings changes how Maxima works for the whole question.
     for name, as_setting in sorted(_settings_as_variables(text, names).items()):
         if name in assigned or name in inputs:

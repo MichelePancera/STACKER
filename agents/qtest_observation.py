@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 from xml.sax.saxutils import escape
 
-from agents import check_lists
+from agents import answer_forms, check_lists
 from agents.bank_settings import checks_full_routes
 from agents.prt_qtest_format import _qtest_input_value, display_variables
 from agents.question_model import _unwrap_ct_recipe, parse_question_xml
@@ -117,7 +117,7 @@ _STRAY_LETTER_HINT = (
     "single number goes in a `numerical` input.")
 # Where the student names a constant themselves, `checkvars:1` refuses every letter but the model answer's: A*e^(-x^2)
 # came back "not needed: A" in a question that said any letter (tester T31, 2026-12-30). Tried on STACK that day.
-_OWN_CONSTANT = re.compile(r"(?i)constants? of integration|arbitrary constant|general solution|anti-?derivative|indefinite integral|any letter")
+_OWN_CONSTANT = answer_forms.OWN_CONSTANT
 _OWN_CONSTANT_HINT = (
     "The student may name the constant with any letter, so not `checkvars`: add to the question variables "
     "`validate_one_constant(ex) := if length(setdifference(setify(listofvars(ex)), {{x, y}})) <= 1 then \"\" "
@@ -127,6 +127,8 @@ _QTEST = re.compile(r"\s*<qtest>.*?</qtest>", re.S)
 _TESTCASE = re.compile(r"<testcase>\s*(\S+?)\s*</testcase>")
 _ASSIGNED = re.compile(r"(?m)^\s*([A-Za-z_%][A-Za-z0-9_%]*)\s*:(?![:=])")
 BY_THE_BUILD = "(tried by the build)"
+OTHER_CONSTANT = "its model answer with another letter for the constant"
+SIDES_SWAPPED = "its model equation with the sides swapped"
 
 
 @dataclass
@@ -134,7 +136,9 @@ class Attempt:
     """One set of answers to try: `inputs` [(input, recipe)], named for the table and the test case."""
     label: str
     inputs: list
-    kind: str  # "model", "author" (a QTEST with no EXPECT), "probe", "invalid_probe", "stray_letter" or "followthrough"
+    # "model", "author" (a QTEST with no EXPECT), "probe", "invalid_probe", "stray_letter", "followthrough", "right_too" (another
+    # way to write the right answer, agents/answer_forms.py: full marks or the round fails) or "wrong_too" (must not get them)
+    kind: str
     description: str = ""
     keep: bool = True  # False: tried, but a test case already submits it, so it isn't kept twice
     # Where the design says it must end, computed from the tree, not observed (2026-11-24, from Ben
@@ -142,7 +146,7 @@ class Attempt:
     # node, (prt, that node's true answer note); a follow-through answer at full marks, the PRT's name.
     own_node: tuple = ()
     full_marks_prt: str = ""
-    # The PRTs that read the input a stray-letter probe changes: none may give it full marks.
+    # The PRTs that read only the input the probe changes: none may give a stray letter full marks.
     reads: tuple = ()
 
 
@@ -426,6 +430,16 @@ def attempts(xml: str) -> list:
                                  [(item.name, _TIMES_A_LETTER.format(tans=item.tans.strip(), letter=letter))] + others,
                                  "stray_letter", f"{item.name}: its model answer times {letter} {BY_THE_BUILD}",
                                  reads=tuple(prt.name for prt in prts if _graded_inputs(prt, graded) == {item.name})))
+        if item.type.strip().lower() == "algebraic":
+            text = model.question_text.content if model.question_text else ""
+            alone = tuple(prt.name for prt in prts if _graded_inputs(prt, graded) == {item.name})
+            swapped, moved = answer_forms.equation_forms(item.tans, variables, text)
+            for label, recipe, kind in ((OTHER_CONSTANT, answer_forms.own_constant(item.tans, variables, text), "right_too"),
+                                        (SIDES_SWAPPED, swapped, "right_too"),
+                                        ("its model equation with 1 added to the left side only", moved, "wrong_too")):
+                if recipe and alone:
+                    found.append(Attempt(f"{item.name}: {label}", [(item.name, recipe)] + others, kind,
+                                         f"{item.name}: {label} {BY_THE_BUILD}", reads=alone))
         if item.type.strip().lower() == "matrix":
             letter = next((name for name in _PROBE_LETTERS
                            if not _reads(variables, name) and not _reads(item.tans, name)), _PROBE_LETTERS[-1])
@@ -844,7 +858,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         if not per_seed:
             continue
         entered = tuple(e for e, _ in per_seed)
-        probe = attempt.kind in ("probe", "invalid_probe", "stray_letter")
+        probe = attempt.kind in ("probe", "invalid_probe", "stray_letter", "right_too", "wrong_too")
         if probe and entered in seen_entered:
             continue  # the same answer as one already tried (an expanded form that was already expanded)
         if attempt.kind == "author" and entered in seen_entered:
@@ -976,6 +990,20 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                                 f"{attempt.inputs[1][0]} must score 1 there.")
                 lines.append(f"  {attempt.label}: {shown}: NOT full marks on {prt} ({got})")
             continue
+        if attempt.kind in ("right_too", "wrong_too"):
+            # The same answer another way, or another equation (agents/answer_forms.py): never left to the review.
+            name, wanted = attempt.inputs[0][0], attempt.kind == "right_too"
+            if invalid and not wanted:
+                continue
+            wrong = [seed for seed, o in zip(seeds, outcomes)
+                     if any((bool(o.get(prt)) and o[prt][0] == 1.0) != wanted for prt in attempt.reads)]
+            if wrong:
+                hint = answer_forms.CONSTANT_HINT if attempt.label.endswith(OTHER_CONSTANT) else answer_forms.SIDES_HINT.format(name=name)
+                got = "is refused by the input" if invalid else "does not get full marks" if wanted else "gets full marks"
+                problems.append(f"{attempt.label} ({shown}) {got} on variant {wrong[0]}" + (f" and {len(wrong) - 1} more" if len(wrong) > 1 else "")
+                                + f", and it is {'right too' if wanted else 'another equation'}." + hint)
+                lines.append(f"  {attempt.label}: {shown}: {got}: should be {'right' if wanted else 'wrong'}")
+                continue
         if attempt.kind == "stray_letter" and not invalid:
             name = attempt.inputs[0][0]
             scored = sorted({prt for o in outcomes for prt in attempt.reads if o.get(prt) and o[prt][0] == 1.0})

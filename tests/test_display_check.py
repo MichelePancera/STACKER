@@ -230,3 +230,19 @@ def test_a_step_that_prints_its_value_twice_is_told_and_a_statement_is_not():
     assert split_display_problems([f"Variant 1, worked solution: {twice[0]}."])[0] == []       # told, never blocking
     assert not text_problems("\\(0 = 0\\)") and not text_problems("\\(f(1) = 2\\cdot 3 = 6\\), \\(x = 6\\)")
     assert not text_problems("\\(6 = 6\\) and \\(a \\le b = b\\)")
+
+
+def test_a_value_glued_to_what_follows_is_found():
+    r"""`{@a@}^2` with a = -2 prints -2^2, which is -4; `{@k@}{@b@}y` prints 35y (Haiku, judged blind, 2026-12-30)."""
+    def kinds(text):
+        return [p.split(":")[0] for p in text_problems(text)]
+    assert "a negative value raised to a power" in kinds(r"\(\frac{e^{{-2}x}}{{-2}^2}\)")
+    assert "two values side by side" in kinds(r"\({3}x+{3}{5}y={97}\)")
+    assert "a letter followed by a number" in kinds(r"\(f(x)=x{2}-1\)")
+
+
+def test_maths_that_only_looks_glued_is_left_alone():
+    """Each from a question of the banks, met on the sweep of 2026-12-30."""
+    for fine in (r"\(\int_{-2}^{2}f(x)\,dx\)", r"\({\bf E}_{{1} {2}}({5})\)", r"\(\frac{3}{5}\)", r"\(\sqrt{2}\)", r"\(x^{2}{y}\)",
+                 r"\(x_{2}\)", r"\(\left(-2\right)^{2}\)", r"\(e^{-2}\)", r"\(\binom{5}{3}\)", r"\({3}\cdot{5}\)"):
+        assert not [p for p in text_problems(fine) if p.startswith(("a negative value", "two values", "a letter followed"))], fine

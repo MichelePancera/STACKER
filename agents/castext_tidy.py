@@ -481,6 +481,7 @@ def signs_inline(text: str, signed: set, variables: str) -> tuple:
 
 # After a times sign, or a sign after a bracket or another value: `m \cdot {@a@}`, `F(3) - {@b@}`.
 _AFTER_TIMES = re.compile(rf"(\\cdot|\\times|·|×)\s*\{{@\s*({_NAME})\s*@\}}")
+_POWER_OF_VALUE = re.compile(rf"\{{@\s*({_NAME})\s*@\}}\s*\^\s*(?:(\d)(?!\d)|\{{\s*(\d+)\s*\}})")
 _AFTER_GROUP = re.compile(rf"([)}}\]])(\s*)([-+])\s*\{{@\s*({_NAME})\s*@\}}")
 
 
@@ -512,9 +513,21 @@ def parenthesised_negatives(text: str, signed: set) -> tuple:
         count += 1
         return f"{match.group(1)}{match.group(2)}{match.group(3)} \\left({{@{match.group(4)}@}}\\right)"
 
-    text = _AFTER_GROUP.sub(group, _AFTER_TIMES.sub(times, text))
-    return text, ([f"{count} value{'s' if count > 1 else ''} that can be negative put in parentheses "
-                   "(`m \\cdot (-4)`)"] if count else [])
+    raised = 0
+
+    def power(match: re.Match) -> str:
+        nonlocal raised
+        if match.group(1) not in signed or not free(match):
+            return match.group(0)
+        raised += 1
+        return f"{{@ev({match.group(1)}^{match.group(2) or match.group(3)},simp=false)@}}"
+
+    text = _AFTER_GROUP.sub(group, _AFTER_TIMES.sub(times, _POWER_OF_VALUE.sub(power, text)))
+    fixes = [f"{count} value{'s' if count > 1 else ''} that can be negative put in parentheses "
+             "(`m \\cdot (-4)`)"] if count else []
+    # 3^2 stays 3^2, and -2^2, which is -4, becomes (-2)^2 (2026-12-30; tried on the engine).
+    return text, fixes + ([f"{raised} power{'s' if raised > 1 else ''} of a value that can be negative left to the engine "
+                           "(`(-2)^2`)"] if raised else [])
 
 
 def sign_problems(text: str, signed: set, where: str) -> list:

@@ -237,3 +237,10 @@ def test_a_plot_is_taken_out_of_the_maths_signs():
     assert plots_out_of_maths(f"\\[ {plot} \\]") == (plot, ["took a plot out of the maths signs"])
     kept = f"<p>{plot} \\({{@a@}}\\)</p>"
     assert plots_out_of_maths(kept) == (kept, [])
+
+
+def test_a_power_of_a_value_that_can_be_negative_is_left_to_the_engine():
+    r"""`{@a@}^2` with a = -2 is read as -4; {@ev(a^2,simp=false)@} prints (-2)^2, and 3^2 for 3 (on the engine, 2026-12-30)."""
+    text, fixes = parenthesised_negatives(r"\({@a@}^2 + {@a@}^{3} + {@b@}^2 + {@a@}^n + {@a@}^12\)", {"a"})
+    assert text == r"\({@ev(a^2,simp=false)@} + {@ev(a^3,simp=false)@} + {@b@}^2 + {@a@}^n + {@a@}^12\)"
+    assert fixes == ["2 powers of a value that can be negative left to the engine (`(-2)^2`)"]

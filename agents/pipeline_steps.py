@@ -24,7 +24,7 @@ nothing of the build loop or the pipelines.
 from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
-from agents import (answers_too_early, author_scope_check, call_arity, check_lists, forbidden_names, form_only_marks,
+from agents import (answer_forms, answers_too_early, author_scope_check, call_arity, check_lists, forbidden_names, form_only_marks,
                     integration_constant, matrix_feedback, silent_marks)
 
 # What each kind of step does, as the page says it.
@@ -218,6 +218,12 @@ _STEPS = [
          "sends_back", "local", "agents.answers_too_early", "answers_too_early_problems",
          {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
          run=_check(answers_too_early, "answers_too_early_problems", "existing")),
+    Step("earlier_answer", "Marks lost once",
+         "A part that tells students to use their own earlier answer, while its marking never reads it: one slip "
+         "would cost the marks twice. Unless the plan says no follow-through.",
+         "sends_back", "local", "agents.answer_forms", "earlier_answer_problems",
+         {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
+         run=_check(answer_forms, "earlier_answer_problems", "existing", "topic")),
     Step("assembly", "Put together as a question",
          "The fields become the question's XML, keeping on an edit what the change doesn't touch; a PRT or test "
          "written wrongly, or an answer test that doesn't exist, is named.",
@@ -312,7 +318,7 @@ _STEPS = [
 # The house rules a pipeline may switch off ("steps_off" in its file, issue #66 part A): checks of what makes a
 # good question, not of what STACK needs to run it. Its structure, names, calls, assembly, STACK's own check and
 # the commit can't be switched off.
-HOUSE_RULES = {"integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early",
+HOUSE_RULES = {"integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early", "earlier_answer",
                "unknown_functions", "unseen_marks"}
 # Finest's build is the AI author's, and more after it (agents/finest.py): every step of the author's is there too.
 _STEPS = [replace(step, at={**step.at, "finest": step.at["author"]}) if "author" in step.at else step for step in _STEPS]
@@ -321,9 +327,9 @@ STEPS = {step.name: replace(step, can_switch_off=step.name in HOUSE_RULES) for s
 # The local checks run from the list, in order (authoring_loop.local_checks, between reading the fields and
 # putting them together); and Small steps' two lists (always, and on the final draft only).
 OUR_LOCAL_CHECKS = ["scope", "forbidden_names", "arity", "integration_constant", "silent_marks", "form_only",
-                    "matrix_feedback", "answers_too_early"]
+                    "matrix_feedback", "answers_too_early", "earlier_answer"]
 SMALL_STEPS_ALWAYS = ["scope", "forbidden_names", "arity"]
-SMALL_STEPS_FINAL = ["integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early"]
+SMALL_STEPS_FINAL = ["integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early", "earlier_answer"]
 
 # THE CHECKS EVERY BUILD RUNS (Michele, 2026-11-29: "we should have a set of things we apply to every pipeline";
 # "the checks should be on by default, the rest available tools to use or not for who builds the new pipeline").
@@ -333,7 +339,7 @@ SMALL_STEPS_FINAL = ["integration_constant", "silent_marks", "form_only", "matri
 # be switched off by a pipeline, as before. What is not here is a tool (agents/code_tools.py): a pipeline turns
 # it on or not.
 EVERY_BUILD = ["fix_forbidden_names", "scope", "forbidden_names", "arity", "integration_constant", "silent_marks",
-               "form_only", "matrix_feedback", "answers_too_early", "assembly", "unknown_functions", "stamp",
+               "form_only", "matrix_feedback", "answers_too_early", "earlier_answer", "assembly", "unknown_functions", "stamp",
                "answers_tried", "unseen_marks", "seeds_left_out", "dropped_test", "engine_check", "syntax_hints",
                "display", "deploy_seeds", "read_back", "summary", "commit"]
 

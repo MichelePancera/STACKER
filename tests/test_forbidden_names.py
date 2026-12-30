@@ -305,3 +305,21 @@ def test_a_formula_with_doubled_backslashes_is_mended_and_nothing_else():
     assert count == 1
     assert mended == fields.replace("In \\\\({@a@}\\\\,y\\\\)", "In \\({@a@}\\,y\\)")
     assert single_backslashes(mended) == (mended, 0)
+
+
+def test_and_written_before_its_parts_is_put_between_them():
+    """`ok1: and(is(w=0), ...)` was refused by STACK three rounds running (Haiku's eigenvalues, 2026-12-30)."""
+    fields = FIELDS_WITH_KEY.replace('label: "key";', 'ok: and(is(f(1,2)=0), not(is(b=0) and is(c=0)), or(p, q));\nfine: p and (q);')
+    fixed, fixes = fix_forbidden_names(fields)
+    assert "ok: (is(f(1,2)=0) and not(is(b=0) and is(c=0)) and (p or q));" in fixed
+    assert "fine: p and (q);" in fixed
+    assert any("`(a and b)`" in fix for fix in fixes)
+
+
+def test_a_variable_under_a_letter_the_student_may_choose_is_renamed():
+    """With k: 3, a student's 2+k*e^(-t) read 2+3*e^(-t), and was no general solution (Haiku's linear ODE, 2026-12-30)."""
+    fields = FIELDS_WITH_KEY.replace("key: rand(5)+2;", "k: rand(5)+2;").replace("TANS: key", "TANS: k").replace("{@key@}", "{@k@}")
+    assert "k: rand(5)+2;" in fix_forbidden_names(fields)[0], "no constant to choose: left alone"
+    fixed, fixes = fix_forbidden_names(fields.replace("The key idea:", "Give the general solution."))
+    assert "k_1: rand(5)+2;" in fixed and "TANS: k_1" in fixed and "{@k_1@}" in fixed
+    assert any("students choose the letter" in fix for fix in fixes)

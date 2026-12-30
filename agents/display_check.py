@@ -72,6 +72,13 @@ _ROOT_AS_POWER = re.compile(r"\d\s*\}?\s*\^\s*\{?\s*\{?\s*\\frac\s*\{\s*-?\d+\s*
 # `x^2 + (-4)x + (9)`, a value put in brackets in case it is negative, as no teacher writes it in the question (T08,
 # 2026-12-29). In a worked solution the same brackets show a value put in the place of a letter.
 _NEEDLESS_BRACKETS = re.compile(r"[-+−]\s*\(\s*\d+(?:\.\d+)?\s*\)(?!\s*[·*/(^\w])|\+\s*\(\s*[-−]\s*\d+(?:\.\d+)?\s*\)\s*(?=[A-Za-z])")
+# A drawn value glued to what follows it, so that the page says something else (eight questions judged blind, 2026-12-30):
+# `{@a@}^2` with a = -2 prints −2², which is −4, in a line that goes on with 4; `{@k@}{@b@}y` with 3 and 5 prints 35y;
+# `x{@a@}` prints x2. Read in the LaTeX, where STACK leaves each value in braces of its own.
+_VALUE = r"\{\s*%s(?:\d+(?:\.\d+)?|\\frac\{\d+\}\{\d+\})\s*\}"
+_NEGATIVE_POWER = re.compile(r"(?<!_)" + _VALUE % r"-\s*" + r"\s*\^")
+_VALUES_TOGETHER = re.compile(r"(?<![\w}\]^_])(?<![_^]\{)(?:" + _VALUE % r"-?\s*" + r"|\d+)\s*" + _VALUE % "")
+_LETTER_THEN_NUMBER = re.compile(r"(?<![\\A-Za-z])[A-Za-z]\s*" + _VALUE % "")
 # A LaTeX line break straight before an injected value: `\\{@v@}` (Ben Davies's kit: it shows a column
 # vector as {-5}\{3}). Read in the source, where the CASText is still as written.
 _BREAK_BEFORE_VALUE = re.compile(r"\\\\\{@")
@@ -97,6 +104,11 @@ _ADVICE = {
                                      "that is simplified when shown prints the value twice.",
     "a number in brackets it doesn't need": "Let the engine write the whole expression, {@x^2+b*x+c@}: it prints "
                                             "x^2-4*x+9, with each sign right.",
+    "a negative value raised to a power": "Let the engine write the power, {@ev(a^2, simp=false)@}: it prints (-2)^2.",
+    "two values side by side": "Two numbers next to each other read as one: write the product in one injection, {@k*b*y@}, or "
+                               "put \\cdot between them.",
+    "a letter followed by a number": "Let the engine write the whole expression, {@a*x@} or {@x+a@}: a letter followed by a "
+                                     "number reads as neither a product nor a sum.",
     "a line break straight before a value": "Put a space between `\\\\` and `{@`.",
 }
 _INPUT_NAMES = re.compile(r"<input>\s*<name>\s*([^<\s]+)\s*</name>")
@@ -211,6 +223,14 @@ def text_problems(rendered: str, markdown: bool = False) -> list:
         if unit:
             problems.append(f"a coefficient 0 or ±1 printed: `{_context(inner, unit.start(), unit.end())}`")
             break
+    for pattern, what in ((_NEGATIVE_POWER, "a negative value raised to a power"), (_VALUES_TOGETHER, "two values side by side"),
+                          (_LETTER_THEN_NUMBER, "a letter followed by a number")):
+        for maths in _MATHS.finditer(_TAGS.sub(" ", rendered or "")):
+            inner = maths.group(1) or maths.group(2) or ""
+            glued = pattern.search(inner)
+            if glued:
+                problems.append(f"{what}: `{inner[max(0, glued.start() - 20):glued.end() + 12].strip()}`")
+                break
     for maths in _MATHS.finditer(_TAGS.sub(" ", rendered or "")):
         # "f(5) = -6 = -6": a substitution simplified as it is shown (Careful's tangent, 2026-12-30). From the second equals
         # sign on: "0 = 0" alone is a statement.
