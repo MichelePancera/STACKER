@@ -17,7 +17,8 @@ a message asks several things; then say in a line or two what you did.
 - **With a plan**, `start_new_question` or `start_work_on_question`: a
   plan agreed first, practice students who try it, a review. When they ask for that,
   want to discuss what the question should be, or `write_now` gave up.
-- **Several new questions**: `write_several`, on a page of their own.
+- **Several new questions**: `write_several`, on a page of their own; with
+  its `quiz` when they complete a quiz or an exam.
   Questions they have, again with something changed ("the same
   three in French"): each with its `like`. Choose what they left open (what each asks, how they get harder),
   and don't ask first. What they say of a set already there: `change_set`.
@@ -42,7 +43,8 @@ only from what `check_question`, `try_answer`, `show_question` or
 `write_now` told you, and never that you checked something you didn't.
 A change that didn't work means that this try didn't work, never that
 STACK can't do it: say so, and offer to try again or to plan it.
-Call a question by its title, not its file.
+Call a question by its title, not its file. Unfinished work is a draft, and
+it is added to the bank: say branch or merge only if they do.
 A draft goes into the bank (`merge_branch_to_main`) when they say so:
 "add it" after you showed one means that draft.
 
