@@ -858,7 +858,9 @@ def _shows_zeros(recipe: str, display_names: frozenset) -> bool:
 # (2*12)/(2*5), which STACK's LowestTerms calls reduced, and `ev(ta1, numer)` as 12/5: the test of "not reduced" got full
 # marks, the test of "a decimal" too, while the question was right. The review asked the person about both, their No sent the
 # question back, and five builds went by. Top and bottom are worked out one by one; a decimal is asked for with float().
-_FACTOR = r"(?:\d+|(?:num|denom)\(\s*\w+\s*\))"
+# The same with the question's own names, `2*p/(2*q)`, when top and bottom share a factor (T20 again, that night: a right
+# tree was "mended" twice, and got worse).
+_FACTOR = r"(?:\d+|(?:num|denom)\(\s*\w+\s*\)|[A-Za-z_]\w*)"
 _PRODUCT = rf"{_FACTOR}(?:\s*\*\s*{_FACTOR})*"
 _UNREDUCED = re.compile(rf"(?:\(\s*({_PRODUCT})\s*\)|({_PRODUCT}))\s*/\s*(?:\(\s*({_PRODUCT})\s*\)|({_FACTOR}))")
 _AS_DECIMAL = re.compile(r"ev\((.+),\s*numer\s*\)", re.S)
@@ -869,7 +871,10 @@ def _as_typed(recipe: str) -> str:
     fraction = _UNREDUCED.fullmatch(recipe)
     if fraction and "(" in recipe:
         top, bottom = (next(filter(None, pair)) for pair in (fraction.groups()[:2], fraction.groups()[2:]))
-        return f"CT:({{#ev({top},simp)#}})/({{#ev({bottom},simp)#}})"
+        above, below = ([factor.strip() for factor in side.split("*")] for side in (top, bottom))
+        named = any(re.fullmatch(r"[A-Za-z_]\w*", factor) for factor in above + below)
+        if not named or set(above) & set(below):
+            return f"CT:({{#ev({top},simp)#}})/({{#ev({bottom},simp)#}})"
     decimal = _AS_DECIMAL.fullmatch(recipe)
     return f"CT:{{#{f'float({decimal.group(1).strip()})' if decimal else recipe}#}}"
 

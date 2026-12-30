@@ -2,6 +2,17 @@
 
 The round's first page to read. Worst for a newcomer first. Delete a line when it is measured as fixed.
 
+## Measure rounds by tasks fully done (since 2026-12-30)
+
+The averages of the scores barely move (simple 2.9, 3.0, 3.2 over three days) while the tasks do. Last round: T01, T02 and T17 done; T20 and T31 half-way.
+
+- **The careful road is still too long** (T20, T31): 1 minute for the plan, 3 to 10 for the build, and nobody says how many rounds are left.
+- **A small change to the plan makes the Planner write it all again**, and on Haiku something else gets lost or garbled (T31: a rule dropped, a hint pasted
+  into the marking). The code tells it what it dropped; better that it sends only the part it changes.
+- **The questions are not measurably better** than two days before (log of 2026-12-30): each fault found becomes a check. Still to do: a form test too strict for a
+  right answer (EqualComAss on a polynomial), a list where a set is meant, feedback that isn't true of the answer typed.
+- **Several variants side by side** (asked for by T20 and T31), to see that the numbers are neat.
+
 ## What the suspicious STACK expert still finds (2026-12-30; T31, T32, T08)
 
 - **A finding has no link to the variants it is about**, and nothing sets apart what the AI thinks from what STACK answered, beyond the words.

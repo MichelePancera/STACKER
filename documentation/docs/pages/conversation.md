@@ -78,7 +78,7 @@ A question of a [batch](batch.md) has the way back to the batch at the top ("All
 The review sits at the foot of the chat:
 
 - **See the draft**, when the draft isn't on the page beside the chat: opens its page, with its preview. From the chat's own window, it moves the app's window there.
-- **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** With **Yes, the question is right** the test is changed, not the question. **No, fix the marking** goes back to the AI author with **Fix these and build again** or **Ask for changes**. **Details** names the test and its tree.
+- **Answers to confirm**: each test that got a different mark from the plan's. For example, "A student gives the expanded form. STACK gives it full marks; the plan expected no marks." followed by **Should this answer get full marks?** With **Yes, that mark is right** the test is changed, not the question. **No, fix the marking** goes back to the AI author with **Fix these and build again** or **Ask for changes**. **Details** names the test and its tree.
 - **What the students found**: each finding, with the student, the variant, the answers it gave, what STACK did, and the Planner's verdict. Yours overrules it: **It's a real problem** or **It isn't**.
 - Once you have answered a card, it folds to one line with **Undo**; the rest is under **Details**. The buttons below stay in sight while the cards scroll.
 - **Hide** folds every card away under one line that says how many are left, so the chat keeps its room. **Show** brings them back.

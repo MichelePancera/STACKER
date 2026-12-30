@@ -754,7 +754,7 @@ def test_a_mistake_equal_to_another_answer_on_few_variants_leaves_them_out_and_s
     observation = observe_qtests(_TWO_PARTS, _TenVariants(("7",)))
     assert not [p for p in observation.problems if "ans1 = m1" in p]
     assert observation.drop_seeds == ["7"]
-    assert observation.warnings and "on variant 7" in observation.warnings[0] and "left out" in observation.warnings[0]
+    assert any("on variant 7" in line and "left out" in line for line in observation.warnings)
 
 
 def test_a_mistake_equal_to_another_answer_on_many_variants_still_fails_the_round():
@@ -979,6 +979,23 @@ def test_a_penalty_on_its_label_s_line_is_the_penalty_and_not_the_note_s_text():
     from agents.author_fields import parse_author_fields
     fields = parse_author_fields(_EIGENVECTOR)
     assert (fields.penalty, fields.question_note) == ("0.1", "none")
+
+
+def test_an_answer_that_never_changes_while_the_numbers_do_is_told():
+    from types import SimpleNamespace
+    from agents.qtest_observation import always_the_same_answer
+
+    def said(values, variables="a: rand(5)+1;", kinds=("algebraic",)):
+        model = SimpleNamespace(question_variables=SimpleNamespace(content=variables),
+                                inputs=[SimpleNamespace(name=f"ans{n}", type=kind) for n, kind in enumerate(kinds, 1)])
+        return always_the_same_answer(model, [{f"ans{n}": v for n, v in enumerate(one, 1)} for one in values])
+    assert "ans1 = 0 on all 5 variants" in said([("0",)] * 5)[0]
+    assert not said([("0",)] * 3)                                  # three can agree by chance
+    assert not said([("0",)] * 5, variables="a: 3; /* rand(2) */")   # nothing is drawn
+    assert not said([("0",)] * 4 + [("1",)])
+    assert not said([("",)] * 5)                                   # nothing was worked out
+    assert not said([("0", str(n)) for n in range(5)], kinds=("algebraic", "algebraic"))   # another part changes
+    assert not said([("1",)] * 5, kinds=("radio",))                # a choice has its own line
 
 
 def test_a_choice_with_the_same_right_option_on_every_variant_is_told():

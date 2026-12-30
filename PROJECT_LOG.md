@@ -22,6 +22,25 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 (morning): the test was wrong, not the question
+
+Five blind testers on Haiku (T01, T02, T17, T20, T31): three finished everything they came for, in 1 to 6 clicks and 1.2 to 3.4 minutes. T17
+("how simple is it, really?") was "partly" that night. The two long roads were left half-way.
+- **T20 said No twice to a mark and it came back the same.** The first tree was right: LowestTerms on what the student types, 75% for a right
+  fraction not reduced. The question's own test typed `2*p/(2*q)`, which reaches the box as (2*9)/(2*5), and STACK's LowestTerms lets that pass;
+  a student's 18/10 it refuses. So the review was told the marking was wrong, and the author "mended" a right question into a worse one, twice.
+  `_as_typed` (agents/prt_qtest_format.py) had this for `num(ta1)` and `denom(ta1)` since the day before; now for the question's own names too,
+  when top and bottom share a factor. Sums over a root are left as they are: working those out would also take the root apart.
+- **"Yes, the question is right"** read as a yes to the whole question: now "Yes, that mark is right". What a practice student typed is said to be
+  an AI student's ("I never typed x=9/5").
+- **New, told and never refused**: the numbers change and the right answer doesn't, on every variant (`always_the_same_answer`). Only when every
+  answer is the same: one part of several is often fixed by the mathematics. On a sample of the community's questions it said one true thing (an
+  integral that always diverges).
+
+Found on the way: a sweep of long community questions left running kept the STACK engine at 16 processors for twenty minutes, and every other
+check slowed with it. Such sweeps take three questions at a time and stop by themselves.
+
+
 ## 2026-12-30 (morning): less on the screen, and one count of the tries
 
 From the blind testers' screenshots (T17, T31), what stood in the way was not missing: it was said too often.

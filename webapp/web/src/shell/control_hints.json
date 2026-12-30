@@ -2,6 +2,9 @@
   "_about": "What each control is and does, one short line, shown when the pointer rests on it (shell/explain.ts). By its name on screen, any case; * stands for anything. A section by page id (shell/pages.json) wins over 'everywhere'. 'links': what a page is for, for a link with no line of its own.",
   "everywhere": {
     "Choose a file": "Opens a file of your computer.",
+    "Why": "The reasoning behind this remark.",
+    "What was sent": "The remarks as the AI received them.",
+    "Undoing…": "Taking the last action back.",
     "Show the work": "Each step of the writing: what the AI thought, what STACK said.",
     "Hide the work": "Folds the steps away. Nothing is lost.",
     "Save the batch plan": "Keeps what you changed in the plan. Nothing is built until you approve it.",
@@ -496,7 +499,7 @@
     "Mod, if true": "How the mark changes on this branch: set it, add to it, or take from it.",
     "Mod, if false": "How the mark changes on this branch: set it, add to it, or take from it.",
     "Feedback variables*": "Calculations on the student's answer, made before it is marked.",
-    "Yes, the question is right*": "The marking stays, and it is the test that changes: it expects these marks from now on.",
+    "Yes, that mark is right*": "The marking stays, and it is the test that changes: it expects these marks from now on.",
     "Forms asked at once, the first good one kept": "Several are filled in together, and the first STACK accepts is kept. Each one costs.",
     "Rounds of mending, the first form included": "How many times the question may be corrected before it stops.",
     "Rounds of *": "How many times this may go back to be corrected.",
@@ -676,6 +679,7 @@
     "Move * down": "Moves these rules down. Where two disagree, the lower one wins."
   },
   "agents": {
+    "* Yours": "A way of working you made: what each assistant reads in it.",
     "Worked example": "A question the assistant is shown as a good one, to copy the way it is made.",
     "STACK": "What it knows about STACK."
   }

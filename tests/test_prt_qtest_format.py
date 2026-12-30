@@ -850,6 +850,9 @@ def test_a_fraction_not_reduced_and_a_decimal_reach_the_box_as_a_student_types_t
     from agents.prt_qtest_format import _qtest_input_value
     from agents.question_model import _unwrap_ct_recipe
     typed = "CT:({#ev(2*num(ta1),simp)#})/({#ev(2*denom(ta1),simp)#})"
+    # The question's own names too, when top and bottom share a factor; a plain quotient stays as it was (T20 again, that night).
+    assert _qtest_input_value("2*p/(2*q)") == "CT:({#ev(2*p,simp)#})/({#ev(2*q,simp)#})"
+    assert _qtest_input_value("p/q") == "CT:{#p/q#}" and _qtest_input_value("a*x/(b)") == "CT:{#a*x/(b)#}"
     assert _qtest_input_value("2*num(ta1)/(2*denom(ta1))") == _qtest_input_value("(2*num(ta1))/(2*denom(ta1))") == typed
     assert _qtest_input_value(typed) == typed == _unwrap_ct_recipe(typed)
     assert _unwrap_ct_recipe("CT:{#a#}/{#b#}") == "CT:{#a#}/{#b#}", "two wrappers are no one recipe"

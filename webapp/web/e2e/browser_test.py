@@ -2953,7 +2953,7 @@ def main() -> int:
                     add = page.locator("main").get_by_role("button", name="Add to bank").first
                     expect(add).to_be_visible(timeout=15_000)
                     # The stand-in's review has an answer to confirm first; its card can come after the button.
-                    confirm = page.locator("main").get_by_role("button", name=re.compile(r"^Yes, the question is right"))
+                    confirm = page.locator("main").get_by_role("button", name=re.compile(r"^Yes, that mark is right"))
                     deadline = time.time() + 15
                     while not add.is_enabled() and time.time() < deadline:
                         if confirm.count():
@@ -4189,7 +4189,11 @@ def main() -> int:
                 # An assistant's name has its line a moment after the page opens: silent is what never had one.
                 spoke = {line.rpartition(" | ")[0] for line in run.explained if not line.endswith(" | ")}
                 silent = sorted({line[:-3] for line in run.explained if line.endswith(" | ")} - spoke)
-                assert not silent, f"{len(silent)} with no line in shell/control_hints.json: " + "; ".join(silent[:20])
+                once = {}   # each name once, with a page it is on: the list was cut before its end
+                for line in silent:
+                    page_id, _, control = line.partition(" | ")
+                    once.setdefault(control, page_id)
+                assert not silent, f"{len(once)} with no line in shell/control_hints.json: " + "; ".join(f"{c} ({p})" for c, p in list(once.items())[:20])
             run.check("every control says what it does when the pointer rests on it", every_control_is_explained)
 
             browser.close()

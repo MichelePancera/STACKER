@@ -1410,7 +1410,7 @@ function MarkCard({ o, onMark }: { o: Observation; onMark: (v: "intended" | "bug
         <>
           <p className="small"><b>Should this answer get {gets}?</b></p>
           <div className="btn-group">
-            <Button size="sm" onClick={() => onMark("intended")} label={`Yes, the question is right: ${gets}`}>Yes, the question is right</Button>
+            <Button size="sm" onClick={() => onMark("intended")} label={`Yes, that mark is right: ${gets}`}>Yes, that mark is right</Button>
             <Button size="sm" onClick={() => onMark("bug")} >No, fix the marking</Button>
           </div>
         </>
@@ -1449,7 +1449,7 @@ function FindingCard({ f, onJudge }: { f: Finding; onJudge: (v: FindingVerdict) 
   }
   return (
     <div className={["mark-card", f.verdict === "not_a_defect" && "is-yes", f.verdict === "defect" && "is-no"].filter(Boolean).join(" ")}>
-      <p><b>{f.number}</b> <span className="muted small">({f.student_title}, variant {f.variant})</span></p>
+      <p><b>{f.number}</b> <span className="muted small">(tried by an AI student, the {f.student_title}, on variant {f.variant})</span></p>
       {answers.length ? <p className="small">Answered {answers.map(([k, v]) => <span key={k}><code>{v}</code> <span className="muted">({k})</span> </span>)}</p> : null}
       <p className="small">{f.why_wrong}</p>
       {f.engine ? <details className="small"><summary>What STACK did</summary><pre className="mono small">{f.engine}</pre></details> : null}

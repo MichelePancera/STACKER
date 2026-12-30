@@ -822,6 +822,27 @@ def always_the_same_option(model) -> list:
     return said
 
 
+_NEVER_SAID_THE_SAME = {"radio", "dropdown", "checkbox", "notes"}   # a choice has its own line (always_the_same_option)
+_ENOUGH_VARIANTS = 4   # fewer can agree by chance
+
+
+def always_the_same_answer(model, answers: list) -> list:
+    """
+    A line when the numbers are drawn and the right answer never changes: `answers`, each variant's model answers by input.
+    The variants differ on the page, so nobody noticed until a student told the next one (the blind judge, 2026-12-30).
+    One part among others that does change is left alone: a check or a degree is often the same by the mathematics.
+    """
+    variables = model.question_variables.content if model.question_variables else ""
+    if len(answers) < _ENOUGH_VARIANTS or not _DRAWS.search(re.sub(r"/\*.*?\*/", " ", variables, flags=re.S)):
+        return []
+    types = {item.name: item.type.strip().lower() for item in model.inputs}
+    values = {name: {one.get(name, "") for one in answers} for name, kind in types.items() if kind != "notes"}
+    if not values or any(len(found) != 1 or found == {""} for found in values.values()) or all(types[n] in _NEVER_SAID_THE_SAME for n in values):
+        return []
+    said = ", ".join(f"{name} = {next(iter(found))}" for name, found in values.items() if types[name] not in _NEVER_SAID_THE_SAME)
+    return [f"The numbers change and the right answer doesn't: {said} on all {len(answers)} variants tried. One student can tell the next."]
+
+
 def observe_qtests(xml: Optional[str], client) -> Observation:
     """The draft with test cases written from the engine's outcomes, and the table of what each answer got."""
     without_unchecked = _QTEST.sub(lambda m: m.group(0) if "<expected>" in m.group(0) else "", xml or "")
@@ -871,6 +892,7 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
         if attempt.kind == "model":
             # Which model answers are numbers only (no letter but in a function name, as matrix(...) or
             # sqrt(...)), for the letter-in-every-cell probe: only those must refuse a letter.
+            warnings += always_the_same_answer(model, [{name: value for name, value, _, _ in typed} for typed, _ in per_seed])
             numeric = {name for name, value, _, _ in per_seed[0][0]
                        if not re.search(r"[A-Za-z_%]", re.sub(r"[A-Za-z_]+\(", "(", value))}
         # The values as typed on the first variant: the one input a probe varies, all of them otherwise.
