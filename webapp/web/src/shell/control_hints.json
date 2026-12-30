@@ -126,6 +126,8 @@
     "Draft · not in your bank yet": "The version you are looking at. Press to pick another.",
     "Version * of *": "The version you are looking at. Press to pick an earlier one.",
     "Go to current": "Shows the bank's version of today.",
+    "Its variants, side by side*": "The first six, as students see them, with the right answers.",
+    "Show more variants": "Draws six more.",
     "How it is marked*": "Each response tree, node by node: what an answer is compared with, its marks and the feedback.",
     "Have it written": "Ticks this missing question, to be written by the AI with the other changes you chose.",
     "See what changed": "What is different from the version before, line by line, and whether anything else moved.",

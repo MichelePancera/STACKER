@@ -24,6 +24,7 @@ import { verbLabel } from "../components/nextActions";
 import { Badge, Button, ErrorCard } from "../components/ui";
 import { useOwnWindow } from "../shell/Keep";
 import { HowItIsMarked } from "./HowItIsMarked";
+import { VariantsSideBySide } from "./VariantsSideBySide";
 import { PreviewBarActions } from "./previewPlace";
 import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure, typedBefore } from "./previewMemory";
 
@@ -284,6 +285,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
         ) : null}
       </div>
       {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} /></div> : null}
+      {previewId && seeds.length > 1 && shownOnce && !body && (!own || own === window) ? <div className="preview-frame__body preview-frame__after">
+        <VariantsSideBySide previewId={previewId} seeds={seeds} language={languageShown} onPick={setSeed} /></div> : null}
     </section>
   );
 }

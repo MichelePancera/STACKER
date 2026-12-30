@@ -133,12 +133,16 @@
   // A widget showed, hid or resized part of the question: typeset it, and the frame's height follows.
   function widgetChanged(el) { typeset(el, sendHeight); }
 
+  // An input's right answer, as typed.
+  function typedAnswer(input) {
+    var sample = (input || {}).samplesolution || {};
+    return Object.keys(sample).filter(function (k) { return !/_val$/.test(k); }).map(function (k) { return sample[k]; }).join(", ");
+  }
+
   // The teacher's view: the variant number, the note, and the teacher's answers as typed.
   function teacherView(reply, seed, names) {
     var rows = names.filter(function (n) { return n !== "remember"; }).map(function (name) {
-      var sample = (reply.questioninputs[name] || {}).samplesolution || {};
-      var typed = Object.keys(sample).filter(function (k) { return !/_val$/.test(k); }).map(function (k) { return sample[k]; }).join(", ");
-      return "<tr><th scope=\"row\"><code>" + esc(name) + "</code></th><td><code>" + esc(typed) + "</code></td></tr>";
+      return "<tr><th scope=\"row\"><code>" + esc(name) + "</code></th><td><code>" + esc(typedAnswer(reply.questioninputs[name])) + "</code></td></tr>";
     }).join("");
     var note = reply.questionnote ? "<dt>Question note</dt><dd>" + reply.questionnote + "</dd>" : "";
     return '<details class="fold" data-fold="teacher"><summary>Teacher\'s view <span class="fold__sum">variant number, note and the teacher\'s answers</span></summary><div class="fold__body">' +
@@ -309,10 +313,70 @@
     typeset(root, sendHeight);
   }
 
+  // --- Variants side by side (src/preview/VariantsSideBySide.tsx) ---------------------------
+  // To read, not to answer: a box becomes a blank, and an interactive part is only named.
+  var askedAs = {};   // each variant's text and answers, to say which come out the same
+
+  function glance(seeds) {
+    document.body.classList.add("is-glance");
+    seeds.forEach(function (seed) {
+      if (stage.querySelector('[data-variant="' + Number(seed) + '"]')) return;
+      var card = document.createElement("section");
+      card.className = "variant-card";
+      card.setAttribute("data-variant", String(Number(seed)));
+      card.innerHTML = "<h2>Variant " + Number(seed) + '</h2><p class="note">Drawing it…</p>';
+      stage.appendChild(card);
+    });
+    sendHeight();
+  }
+
+  function glanceOne(seed, reply, problem) {
+    var card = stage.querySelector('[data-variant="' + Number(seed) + '"]');
+    if (!card || card.hasAttribute("data-asked")) return;
+    card.setAttribute("data-asked", "");
+    if (!reply) {
+      card.querySelector(".note").textContent = String(problem || "STACK couldn't draw it.");
+      return sendHeight();
+    }
+    var inputs = reply.questioninputs || {}, names = Object.keys(inputs), html = String(reply.questionrender || "");
+    names.forEach(function (name) {
+      html = html.split("[[input:" + name + "]]").join(inputs[name].render || "").split("[[validation:" + name + "]]").join("");
+    });
+    html = withAssets(html, reply.questionassets).replace(/\[\[feedback:[\w]+\]\]/g, "");
+    var right = names.filter(function (n) { return n !== "remember"; }).map(function (name) {
+      return "<code>" + esc(name) + "</code>: <code>" + esc(typedAnswer(inputs[name])) + "</code>";
+    }).join("<br>");
+    var same = names.map(function (n) { return typedAnswer(inputs[n]); }).join("|") + html.replace(/(?:name|id|for)="[^"]*"/g, "");
+    card.innerHTML = "<h2>Variant " + Number(seed) + '</h2><div class="que" lang="' + esc(reply.questionlang || "") + '">' + html + "</div>" +
+      (right ? '<p class="small right">Right: ' + right + "</p>" : "") +
+      (askedAs[same] !== undefined && askedAs[same] !== seed ? '<p class="small same">The same as variant ' + Number(askedAs[same]) + ".</p>" : "");
+    if (askedAs[same] === undefined) askedAs[same] = seed;
+    Array.prototype.slice.call(card.querySelectorAll(".que [id^='stack-iframe-holder'], .que iframe")).forEach(function (el) {
+      var said = document.createElement("p"); said.className = "note"; said.textContent = "(An interactive part: see it in the preview.)"; el.replaceWith(said);
+    });
+    Array.prototype.slice.call(card.querySelectorAll(".que input, .que select, .que textarea")).forEach(function (el) {
+      if (el.type === "radio" || el.type === "checkbox" || el.tagName === "SELECT") { el.disabled = true; el.removeAttribute("name"); return; }
+      if (el.type === "hidden" || el.style.display === "none") { el.remove(); return; }
+      var blank = document.createElement("span"); blank.className = "blank"; blank.textContent = "\u00a0"; el.replaceWith(blank);
+    });
+    // Its button once the maths is set: a press on a card still moving was lost.
+    typeset(card, function () {
+      var pick = document.createElement("button");
+      pick.type = "button"; pick.className = "btn btn--quiet btn--sm"; pick.textContent = "Try this one";
+      pick.addEventListener("click", function () { tell({ type: "pick", seed: Number(seed) }); });
+      card.appendChild(pick);
+      card.setAttribute("data-drawn", "");
+      sendHeight();
+    });
+    sendHeight();
+  }
+
   window.addEventListener("message", function (event) {
     if (event.source !== window.parent) return;
     var m = event.data || {};
     if (m.type === "show" && m.reply) show(m.reply, m.seed, m.showId, String(m.prefix || ""), String(m.about || ""), m.typed && typeof m.typed === "object" ? m.typed : null);
+    else if (m.type === "glance" && Array.isArray(m.seeds)) glance(m.seeds);
+    else if (m.type === "glance-one") glanceOne(m.seed, m.reply, m.problem);
     // A reply for a render no longer on screen (a new variant swapped in meanwhile) is dropped.
     else if (m.type === "validated" && current && m.showId === current.showId) validated(String(m.inputName || ""), m.reply || {});
     else if (m.type === "graded" && current && m.showId === current.showId) graded(m.reply || {});

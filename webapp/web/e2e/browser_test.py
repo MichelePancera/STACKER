@@ -1341,7 +1341,28 @@ def main() -> int:
                 expect(compared).not_to_contain_text("INSERTSTARS")   # STACK's defaults, written out at the save
                 run.shot("version-changes")
                 compared.get_by_role("button", name="Close").last.click()
+
             run.check("editor: leaving with unsaved changes asks, by Done editing, the top bar or Back; the bank has version 2", editor_leave)
+
+            def variants_side_by_side():
+                """Two STACK experts wanted to see that the numbers are neat on every variant (T20, T31, 2026-12-30)."""
+                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_be_visible(timeout=30_000)
+                fold = page.locator("details", has=page.get_by_text("Its variants, side by side"))
+                fold.locator("summary").click()
+                cards = fold.frame_locator("iframe")
+                expect(cards.locator(".variant-card[data-drawn]")).to_have_count(6, timeout=30_000)
+                expect(cards.locator(".variant-card .blank").first).to_be_visible()
+                expect(cards.locator(".variant-card input[type=text]")).to_have_count(0)   # to read, not to answer
+                expect(cards.locator(".variant-card .right").first).to_contain_text("ans1")
+                expect(fold.get_by_role("status")).to_contain_text("variants.", timeout=15_000)
+                run.shot("question-variants")
+                second = cards.locator(".variant-card").nth(1)
+                number = second.get_attribute("data-variant")
+                second.get_by_role("button", name="Try this one").click()
+                expect(page.get_by_label("Variant", exact=True)).to_have_value(number)
+                fold.locator("summary").click()
+            run.check("question: its variants side by side, and one of them tried", variants_side_by_side)
 
             def editor_just_the_words():
                 # 2026-12-29: a tester who wanted one sentence changed: "I can't fix a word myself with confidence".

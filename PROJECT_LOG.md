@@ -22,6 +22,16 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 (morning): the variants, side by side
+
+Two testers playing STACK experts (T20, T31) wanted to see that the numbers are neat before trusting a question, and pressed New variant again
+and again. **Its variants, side by side** is a fold under every preview: the first six as a student sees them, their right answers, and a word
+when two come out the same. Closed until opened, so it adds a line and no work; drawn in a frame of its own, sandboxed as the preview's, since a
+question's HTML never goes on the app's page; two at a time, from the renders already kept. No AI, nothing billed.
+Other ways: a table of the question notes (many questions have none, and a note doesn't show an ugly "x + -3"); a page of its own (one more
+place to know). Not in the preview's own window yet.
+
+
 ## 2026-12-30 (morning): the test was wrong, not the question
 
 Five blind testers on Haiku (T01, T02, T17, T20, T31): three finished everything they came for, in 1 to 6 clicks and 1.2 to 3.4 minutes. T17
