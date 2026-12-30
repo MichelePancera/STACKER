@@ -19,7 +19,7 @@
     },
     {
       "label": "its model answer plus 1",
-      "maxima": "ev({tans}+1, simp)"
+      "maxima": "ev(if safe_op({tans}) = \"=\" then lhs({tans}) = rhs({tans})+1 else {tans}+1, simp)"
     },
     {
       "label": "partly factored: its number put back into a bracket",

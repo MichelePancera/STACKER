@@ -163,10 +163,17 @@
   }
 
   function wire(root) {
+    root.asked = {};   // what STACK was last asked to read, by input
     fields(root).forEach(function (el) {
       var handler = function () {
         var key = el.getAttribute("name").slice(current.prefix.length);
         var input = inputOf(key);
+        // Leaving a box says "change" again for what "input" said already: STACK is asked once.
+        var now = JSON.stringify(answers(root));
+        if (root.asked[input] === now) return;
+        root.asked[input] = now;
+        // The mark on screen is the last answer's, not this one's (a STACK expert took it for this one's, 2026-12-29).
+        if (root.querySelector(".mark").textContent) root.classList.add("is-before");
         clearTimeout(timers[input]);
         // Validation waits for a pause in typing, as Moodle's does.
         timers[input] = setTimeout(function () { tell({ type: "validate", showId: current.showId, inputName: input, answers: answers(root) }); }, 800);
@@ -174,7 +181,10 @@
       el.addEventListener("input", handler);
       el.addEventListener("change", handler);
     });
-    root.querySelector('[data-do="check"]').addEventListener("click", function () {
+    var check = root.querySelector('[data-do="check"]');
+    check.addEventListener("pointerleave", showHeld);
+    check.addEventListener("click", function () {
+      showHeld();
       clearMarks(root, false);
       root.querySelector(".mark").textContent = "Checking…";
       tell({ type: "grade", showId: current.showId, answers: answers(root) });
@@ -206,6 +216,7 @@
   }
 
   function clearMarks(root, alsoValidation) {
+    root.classList.remove("is-before");
     root.querySelectorAll("[data-feedback]").forEach(function (el) { el.innerHTML = ""; });
     var specific = root.querySelector(".specific"); specific.innerHTML = ""; specific.hidden = true;
     root.querySelector(".mark").innerHTML = "";
@@ -220,6 +231,7 @@
       else el.value = "";
     });
     clearMarks(root, true);
+    root.asked = {};
     // The widgets start afresh too: they don't read a box emptied behind their back.
     StackJs.forget();
     StackJs.create(current.reply.iframes, root, widgetChanged);
@@ -227,8 +239,17 @@
   }
 
   // --- Replies from the page ----------------------------------------------------------
-  function validated(inputName, reply) {
+  // "Your last answer was interpreted as…" pushes Check down as it arrives: with the pointer already on the button the click
+  // fell beside it (two testers, 2026-12-29 and 30). While the pointer is there it waits for the click, or for the pointer to go.
+  var held = [];
+  function showHeld() {
+    var waiting = held; held = [];
+    waiting.forEach(function (one) { if (current && one[0] === current.showId) validated(one[1], one[2], true); });
+  }
+
+  function validated(inputName, reply, atOnce) {
     var root = stage.firstElementChild;
+    if (!atOnce && root && root.querySelector('[data-do="check"]:hover')) { held.push([current.showId, inputName, reply]); return; }
     var slot = root && root.querySelector('[data-validation="' + CSS.escape(inputName) + '"]');
     if (!slot) return;
     slot.innerHTML = reply.validation || "";

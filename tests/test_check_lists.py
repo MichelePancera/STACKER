@@ -29,7 +29,8 @@ def test_ours_are_the_values_the_checks_had():
         ("its model answer factored", "ev(factor({tans}), simp)"),
         ("its model answer simplified", "ev(fullratsimp({tans}), simp)"),
         ("0", "0"),
-        ("its model answer plus 1", "ev({tans}+1, simp)"))
+        # On an equation, plus 1 on one side only: on both it is the same line, and got full marks (2026-12-30).
+        ("its model answer plus 1", 'ev(if safe_op({tans}) = "=" then lhs({tans}) = rhs({tans})+1 else {tans}+1, simp)'))
     # Two partly factored forms (2026-11-29), checked on the engine in tests/test_qtest_observation.py's own words.
     assert [label for label, _ in check_lists.answers_tried()[5:]] == [
         "partly factored: its number put back into a bracket",

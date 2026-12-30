@@ -77,6 +77,40 @@ def test_fill_in_correct_answers_fills_every_cell_of_a_matrix(frame_page):
     assert frame.locator('input[name="ans2"]').input_value() == "7", "a plain input still fills"
 
 
+def _say(page, message):
+    page.evaluate("(m) => document.getElementById('f').contentWindow.postMessage(m, '*')", message)
+
+
+def test_stacks_reading_of_an_answer_never_moves_check_from_under_the_pointer(frame_page):
+    """Two testers' first click fell beside Check, pushed down as "Your last answer was interpreted as" arrived (2026-12-29 and 30)."""
+    _say(frame_page, {"type": "show", "reply": REPLY, "seed": 1, "showId": 1, "prefix": ""})
+    frame = frame_page.frame_locator("#f")
+    frame.locator('input[name="ans2"]').fill("7")
+    check, slot = frame.locator("[data-do=check]"), frame.locator('[data-validation="ans2"]')
+    check.hover()
+    before = check.bounding_box()["y"]
+    _say(frame_page, {"type": "validated", "showId": 1, "inputName": "ans2", "reply": {"validation": "<p>Read as 7</p>"}})
+    frame_page.wait_for_timeout(200)
+    assert slot.is_hidden() and check.bounding_box()["y"] == before
+    check.click()
+    assert frame.locator(".mark").inner_text() == "Checking…" and slot.inner_text() == "Read as 7", "it shows once the click is in"
+
+
+def test_a_mark_is_said_to_be_the_last_answers_once_the_answer_changes(frame_page):
+    _say(frame_page, {"type": "show", "reply": REPLY, "seed": 1, "showId": 1, "prefix": ""})
+    frame = frame_page.frame_locator("#f")
+    box, question = frame.locator('input[name="ans2"]'), frame.locator("[data-seed]")
+    box.fill("7")
+    frame.locator("[data-do=check]").click()
+    _say(frame_page, {"type": "graded", "showId": 1, "reply": {"isgradable": True, "score": 1, "prts": {}, "scoreweights": {"total": 1}}})
+    frame.locator(".mark b").wait_for()
+    assert "is-before" not in (question.get_attribute("class") or "")
+    box.fill("8")
+    assert "is-before" in question.get_attribute("class")
+    frame.locator("[data-do=check]").click()
+    assert "is-before" not in question.get_attribute("class")
+
+
 def test_the_dev_previews_fill_puts_the_input_name_before_a_matrix_field():
     script = interactive_preview._FILL_CORRECT_RESPONSES_JS
     assert "name + field" in script, "a relative field (_sub_0_0) needs its input's name in front"
