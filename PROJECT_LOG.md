@@ -22,6 +22,28 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-30 - The second round: a question looked after to the end
+
+Five more blind testers on Haiku, $0.14: T25 done, T31, T32, T28 and T20 partly, no crash. The first round was about trusting a check; what this one met is
+what happens around a question once it is made: its tests, its variants, its history.
+
+- **An answer put right gets its question test.** After a repair, the answer that was marked wrongly was tried again and forgotten, so a later edit could break
+  it again. Now it becomes a question test, once, and only where every variant marks it the same. Considered: asking first. A test costs the students nothing
+  and is what an expert would have added.
+- **Tests are typed as a student types.** A test's `CT:` answer that divides one thing by another is worked out piece by piece, so STACK is given `24/10`, not
+  the `12/5` Maxima makes of it: a test of "not in lowest terms" tested nothing.
+- **A hint nobody ticked is taken out** by code when Improve adds one. The instruction already said so, and a small model added it anyway.
+- **A small change keeps the variants.** "Change only that word" chose the variants again, and the lecturer's own were gone. With the same question variables
+  they now stay. With different ones they are chosen again, as before: an old variant may no longer make sense.
+- **What was typed in the preview stays** when the page moves from the build to the review, or to the question's next version.
+- **Add to bank is off while STACK can't show the question.** It came back on after Save draft, and was refused at the press.
+- **See what changed**, right after Add to bank. The comparison existed, in the version menu of another page, and the lecturer who wanted it never found it.
+- **The history tells who did what**: "Added to the bank" when a person added it, "Reviewed" only when somebody reviewed it.
+- STACK's messages lose the raw tags around the student's words; a syntax hint that is a sentence becomes the box's placeholder, not text the student has to
+  delete; the status line never shows a tool's own name.
+
+Left, in `evals/next.md`: the review's "should this get full marks?" has no way to say "the test is wrong, the question is right".
+
 ## 2026-12-30 - "Show me what you tried": the first round with a suspicious STACK expert
 
 Michele asked for the night's rounds from the side of somebody who knows STACK well and trusts nothing. Five blind testers on Haiku (three of them the new

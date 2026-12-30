@@ -5,7 +5,11 @@ The round's first page to read. Worst for a newcomer first. Delete a line when i
 ## What the suspicious STACK expert still finds (2026-12-30; T31, T32)
 
 - **A finding has no link to the variants it is about**, and nothing sets apart what the AI thinks from what STACK answered, beyond the words.
-- **Improve added a hint nobody had ticked** (T29), and its differences don't show the question tests.
+- **The review asks "full marks?"** and takes Yes or No. There is no way to say "the test is wrong, the question is right", and No starts another round (T20).
+- **The plan isn't compared with the tree that was built**, and there is no table of the nodes beside the plan during a review (T31).
+- **The report of an analysis** doesn't list the answers it tried and their marks ("no sign it was run", T32); its counts and layout move while one reads.
+- **The browser's Back** did nothing with the cursor in the chat box (once, T28), and a Quick draft stopped half-way leaves nothing in In progress.
+- Improve's differences don't show the question tests (T29).
 - **"Improve" or "Change with the AI"?** The difference isn't said where the two buttons are.
 
 ## Where the second round stands (2026-12-29, evening)
@@ -15,7 +19,6 @@ T27 (Improve), T28 and T29 (their own questions in and out of Moodle), T30 (an a
 
 - **Quick on Haiku** takes 1 to 2 minutes, and up to 4 when STACK refuses a try. The page now shows each step and a clock.
 - **Choosing a way of working**: "Small steps, small models" still puzzles people who don't know what a model is.
-- **Raw STACK text** still shows in an invalid answer's message.
 - **"variant"** is not explained where it first appears.
 - `webapp/web/e2e/break_test.py` tries to lose work on purpose: run it after any change to saving.
 
@@ -57,7 +60,7 @@ starting here.
   made a question yet. One Quick question each would say which can be trusted.
 - **Small steps can write a matrix with no name** ("Let [matrix] and [matrix]"), or a number the student was never told (2 of 7 unseen plans, 2026-12-30).
 - The categories of the question list start closed (Michele, 2026-10-08): two runs of T16 expected to see the questions. His to decide, for a small bank.
-- Words not understood: Planner, Coordinator, Issue, sub-issue, PRT, node, "Form only", "Silent marks".
+- Words not understood: Planner, Coordinator, Issue, sub-issue, PRT, node, "Form only", "Silent marks", "Careful / Quick / Small steps", "Never reviewed", "Community question", "Build 1, attempt 1 of 3".
 - After a restart, a finished question is a draft to add, but its review can't be opened again.
 - The multiplication sign is a dot in school algebra ("4·x"), where it is usually left out: Michele's choice to make,
   for a bank or for everybody.
