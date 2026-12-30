@@ -176,6 +176,18 @@ def record(folder: str, task: str, logs=(), **known) -> dict:
             "tester_usd": round(usd, 2), "run": "/".join(os.path.normpath(folder).split(os.sep)[-2:])}
 
 
+def out_of_testers(folder: str) -> str:
+    """
+    The Claude login's own words when it had no more to give: nobody tested anything, and "no report" would say the app
+    failed them (18 runs at once, 2026-12-30). "" otherwise.
+    """
+    for path in glob.glob(os.path.join(folder, "**", "report.json"), recursive=True):
+        said = str(_json(path, {}).get("unparsed") or "")
+        if re.match(r"You've (hit|reached) your .*limit", said):
+            return said
+    return ""
+
+
 def results() -> list:
     if not os.path.exists(RESULTS):
         return []
@@ -339,6 +351,9 @@ def run(task: dict, out: str, port: int, ai: str, model: str, app: str = REPO) -
     finally:
         server.terminate()
         server.wait(timeout=20)
+    stopped = out_of_testers(folder)
+    if stopped:
+        raise SystemExit(f"{task['id']}: not recorded, the tester's Claude login ran out. {stopped}")
     from webapp.server.teamstand import team_costs
     logs = [log] + glob.glob(os.path.join(folder, "data", "logs", "server.log"))
     line = record(folder, task["id"], logs=logs, who=task["who"], ai=ai, commit=commit(app), par=int(task["par"]),
@@ -348,6 +363,12 @@ def run(task: dict, out: str, port: int, ai: str, model: str, app: str = REPO) -
 
 
 # --- The page -------------------------------------------------------------------------------------
+
+
+def not_finished() -> list:
+    """(task, its latest run or None) for each objective nobody finished the last time it was tried: the measure that counts."""
+    latest = {line["task"]: line for line in results()}   # in the file's order: the last one stays
+    return [(task, latest.get(id_)) for id_, task in tasks().items() if (latest.get(id_) or {}).get("done") != "yes"]
 
 
 def _cell(value) -> str:
@@ -417,6 +438,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="The app's evals: see evals/README.md.")
     sub = ap.add_subparsers(dest="do", required=True)
     sub.add_parser("tasks", help="list the objectives")
+    sub.add_parser("left", help="the objectives not finished in their latest run, or never tried")
     sub.add_parser("page", help="write evals/scoreboard.html again")
     r = sub.add_parser("run", help="one blind tester on one objective (uses your Claude login; the app's AI is billed)")
     r.add_argument("task")
@@ -437,6 +459,10 @@ def main() -> int:
     if args.do == "tasks":
         for task in tasks().values():
             print(f"{task['id']}  {task['area']:<12} par {task['par']:>2}  {task['title']}")
+        return 0
+    if args.do == "left":
+        for task, line in not_finished():
+            print(f"{task['id']}  {(line or {}).get('done') or 'never tried':<12} {(line or {}).get('date', ''):<16}  {task['title']}")
         return 0
     if args.do == "run":
         task = tasks().get(args.task) or ap.error(f"no task {args.task}: see `tasks`")

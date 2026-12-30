@@ -24,7 +24,7 @@ from agents.question_assembler import cdata
 from agents.session import current_session
 
 _TEXT = re.compile(r"^QUESTIONTEXT:[ \t]*\n?(.*?)(?=^[A-Z][A-Z ]*(?: \w+)?:)", re.S | re.M)
-_VARIABLES = re.compile(r"^QUESTIONVARIABLES:[ \t]*\n?(.*?)(?=^[A-Z][A-Z ]*(?: \w+)?:|\Z)", re.S | re.M)
+_VARIABLES = re.compile(r"^QUESTIONVARIABLES:[ \t]*\n?(.*?)(?=^(?:(?:INPUT|PRT|QTEST) \w+|QUESTION[A-Z]+|GENERALFEEDBACK|SPECIFICFEEDBACK|SETTINGS|PENALTY|NAME|DEVIATIONS)[ \t]*:|\Z)", re.S | re.M)
 _BOX = '<span style="display:inline-block;min-width:7em;border-bottom:1px solid">&nbsp;</span>'
 _watched = weakref.WeakKeyDictionary()  # stream -> STACK's client, while a build runs
 _seen = weakref.WeakKeyDictionary()     # stream -> the last (text, variables) shown, across a question's rounds

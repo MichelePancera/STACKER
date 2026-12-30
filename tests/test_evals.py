@@ -93,3 +93,19 @@ def test_a_first_run_reaches_nobodys_accounts_or_keys(tmp_path, monkeypatch):
     assert "a real one" not in env.values()
     assert env["PYTHON_KEYRING_BACKEND"] == "keyring.backends.null.Keyring"
     assert all(str(tmp_path) in env[name] for name in ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "GH_CONFIG_DIR"))
+
+
+def test_an_objective_is_left_until_its_latest_run_finished_it(monkeypatch):
+    monkeypatch.setattr(evals, "tasks", lambda: {t: {"id": t, "title": t} for t in ("T01", "T02", "T03")})
+    monkeypatch.setattr(evals, "results", lambda: [{"task": "T01", "done": "partly"}, {"task": "T02", "done": "yes"},
+                                                   {"task": "T01", "done": "yes"}, {"task": "T02", "done": "no"}])
+    assert [(task["id"], line and line["done"]) for task, line in evals.not_finished()] == [("T02", "no"), ("T03", None)]
+
+
+def test_a_tester_whose_login_ran_out_tested_nothing(tmp_path):
+    (tmp_path / "round1").mkdir()
+    report = tmp_path / "round1" / "report.json"
+    report.write_text(json.dumps({"unparsed": "You've hit your 5-hour limit"}), encoding="utf-8")
+    assert evals.out_of_testers(str(tmp_path))
+    report.write_text(json.dumps({"unparsed": "I hit a limit in the app"}), encoding="utf-8")
+    assert evals.out_of_testers(str(tmp_path)) == ""

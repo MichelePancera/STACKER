@@ -30,6 +30,7 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
   const [height, setHeight] = useState(120);
   const [upTo, setUpTo] = useState(AT_ONCE);
   const [done, setDone] = useState(0);
+  const [same, setSame] = useState<Set<string>>(new Set());   // what the drawn ones show: ten variants were four questions, and nothing said so (T49, 2026-12-30)
   const pick = useRef(onPick);
   useEffect(() => { pick.current = onPick; }, [onPick]);
   const wanted = seeds.slice(0, upTo);
@@ -50,6 +51,7 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
     const post = (message: unknown) => frame.current?.contentWindow?.postMessage(message, "*");
     post({ type: "glance", seeds: wanted });   // a place for each, those already drawn kept
     setDone(0);
+    setSame(new Set());
     const queue = [...wanted];
     const next = async (): Promise<void> => {
       const seed = queue.shift();
@@ -58,6 +60,8 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
         const reply = keptRender(previewId, seed, language) ?? await api.render(previewId, seed, language);
         keepRender(previewId, seed, language, reply);
         if (live) post({ type: "glance-one", seed, reply });
+        const shows = String(reply.questionrender) + JSON.stringify(Object.values((reply.questioninputs ?? {}) as Record<string, { samplesolution?: unknown }>).map((i) => i.samplesolution));
+        if (live) setSame((all) => new Set(all).add(shows));
       } catch (e) {
         if (live) post({ type: "glance-one", seed, problem: (e as ApiError).detail || "STACK couldn't draw it." });
       }
@@ -71,7 +75,8 @@ function Cards({ previewId, seeds, language, onPick }: { previewId: string; seed
   }, [loads, upTo, previewId, language]);
   return (
     <div className="stack-s">
-      <p className="muted small" role="status">{done < wanted.length ? `Drawing ${wanted.length} variants…` : wanted.length < seeds.length ? `${wanted.length} of ${seeds.length} variants.` : `All ${seeds.length} variants.`}</p>
+      <p className="muted small" role="status">{done < wanted.length ? `Drawing ${wanted.length} variants…` : wanted.length < seeds.length ? `${wanted.length} of ${seeds.length} variants.` : `All ${seeds.length} variants.`}
+        {done >= wanted.length && same.size && same.size < wanted.length ? <b> Only {same.size} {same.size === 1 ? "is" : "are"} different: students next to each other can get the same one.</b> : null}</p>
       <iframe ref={frame} className="preview-iframe" title="The question's variants, side by side" src="/preview/frame.html" sandbox="allow-scripts" style={{ height }} />
       {wanted.length < seeds.length ? <div><Button size="sm" disabled={done < wanted.length} onClick={() => setUpTo((n) => n + AT_ONCE)}>Show more variants</Button></div> : null}
     </div>

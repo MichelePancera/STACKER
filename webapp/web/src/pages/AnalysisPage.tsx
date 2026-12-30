@@ -231,7 +231,7 @@ function verdict(view: AnalysisView): string {
   // Never "nothing to fix" over questions STACK did not answer for.
   if (view.unchecked) return view.unchecked >= view.checked ? "STACK couldn't check these questions." : "Nothing to fix in those STACK could check.";
   // While it runs, that it runs comes first: "Nothing to fix so far" was read as the answer (T05, twice).
-  if (view.running) return `Still looking: nothing to fix so far${better ? `, ${better} could be better` : ""}.`;
+  if (view.running) return better ? `Still looking: so far nothing is wrong, and ${better} could be better.` : "Still looking: nothing to fix so far.";
   const nothing = fixed ? "Nothing is left to fix" : "Nothing to fix";
   // "Nothing to fix." over a suggestion, or over an AI that had stopped, read as a contradiction (blind tester, 2026-12-29).
   const halfDone = view.ai && !view.running && view.parts.some((p) => p.state !== "done");

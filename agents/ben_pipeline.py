@@ -63,6 +63,11 @@ REVIEW_TASK = ("Draft: project/content/drafts/{id}.xml. Plan: project/content/pl
 ENRICH_TASK = "File: project/content/approved/{id}.xml (approved). Enrich it in place and validate it."
 YES = {"yes", "y", "ok", "okay", "approve", "approved", "go", "go ahead", "sì", "si", "va bene", "ok, vai", "vai"}
 STOP = {"stop", "abandon", "cancel"}
+# "Yes, go ahead, two boxes is fine" went back to his planner, twice, three minutes each, and the teacher left with no question (T13, 2026-12-30).
+_GO = re.compile(r"\b(?:go ahead|build it|write (?:it|the question)|(?:it is|it's|i) approved?|procedi|vai (?:pure|avanti)|scrivila|costruiscila)\b", re.I)
+_NOT_YET = re.compile(r"\b(?:don't|do not|not yet|before|until|unless|wait|non|prima|aspetta)\b", re.I)
+_SAYS_YES = re.compile(r"\s*(?:yes|ok|okay|fine|good|great|perfect|approved|go ahead|sì|si|va bene|perfetto)\b", re.I)
+APPROVED_WITH = "\n\n## Decided by the teacher when approving\n\n{said}\n\nWhere this differs from the plan above, this holds.\n"
 GATE = ("audit-draft", "api-check", "render-sweep")
 _OUTCOME = re.compile(r"Outcome:\s*\**\s*(PASS|REVISE|ESCALATE)", re.IGNORECASE)
 
@@ -196,7 +201,13 @@ def run_ben_planning_session(session, relative_path: str, pipeline, request: str
             print("\nSession abandoned — no plan produced.\n")
             commit_outcome("Planning session abandoned before any plan was settled.", "Planner: session abandoned")
             return None, responses, [], ""
-        if (lowered in START_PHRASES or lowered in YES) and known_plan.strip():
+        goes = bool(_GO.search(message)) and not _NOT_YET.search(message) and "?" not in message
+        if goes and known_plan.strip() and not _SAYS_YES.match(message):   # a change, then the go-ahead: his planner makes it, and it is built
+            dispatch((HAND_EDIT.format(id=qid) + "\n\n" if edited else "") + TEACHER_SAYS.format(said=message, id=qid))
+        elif goes and known_plan.strip() and lowered not in YES:
+            known_plan = known_plan.rstrip() + APPROVED_WITH.format(said=message)
+            ben_kit.run_tool("write_file", {"path": plan_file, "content": known_plan})
+        if (goes or lowered in START_PHRASES or lowered in YES) and known_plan.strip():
             print("\n[Plan locked in — finalizing.]\n")
             commit_outcome(known_plan, "Planner: plan finalized", round_label=PLAN_LOCKED_LABEL,
                            plan_content=known_plan.rstrip() + "\n")

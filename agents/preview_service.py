@@ -80,9 +80,8 @@ def with_preview_seed(xml: str, seed: int) -> str:
     )
 
 
-# The language STACK-API itself renders [[lang]] blocks in — its server
-# language, with no request parameter to change it (probed 2026-09-24:
-# `lang`/`language` in the /render body are silently ignored).
+# The language STACK-API renders [[lang]] blocks in when it isn't told one. A newer API (2026-06) takes `lang` and then
+# says its own words in it too ("Votre dernière réponse…"); an older one ignores it, so the blocks are renamed as well.
 STACK_API_LANGUAGE = "en"
 
 # Opening tag of a Moodle/STACK multilang block: [[lang code='it']] or
@@ -118,9 +117,9 @@ def with_preview_language(xml: str, language: str) -> str:
     The same question, rendered by STACK-API as a reader whose language is
     `language` would see it.
 
-    HOW: the API always renders as an English-language reader (see
-    STACK_API_LANGUAGE), so the chosen language's codes are renamed to 'en'
-    and the real 'en' ones to a code nobody has. Renaming the codes, rather
+    HOW: the API is asked for that language and may render as an English-language
+    reader all the same (see STACK_API_LANGUAGE), so the chosen language's codes
+    get 'en' beside them and the real 'en' ones become a code nobody has. Renaming the codes, rather
     than cutting out the other languages' text here, leaves STACK's own
     [[lang]] logic in charge of what shows — including when an 'other'
     fallback block kicks in — so the preview can't drift from what Moodle
@@ -132,13 +131,39 @@ def with_preview_language(xml: str, language: str) -> str:
     language = language.strip().lower()
     if language == STACK_API_LANGUAGE:
         return xml
-    renamed = {language: STACK_API_LANGUAGE, STACK_API_LANGUAGE: _HIDDEN_CODE_PREFIX + STACK_API_LANGUAGE}
+    renamed = {language: f"{language},{STACK_API_LANGUAGE}", STACK_API_LANGUAGE: _HIDDEN_CODE_PREFIX + STACK_API_LANGUAGE}
 
     def rename(match):
         codes = [code.strip() for code in match.group(2).split(",")]
         return match.group(1) + ",".join(renamed.get(code.lower(), code) for code in codes)
 
     return _LANG_BLOCK_OPENING.sub(rename, xml)
+
+
+# Words every text has some of, and most of them in one language only.
+_COMMON = {
+    "en": "the is of and to find with your what which are for that this from answer",
+    "it": "la il di che della dei gli sono con una per trova calcola quale delle nel risposta è",
+    "fr": "la de le les des est une du dans pour vous avec sur quelle trouvez calculez réponse et",
+    "de": "der die das und ist sie eine den von mit für welche berechnen bestimmen antwort im",
+    "es": "la de el los las del una es con por para calcula halla cuál respuesta su que y",
+    "pt": "de os um uma do da em não com para calcule encontre qual resposta são que e",
+}
+_QUESTION_TEXT = re.compile(r"<questiontext\b[^>]*>\s*<text>(.*?)</text>", re.S)
+
+
+def written_in(xml: str) -> str:
+    """
+    The language a question's own text is most likely in: "it" for "Trova la derivata di…". STACK's words around it
+    ("Your last answer was interpreted…") are asked for in the same one, as a student of that course reads them in
+    Moodle. English when nothing stands out.
+    """
+    found = _QUESTION_TEXT.search(xml)
+    text = re.sub(r"\\\(.*?\\\)|\\\[.*?\\\]|\{[@#].*?[@#]\}|\[\[.*?\]\]|&\w+;|<[^>]+>", " ", found.group(1) if found else "", flags=re.S)
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    counts = {code: sum(word in common.split() for word in words) for code, common in _COMMON.items()}
+    best = max(counts, key=lambda code: counts[code])
+    return best if counts[best] >= 2 and counts[best] > max(n for code, n in counts.items() if code != best) else STACK_API_LANGUAGE
 
 
 def prepared_preview_xml(xml: str, seed: int = None, language: str = None) -> str:

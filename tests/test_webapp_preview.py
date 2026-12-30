@@ -144,7 +144,7 @@ def test_render_validate_and_grade_send_the_prepared_question(tmp_path):
     definition = body["questionDefinition"]
     assert definition.startswith("<quiz>\n<question type=\"stack\">") and definition.endswith("</question>\n</quiz>")
     assert definition.count("<deployedseed>") == 1 and "<deployedseed>9</deployedseed>" in definition
-    assert "[[lang code='en']]<p>Trova" in definition, "Italian chosen: its blocks are the ones STACK shows"
+    assert "[[lang code='it,en']]<p>Trova" in definition, "Italian chosen: its blocks are the ones STACK shows"
     reply = rendered.json()
     assert "Trova" in reply["questionrender"] and "[[input:ans1]]" in reply["questionrender"]
     assert 'name="stackapi_input_ans1"' in reply["questioninputs"]["ans1"]["render"]

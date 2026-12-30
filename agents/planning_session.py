@@ -416,6 +416,11 @@ CHOSE_START_FROM = ("[The user chose to start from “{title}” ({where}): it i
 CHOSE_NONE = "[The user chose none of the similar questions shown: plan without them.]"
 
 
+# The history keeps the Planner's words, not what it saved: at the teacher's next message it wrote the plan again from its own three-line
+# summary, with other ranges and axes, and built one that contradicted itself (T50, 2026-12-30). DRAFT for Michele.
+PLAN_AS_SAVED = "[THE PLAN AS SAVED, which the user sees. Change it with `edits`, and leave the rest as it is.\n{plan}\nEND OF THE PLAN]\n\n{message}"
+
+
 def _with_branch_update(change: str, user_message: str, plan_change: str = "") -> str:
     """
     The message Planner actually receives this turn: the user's own words,
@@ -1002,8 +1007,17 @@ def run_planning_session(
     if not pending_opening and existing_content is None and not (request.strip() or locked_plan or session_plan):
         opening_message += NOTHING_ASKED_NOTE
 
+    in_sight = {"plan": known_plan}   # the plan as the Planner last read it; the opening holds the one it starts from
+
+    def _has_read() -> bool:
+        now = known_plan.strip()   # or its reply wrote it out
+        return not now or now == in_sight["plan"].strip() or any(now in str(turn["content"]) for turn in conversation_history)
+
     def _after_opening(message: str) -> str:
-        """`message` with the opening in front of it, on the first turn when the opening waited for one."""
+        """`message` with, in front of it, the opening when it waited for a first turn, and the saved plan when the Planner hasn't read that one."""
+        if not _has_read():
+            in_sight["plan"] = known_plan
+            message = PLAN_AS_SAVED.format(plan=known_plan.strip(), message=message)
         return f"{pending_opening.pop()}\n\n{message}" if pending_opening else message
 
     if not pending_opening:
@@ -1025,7 +1039,10 @@ def run_planning_session(
         # docstring's "THE BRANCH CAN MOVE UNDER A CONVERSATION" and
         # "THE PLAN FILE MOVES THE SAME WAY".
         xml, metadata, branch_change = _resync_with_branch(session, relative_path, xml)
+        had_read = _has_read()
         known_plan, plan_change = _resync_plan(session, relative_path, known_plan)
+        if had_read:   # what the person changed by hand is told below, as a change
+            in_sight["plan"] = known_plan
         # The interface's own controls asked to go elsewhere (see
         # agents/navigation_request.py): leave with the branch exactly as
         # committed — the resync above means the closing entry carries any

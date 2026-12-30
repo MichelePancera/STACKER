@@ -263,3 +263,42 @@ def test_two_languages_are_written_as_stacks_own_blocks():
     assert text == "<p>[[lang code='fr,other']]Résolvez \\(x\\).[[/lang]][[lang code='en']]Solve \\(x\\).[[/lang]]</p>" and fixes
     for kept in ('<span lang="fr">mot</span> <span lang="en">word</span>', '<span class="multilang" lang="fr">seul</span>', text):
         assert language_blocks(kept) == (kept, []), kept
+
+
+def test_right_or_wrong_is_said_in_every_language_of_the_question():
+    from agents.castext_tidy import standard_words_in_every_language
+    own = '<prtcorrect format="html"><text>[[lang code="fr"]]Oui[[/lang]]</text></prtcorrect>'
+    stock = '<prtincorrect format="html">\n<text><![CDATA[<p>Incorrect answer.</p>]]></text>\n</prtincorrect>'
+    xml = f'<question type="stack"><questiontext><text>[[lang code="en,other"]]a[[/lang]]</text></questiontext>{own}{stock}</question>'
+    now, fixes = standard_words_in_every_language(xml)
+    assert own in now and "Incorrect answer." not in now and fixes
+    assert 'key="defaultprtincorrectfeedback"' in now and 'key="defaultprtpartiallycorrectfeedback"' in now
+    assert standard_words_in_every_language(now) == (now, [])
+    assert standard_words_in_every_language("<question></question>") == ("<question></question>", [])
+
+
+def test_an_answer_box_is_taken_out_of_the_maths_signs():
+    """T08, 2026-12-30: students read "Vertex \\\\(V = " and "\\\\)" around the box."""
+    from agents.castext_tidy import boxes_out_of_maths
+    assert boxes_out_of_maths(r"<p>Vertex \(V = [[input:ans1]] \) [[validation:ans1]]</p>")[0] == r"<p>Vertex \(V =\) [[input:ans1]] [[validation:ans1]]</p>"
+    assert boxes_out_of_maths(r"\(x=[[input:ans1]]\text{ or }x=[[input:ans2]]\)")[0] == r"\(x=\) [[input:ans1]] \(\text{ or }x=\) [[input:ans2]]"
+    for fine in (r"\(x\) [[input:ans1]] and \(y\) [[input:ans2]]", r"\(\frac{[[input:ans1]]}{2}\)"):
+        assert boxes_out_of_maths(fine) == (fine, [])
+
+
+def test_correct_is_said_once():
+    from agents.castext_tidy import correct_said_once
+    assert correct_said_once("<p>Correct. The vertex is at (-3, 0).</p>")[0] == "<p>The vertex is at (-3, 0).</p>"
+    assert correct_said_once("Correct.")[0] == "" and correct_said_once("<p>Corretto!</p>")[0] == ""
+    for fine in ("Correct for the first part, not for the second.", "The sign is correct."):
+        assert correct_said_once(fine) == (fine, [])
+
+
+def test_a_drawing_starts_in_the_place_stack_gives_it():
+    """T50, 2026-12-30: `initBoard(box, ...)` drew nothing, and every check passed."""
+    from agents.castext_tidy import drawings_that_start
+    said, fixes = drawings_that_start('[[jsxgraph width="520" height="420px"]]var b = JXG.JSXGraph.initBoard(box, {axis: true});[[/jsxgraph]]')
+    assert said == '[[jsxgraph width="520px" height="420px"]]var b = JXG.JSXGraph.initBoard(divid, {axis: true});[[/jsxgraph]]' and len(fixes) == 2
+    for fine in ("[[jsxgraph]]JXG.JSXGraph.initBoard(divid,{});[[/jsxgraph]]", "[[jsxgraph]]JXG.JSXGraph.initBoard('jxgbox',{});[[/jsxgraph]]",
+                 "[[jsxgraph]]var where = divid; JXG.JSXGraph.initBoard(where,{});[[/jsxgraph]]", "initBoard(box) in the text"):
+        assert drawings_that_start(fine) == (fine, [])

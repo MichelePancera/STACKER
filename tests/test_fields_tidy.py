@@ -96,3 +96,26 @@ def test_random_numbers_are_worked_out_when_simplification_is_off():
     assert len(fixes) == 1 and "k, m" in fixes[0]
     assert random_numbers_worked_out(fields.format(1)) == (fields.format(1), [])
     assert random_numbers_worked_out(text) == (text, []), "once is enough"
+
+
+def test_marks_shared_out_inside_the_trees_go_into_their_weights():
+    """T50, 2026-12-30: two boxes "each worth half" scored 0.5 at best, and an author's try went on the arithmetic."""
+    from agents.fields_tidy import full_marks_within_reach
+    from agents.prt_qtest_format import parse_prt_spec, prt_score_problems
+    tree = "NODE 0:\nTANS: h\nTRUESCORE: 0.5\nFALSENEXT: 1\nNODE 1:\nTANS: -h\nTRUESCORE: 0.25\nFALSESCORE: 0"
+    fields = f"QUESTIONTEXT:\nx\n\nPRT prt_ansx:\n{tree}\n\nPRT prt_ansy:\nNODE 0:\nTANS: k\nTRUESCORE: 1\nFALSESCORE: 0\n\nQTEST 1:\nINPUT ansx: -h\nEXPECT prt_ansx: NODE1-T SCORE=0.25\nEXPECT prt_ansy: T SCORE=0.5"
+    now, fixes = full_marks_within_reach(fields)
+    body = now.split("PRT prt_ansx:\n")[1].split("\n\nPRT")[0]
+    spec = parse_prt_spec("prt_ansx", body)
+    assert [n.truescore for n in spec.nodes] == ["1", "0.5"] and float(spec.value) == 0.5 and not prt_score_problems(spec)
+    assert "EXPECT prt_ansx: NODE1-T SCORE=0.5" in now and "EXPECT prt_ansy: T SCORE=0.5" in now and len(fixes) == 1
+    assert full_marks_within_reach(now) == (now, [])
+    added = fields.replace("TRUESCORE: 0.25", "TRUESCORE: 0.25\nTRUESCOREMODE: +")
+    assert full_marks_within_reach(added)[1] == []
+
+
+def test_correct_is_taken_out_of_the_full_marks_branch_only_where_stack_says_it():
+    prt = "PRT prt1:\n{style}NODE 0:\nTEST: AlgEquiv\nTRUESCORE: {score}\nTRUEFEEDBACK: <p>Correct. It opens upwards.</p>\n"
+    said = lambda **how: tidy_fields(prt.format(**{"style": "", "score": 1, **how}), ["tidy_castext"])[0]
+    assert "Correct." not in said() and "It opens upwards." in said()
+    assert "Correct." in said(score="0.5") and "Correct." in said(style="FEEDBACKSTYLE: 2\n")

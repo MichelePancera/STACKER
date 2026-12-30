@@ -90,3 +90,9 @@ def test_in_the_loop_an_unknown_function_costs_a_free_retry():
     assert result.succeeded and result.rounds_used == 1
     assert len(engine.checks) == 1, "only the fixed draft reaches the STACK-API check"
     assert "neither Maxima nor STACK has a function setequal" in backend.calls[1]["user_message"]
+
+
+def test_stacks_real_intervals_are_known():
+    """They have a display and no definition, so the engine says "no function" (T50, 2026-12-30)."""
+    fields = FIELDS + "\nQUESTIONVARIABLES:\nta: oo(1, inf);\ntb: %union(cc(1,2), oc(3,4), co(5,6));\ntc: notafunction(2);\n"
+    assert {"oo", "cc", "oc", "co"}.isdisjoint(called_names(fields))

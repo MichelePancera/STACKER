@@ -33,6 +33,9 @@ _KEYWORDS = {"if", "then", "else", "elseif", "and", "or", "not", "do", "for", "w
              "unless", "thru", "step", "from", "in", "next"}
 # STACK's compile-time constructs: handled before Maxima runs, so no fboundp knows them.
 _COMPILE_TIME = {"castext", "stack_include", "stack_include_contrib"}
+# STACK's real intervals and sets: containers with a display and no definition, so no fboundp knows them, and the security
+# map lists none. `oo(h,inf)`, copied from STACK's own page, cost an author a whole try (T50, 2026-12-30).
+_INERT = {"oo", "oc", "co", "cc", "realset"}
 # `f(a, b) :=` and `f: lambda(` define f; a definition's parameters (`[sp]`) are names it may call.
 _DEFINITION = re.compile(r"(?<![A-Za-z0-9_%])([A-Za-z_%][A-Za-z0-9_%]*)\s*\(([^()]*)\)\s*:=")
 _LAMBDA_VARIABLE = re.compile(r"(?<![A-Za-z0-9_%])([A-Za-z_%][A-Za-z0-9_%]*)\s*:\s*lambda\s*\(")
@@ -61,7 +64,7 @@ def called_names(text: str) -> dict:
     (which lists the inert containers fboundp can't see, `stackunits`,
     `equal`; a forbidden one is agents/forbidden_names.py's to report).
     """
-    defined = _defined_here(text) | _KEYWORDS | _COMPILE_TIME | KNOWN_FUNCTIONS | FORBIDDEN_FUNCTIONS
+    defined = _defined_here(text) | _KEYWORDS | _COMPILE_TIME | _INERT | KNOWN_FUNCTIONS | FORBIDDEN_FUNCTIONS
     calls = {}
     for name, is_call, _, _, where in maxima_names(text):
         if is_call and name not in defined:

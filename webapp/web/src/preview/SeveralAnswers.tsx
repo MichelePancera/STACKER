@@ -83,6 +83,8 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep }: {
         for (const box of refused(reply, boxes)) {
           why.push(`${boxes.length > 1 ? `${box} isn't marked: ` : ""}${whyRefused(await api.validate(previewId, seed, language, answers, box))}`);
         }
+        // STACK's parser speaks to itself ("Expected "ATOM", received "-""): what the teacher can do about it (T44, 2026-12-30).
+        if (why.some((w) => /Expected ".*received/.test(w))) why.push("(STACK's own words, the same in Moodle: say in the question how to type this answer, or show an example in its box.)");
         if (why.length) row = { ...row, tone: "warning", says: [row.says, ...why].filter(Boolean).join(" ") };
       }
       catch (e) { row = { typed: one.typed, mark: "Not marked", tone: "warning", says: (e as ApiError).detail || "STACK didn't answer." }; }

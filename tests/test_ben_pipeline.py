@@ -250,3 +250,21 @@ def test_run_planning_session_hands_the_question_to_his_planner_when_the_pipelin
                         lambda s, path, pipeline, request="": ("BEN PLAN", [], [], ""))
     monkeypatch.setenv("PIPELINE", "ben_demo")
     assert run_planning_session(session, relative_path, backend=None, request="Fractions.")[0] == "BEN PLAN"
+
+
+@pytest.mark.parametrize("answer, plans, held", [
+    ("Yes, go ahead. Two boxes is fine.", 1, "Two boxes is fine."),        # agreed: built from the plan, with their words in it
+    ("Use (x-h)^2+k. Then go ahead and write it.", 2, "PLAN v2"),          # a change and the go-ahead: one more plan, then built
+])
+def test_a_go_ahead_with_more_words_builds(kit, bank, monkeypatch, answer, plans, held):
+    """T13, 2026-12-30: both went back to his planner and waited again; ten minutes, and no question."""
+    from tests.test_planning_session import _new_question_session
+    from tests.test_small_planning_session import _inputs
+    session, relative_path = _new_question_session(bank)
+    path = f"project/content/plans/{ben_pipeline.question_id(relative_path)}.md"
+    planner = Role(writes("PLAN v1\n", then="Here is the plan.", path=path), writes("PLAN v2\n", then="Updated.", path=path))
+    monkeypatch.setattr("agents.ben_pipeline.emit", lambda *a, **k: None)
+    _inputs(monkeypatch, [answer])
+    plan, responses, _, _ = ben_pipeline.run_ben_planning_session(session, relative_path, pipelines.load()["ben_demo"], request="Vertex form.",
+                                                                  backends={"planner": planner})
+    assert len(responses) == plans and held in plan

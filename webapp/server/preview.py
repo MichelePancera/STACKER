@@ -83,14 +83,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from agents.preview_service import deployed_seeds, prepared_preview_xml, question_languages, question_title
+from agents.preview_service import deployed_seeds, prepared_preview_xml, question_languages, question_title, written_in
 from agents.stack_api_client import StackApiClient, stack_words, with_check_seeds
 from webapp.server.foundations import Thing
 
 # --- Talking to the STACK-API ------------------------------------------------------
 
-# The one language the STACK-API is asked to answer in. agents/preview_service.py
-# renders another language by renaming that language's [[lang]] blocks to this one.
+# The language the STACK-API answers in unless a request's `lang` says another (_stack_body): an older API knows
+# only this header, so agents/preview_service.py also renames another language's [[lang]] blocks to this one.
 STACK_LANGUAGE = "en"
 
 # The prefix of every input's name in the rendered HTML: the STACK-API puts
@@ -382,6 +382,8 @@ def _kept_render(stack_api, memory: PreviewMemory, preview_id: str, xml: str, se
     it rather than asking STACK twice.
     """
     key = (getattr(stack_api, "base_url", ""), preview_id, seed, language)
+    if _stack_says_it_in(xml, language) != STACK_LANGUAGE:   # one kept before STACK was asked for it says it in English
+        key += ("in its language",)
     while True:
         with memory.lock:
             kept = memory.renders.get(key)
@@ -395,7 +397,7 @@ def _kept_render(stack_api, memory: PreviewMemory, preview_id: str, xml: str, se
     try:
         reply = store.load_render(key, memory) if store else None
         if reply is None:
-            reply = _with_our_plot_urls(stack_api, memory, _ask_stack(stack_api, "render", _stack_body(xml, seed, language, {})))
+            reply = {"questionlang": _stack_says_it_in(xml, language)} | _with_our_plot_urls(stack_api, memory, _ask_stack(stack_api, "render", _stack_body(xml, seed, language, {})))
             if store:
                 with memory.lock:
                     plots = {name: memory.plots.get(name) for name in _our_plot_names(reply)}
@@ -665,6 +667,9 @@ _PUBLIC_MATHJAX = re.compile(r"<script\b[^>]*\bsrc=[\"']https?://[^\"']*mathjax[
 _OUR_MATHJAX = ('<script src="/preview/widget-config.js"></script>'
                 '<script src="/mathjax/MathJax.js?config=TeX-MML-AM_CHTML"></script>')
 
+# A drawing whose code stops was an empty white frame, and nothing said so (T50, 2026-12-30).
+_SAYS_ERRORS = '<script src="/preview/widget-errors.js"></script>'
+
 # What a widget page may do: run its own scripts and this server's, show images; no network, no forms.
 WIDGET_POLICY = ("default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
                  "font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; "
@@ -688,7 +693,8 @@ _OUR_STYLESHEET = '<link href="/preview/widget.css" rel="stylesheet">'
 
 def widget_page(html: str) -> str:
     """STACK's widget page as this server serves it: STACK's files from /stackjs, MathJax and styles from this server."""
-    page = _PUBLIC_MATHJAX.sub(lambda _: _OUR_MATHJAX, str(html)).replace(_CORS_PREFIX, "/stackjs/")
+    page = re.sub(r"<head\b[^>]*>", lambda head: head.group(0) + _SAYS_ERRORS, str(html), count=1, flags=re.IGNORECASE)
+    page = _PUBLIC_MATHJAX.sub(lambda _: _OUR_MATHJAX, page).replace(_CORS_PREFIX, "/stackjs/")
     linked = []
     page = _PUBLIC_STYLESHEET.sub(lambda _: "" if linked else linked.append(1) or _OUR_STYLESHEET, page)
     return page
@@ -853,7 +859,12 @@ def _stack_body(xml: str, seed: int, language: Optional[str], answers: dict) -> 
     prepared = prepared_preview_xml(xml, seed=seed, language=language)
     question = _STACK_QUESTION.search(prepared).group(0)
     return {"questionDefinition": f"<quiz>\n{question}\n</quiz>", "answers": dict(answers), "seed": seed,
-            "renderInputs": RENDER_INPUTS_PREFIX, "readOnly": False}
+            "renderInputs": RENDER_INPUTS_PREFIX, "readOnly": False, "lang": _stack_says_it_in(xml, language)}
+
+
+def _stack_says_it_in(xml: str, language: Optional[str]) -> str:
+    """The language STACK's own words are asked for in: the one being shown, else the one the question is written in."""
+    return language.strip().lower() if language else written_in(xml)
 
 
 def _ask_stack(stack_api, route: str, body: dict) -> dict:

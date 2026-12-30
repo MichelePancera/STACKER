@@ -30,7 +30,7 @@ still reads every render for signs.
 
 import re
 
-from agents.castext_tidy import (language_problems, math_comparisons, names_that_can_be_negative,
+from agents.castext_tidy import (boxes_out_of_maths, correct_said_once, drawings_that_start, language_problems, math_comparisons, names_that_can_be_negative,
                                  parenthesised_negatives, plain_markup, plots_out_of_maths)
 from agents.maxima_tidy import RANDOM_PLACE, tidy
 from agents.numcheck_block import with_numcheck
@@ -100,6 +100,47 @@ def random_numbers_worked_out(fields_text: str) -> tuple:
     return ("\n".join(out), [f"QUESTIONVARIABLES: worked out with `ev(..., simp)`, simplification being off: {', '.join(fixes)}"]) if fixes else (fields_text, [])
 
 
+def full_marks_within_reach(fields_text: str) -> tuple:
+    """
+    (fields text, fixes): a tree whose best answer scores 0.5, because the question's marks were shared out inside the trees,
+    as STACK wants it: its scores up to 1 and the share in the tree's VALUE. The mark is the same. It was refused, and an
+    author's try went on the arithmetic (T50, 2026-12-30). Only where every score is a plain number set with `=`.
+    """
+    from agents.prt_qtest_format import parse_prt_spec, score_routes
+    if not fields_text:
+        return fields_text, []
+    blocks, share = _blocks(fields_text), {}
+    for header, body in blocks:
+        if not header.startswith("PRT "):
+            continue
+        name = header.strip()[4:].rstrip(":").strip()
+        try:
+            spec = parse_prt_spec(name, body)
+        except ValueError:
+            continue
+        routes = score_routes(spec)
+        plain = all((mode or "=") == "=" for node in spec.nodes for mode in (node.truescoremode, node.falsescoremode))
+        if plain and routes and all(route.score is not None for route in routes) and 0 < max(r.score for r in routes) < 1 - 1e-9:
+            share[name] = (max(r.score for r in routes), float(spec.value or 1))
+    if not share:
+        return fields_text, []
+
+    def up(number: str, best: float) -> str:
+        return f"{min(1.0, float(number) / best):.4g}"
+    out = []
+    for header, body in blocks:
+        name = header.strip()[4:].rstrip(":").strip() if header.startswith("PRT ") else ""
+        if name in share:
+            best, value = share[name]
+            body = re.sub(r"^((?:TRUE|FALSE)SCORE:[ \t]*)([\d.]+)", lambda m: m.group(1) + up(m.group(2), best), body, flags=re.M)
+            body = f"VALUE: {best * value:.4g}\n" + re.sub(r"^VALUE:.*\n?", "", body, flags=re.M)
+        elif header.startswith("QTEST"):
+            body = re.sub(r"^(EXPECT (\w+):.*?\bSCORE=)([\d.]+)", lambda m: m.group(1) + up(m.group(3), share[m.group(2)][0]) if m.group(2) in share else m.group(0),
+                          body, flags=re.M)
+        out.append(f"{header}\n{body}" if header else body)
+    return "\n".join(out), [f"PRT {name}: its best answer scored {best:g}; now 1, with {best * value:.4g} as the tree's weight" for name, (best, value) in share.items()]
+
+
 def _hint_in_words(name: str, body: str, fixes: list) -> str:
     """
     A syntax hint that is a sentence, shown grey in the box and not as its content: "Give your answer as a fraction in lowest
@@ -155,6 +196,10 @@ def _castext(text: str, signed: set) -> tuple:
     fixes += more
     text, more = plots_out_of_maths(text)
     fixes += more
+    text, more = drawings_that_start(text)
+    fixes += more
+    text, more = boxes_out_of_maths(text)
+    fixes += more
     text, more = parenthesised_negatives(text, signed)
     return text, fixes + more
 
@@ -162,8 +207,12 @@ def _castext(text: str, signed: set) -> tuple:
 def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixes: list, problems: list) -> str:
     """A PRT block: its FEEDBACKVARIABLES through tidy_maxima, each node's feedback through tidy_castext."""
     lines, out, i = body.split("\n"), [], 0
+    # STACK's own words are shown only in its standard style, and a node's score comes before its feedback.
+    standard, full = not re.search(r"(?m)^\s*FEEDBACKSTYLE:\s*[^1\s]", body), False
     while i < len(lines):
         line = lines[i]
+        if (said := re.match(r"\s*(NODE \d+|TRUESCORE)\s*:\s*(\S*)", line)):
+            full = said.group(1) == "TRUESCORE" and said.group(2) in ("1", "1.0")
         if line.strip().startswith("FEEDBACKVARIABLES:") and "tidy_maxima" in tools:
             first = line.split(":", 1)[1].strip()
             code = [first] if first else []
@@ -176,6 +225,9 @@ def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixe
         feedback = _FEEDBACK_LINE.match(line.strip())
         if feedback and "tidy_castext" in tools:
             html, more = _castext(feedback.group(2), signed)
+            if full and standard and feedback.group(1).startswith("TRUE"):
+                html, once = correct_said_once(html)
+                more = more + once
             fixes += [f"PRT {name}: {fix}" for fix in more]
             problems += language_problems(html, question_text, f"PRT {name}'s feedback")
             line = feedback.group(1) + html

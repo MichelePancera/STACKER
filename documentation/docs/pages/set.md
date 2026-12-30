@@ -19,7 +19,7 @@ You can leave the page: the writing goes on. **Several together** lists the sets
 - **Anything to look at** in a question that passed STACK's checks: a mark that isn't what its own test says, or what the practice students doubt.
 - **Why one wasn't written**, on the question, with **What STACK said** folded under it.
 
-An exercise you give word for word keeps its numbers. If one is missing from what was written, it is written once more, and if it is still missing the question says so.
+An exercise you give word for word keeps its numbers. If one is missing from what was written, it is written once more, and if it is still missing the question says so. If you gave your own answer too, STACK marks it on the question that was written: when it isn't taken as right, the question says so, because one of the two is wrong.
 
 With **Quick** the questions are written at once. With **Careful** you see the list first, and can correct it in the box or by hand: nothing is written until you press **Write the questions** or say "go on". Each one, once written, is read beside what you asked, and brought back to it if it asks for something else; so is a question that was started from another one. Then each is written, tried by practice students, and put right once if they doubt its marking.
 

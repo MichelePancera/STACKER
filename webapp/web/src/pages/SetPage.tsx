@@ -85,6 +85,7 @@ export function SetPage() {
   const listed = inSet.filter((q) => !isWritten(q) && !isAtWork(q));
   const failed = listed.filter((q) => q.state === "failed");
   const working = inSet.filter(isAtWork);
+  const refused = inSet.find((q) => q.again);
   const ready = written.filter((q) => !isAtWork(q));   // one being changed isn't, though it is written
   const thinking = view.talk.some((t) => t.state === "thinking");
   // In the bank as it is now: added from here, or from another page (then the bank's list says it).
@@ -152,6 +153,11 @@ export function SetPage() {
                 <div className="doc-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, Math.round((100 * ready.length) / Math.max(1, inSet.length)))}%` }} /></div>
               </>
             ) : null}
+            {/* A change STACK refused was a small "see why" in the chat, found a day later (T08, 2026-12-30). */}
+            {refused && !working.length && !thinking ? (
+              <p className="small field-error"><Icon name="alert" /><span>{`Your change to question ${inSet.indexOf(refused) + 1} wasn't made: STACK didn't accept it. `}
+                {refused === shown ? null : <button type="button" className="link-btn" onClick={() => { setPicked(refused.id); setJustIt(true); }}>See why</button>}</span></p>
+            ) : null}
           </div>
           {!inSet.length && view.listing.length ? <ol className="set-list">{view.listing.map((name) => <li key={name} className="set-item"><b>{inline(name)}</b></li>)}</ol> : null}
           {inSet.length ? (
@@ -203,6 +209,7 @@ function State({ q, inBank }: { q: SetQuestion; inBank: boolean }) {
       : <span className="small set-item__now"><span className="pulse pulse--live" aria-hidden="true" />{q.state === "trying" ? "Being tried" : isWritten(q) ? "Changing it" : "Being written"}</span>;
   }
   if (!isWritten(q)) return <span className={q.state === "failed" ? "small set-item__bad" : "small muted"}>{q.state === "failed" ? "Not written: see why" : "Not written yet"}</span>;
+  if (q.again) return <span className="small set-item__bad">Your change wasn't made</span>;
   if (doubts) return <span className="small set-item__look">{doubts === 1 ? "A mark" : `${doubts} marks`} to look at</span>;
   if ((q.said && !q.calm) || q.notes.length) return <span className="small set-item__look">Something to look at</span>;
   return inBank ? <span className="small muted">In your bank</span> : null;
@@ -248,6 +255,8 @@ function Question({ q, n, of, bank, run, busy, act, move, inBank, add, planned }
         {q.detail ? <details className="set-detail"><summary>What STACK said</summary><span>{q.detail}</span></details> : null}</span>
         {q.again ? <Button size="sm" loading={busy === `again ${q.id}`} loadingLabel="Starting…" onClick={() => act(`again ${q.id}`, () => setApi.again(bank, run, q.id))}>Try again</Button> : null}</div> : null}
       {!working ? q.notes.map((note) => <span className="small set-note" key={note}><Icon name="info" /><span>{inline(note)}.</span></span>) : null}
+      {!working && !q.findings.length && q.notes.some((note) => /^Look at its marking:|full marks on some variant/.test(note))
+        ? <div><Button size="sm" loading={busy === "mend"} loadingLabel="Starting…" onClick={() => act("mend", () => setApi.mend(bank, run, q.id))}>Put it right</Button></div> : null}
       {isWritten(q) ? <Opened q={q} bank={bank} run={run} busy={busy} act={act} add={add} />
         : <>{q.look ? <div className="set-look">{inline(q.look)}
           <span className="small muted">As it is being written: the letters become each student's numbers.</span></div> : null}<p className={planned ? "small muted" : "muted"}>{planned ? "" : "It asks: "}{inline(q.asks)}</p></>}

@@ -171,6 +171,9 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
   const [problems, setProblems] = useState<string[]>([]);
   /* The refusal offers Add anyway (its own tests fail): a second button beside its list. */
   const [canForce, setCanForce] = useState(false);
+  // Refused, and the page left before it was read: the reason goes to the corner of the next page (a set of five "wasn't there", T08, 2026-12-30).
+  const unread = useRef<(() => void) | null>(null);
+  useEffect(() => () => { unread.current?.(); }, []);
   const toast = useToast();
   const name = label ?? verbLabel("add_to_bank");
   // The one confirm rule: a second question only when it has something to say.
@@ -203,6 +206,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
     const { pathname, search } = window.location;
     const what = titles.length === 1 ? titles[0]! : titles.length > 1 ? `${titles.length} questions` : "it";
     setAsking(false);
+    unread.current = null;
     beginAdding({ key, what, href: pathname + search });
     onAdding?.(true);
     setProblem("");
@@ -218,9 +222,12 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
       },
       (e) => {
         const error = e instanceof ApiError ? e : new ApiError(0, String(e));
-        if (!here.current) { refuseAdding(key, { problem: refusalWords(error.detail), problems: refusalProblems(error), anyway: offersAnyway(error) ? () => add(true) : undefined }); return; }
+        const why = { problem: refusalWords(error.detail), problems: refusalProblems(error), anyway: offersAnyway(error) ? () => add(true) : undefined };
+        if (!here.current) { refuseAdding(key, why); return; }
         forgetAdding(key);
         if (onRefused?.(error)) return;
+        const refusedAt = Date.now();
+        unread.current = () => { if (Date.now() - refusedAt < 10_000) { beginAdding({ key, what, href: pathname + search }); refuseAdding(key, why); } };
         setProblem(error.detail);
         setProblems(refusalProblems(error));
         setCanForce(offersAnyway(error));

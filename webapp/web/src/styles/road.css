@@ -30,4 +30,6 @@
 .mark-card__details p { margin: 4px 0 0; }
 
 /* Build it at the foot of the plan card, when the plan is ready. */
-.plan-card__next { padding-top: var(--s2); border-top: 1px solid var(--border); }
+/* Build it stays in sight under a plan of any length: at the end of a long one nobody found it (T13, 2026-12-30). */
+.plan-card { overflow: visible; }
+.plan-card__next { padding: var(--s2) 0; border-top: 1px solid var(--border); position: sticky; bottom: 0; background: var(--surface); }

@@ -110,8 +110,8 @@ from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields, whole_again
 from agents.backend import AgentBackend
-from agents.castext_tidy import language_blocks
-from agents.fields_tidy import random_numbers_worked_out, tidy_fields
+from agents.castext_tidy import language_blocks, standard_words_in_every_language
+from agents.fields_tidy import full_marks_within_reach, random_numbers_worked_out, tidy_fields
 from agents.matrix_feedback import quiet_own_lists
 from agents.edit_apply import apply_edits, describe_apply_failures
 from agents.forbidden_names import fix_forbidden_names, single_backslashes
@@ -402,7 +402,8 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
     tools_now = code_tools if not (existing_fields or "").strip() else ()
     candidate_fields, tidied, tidy_problems = tidy_fields(candidate_fields, tools_now)
     candidate_fields, worked_out = random_numbers_worked_out(candidate_fields)
-    tidied = list(tidied) + worked_out
+    candidate_fields, shared_out = full_marks_within_reach(candidate_fields)
+    tidied = list(tidied) + worked_out + shared_out
     if "multilang" not in (existing_fields or ""):   # a bank whose Moodle has the filter keeps its way of writing
         candidate_fields, blocks = language_blocks(candidate_fields)
         tidied += blocks
@@ -414,6 +415,10 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
     say("pipeline", "assembling", "checking the fields and assembling them into XML...")
     xml, problems = local_checks(candidate_fields, existing_fields, topic, existing_xml, question_title, stack_api_client,
                                  steps_off)
+    xml, said = standard_words_in_every_language(xml)
+    for fix in said:
+        say("pipeline", "tidied", f"Code tidied the question: {fix}")
+    tidied = list(tidied) + said
     return FieldsChecked(fields=candidate_fields, xml=xml, problems=tidy_problems + problems,
                          name_fixes=name_fixes, tidied=tidied)
 

@@ -110,3 +110,11 @@ def test_an_expression_inserted_in_a_group_reads_as_one_group():
     from agents.review_checks import _as_text
     assert _as_text(r"\(\frac{ {1} }{ {x+1} }\)") == r"\(\frac{ 1 }{x+1}\)"
     assert _as_text(r"\({{a}+b}\)") == r"\({a+b}\)"
+
+
+def test_a_picture_is_said_in_the_text_a_practice_student_reads():
+    """"There's no graph to look at", of a question with its graph in it (T50, 2026-12-30)."""
+    from agents.review_checks import _as_text
+    shown = _as_text("<p>Look.</p><div class='stack_plot'><img src=\"r.svg\" alt='a parabola' width='450' /></div><div style=\"width:3px\" id=\"stack-iframe-holder-1\"></div><p>Its vertex?</p>")
+    assert shown.splitlines() == ["Look.", "[a picture is here: a parabola]", "[an interactive drawing is here]", "Its vertex?"]
+    assert "[a picture is here]" in _as_text("<img src='a.png'>")

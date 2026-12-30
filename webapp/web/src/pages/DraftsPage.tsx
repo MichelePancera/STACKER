@@ -25,7 +25,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ApiError, documentApi, setApi, workApi, type AtWorkHere, type BatchBrief, type DescriptionCheckAsk, type DocumentRow, type DraftItem, type SetRow } from "../api";
+import { analysisApi, ApiError, documentApi, setApi, workApi, type AnalysisRow, type AtWorkHere, type BatchBrief, type DescriptionCheckAsk, type DocumentRow, type DraftItem, type SetRow } from "../api";
 import { draftHref, plural, useBankQuestions } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { verbLabel } from "../components/nextActions";
@@ -51,6 +51,7 @@ const ENDED = new Set(["finished", "stopped", "crashed"]);
 
 /* How often where each draft stands is read again: from the server's memory, no GitHub call. */
 const HERE_EVERY_MS = 5000;
+const A_WEEK = 7 * 24 * 3600 * 1000;
 
 /* What was just added from this page, for its Next bar. */
 type Added = { kind: "questions"; paths: string[]; titles: string[]; checks?: DescriptionCheckAsk[] } | { kind: "quiz"; name: string; stem: string };
@@ -74,6 +75,14 @@ export function DraftsPage() {
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   useEffect(() => {
     const read = () => documentApi.list(bank).then((r) => setDocuments(r.documents.filter((d) => d.making || d.running)), () => setDocuments([]));
+    read();
+    const timer = window.setInterval(() => { if (!document.hidden) read(); }, HERE_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [bank]);
+  // An analysis goes on when its page is left, and what it found stays: nothing led back to it, and its report was lost (T52, 2026-12-30).
+  const [analyses, setAnalyses] = useState<AnalysisRow[]>([]);
+  useEffect(() => {
+    const read = () => analysisApi.list(bank).then((r) => setAnalyses(r.analyses.filter((a, i) => a.running || a.fixing || (i < 3 && Date.now() - Date.parse(a.created) < A_WEEK)).slice(0, 5)), () => setAnalyses([]));
     read();
     const timer = window.setInterval(() => { if (!document.hidden) read(); }, HERE_EVERY_MS);
     return () => window.clearInterval(timer);
@@ -138,7 +147,7 @@ export function DraftsPage() {
     : d.questions.length ? d.questions.map((p) => d.titles[p] || titleOf(p)).join(", ")
     : draftTarget(d) || sameAsBank(d) ? titleOf(draftTarget(d) || sameAsBank(d)) : d.title || "a draft with no question yet";
 
-  const openSets = sets.filter((s) => s.running || (!s.ready && s.questions > 0)).slice(0, 5);
+  const openSets = sets.filter((s) => s.running || s.refused || (!s.ready && s.questions > 0)).slice(0, 5);
   // The head's steps. When something waits, the first Waiting card is the page's filled step instead; and
   // nothing is said while the Waiting lines are still being read (an issue of yours may join them).
   const headState = waiting.lines.length || justAdded || waiting.loading ? null
@@ -279,7 +288,7 @@ export function DraftsPage() {
             <h2 className="eyebrow">Questions made together</h2>
             {openSets.map((s) => (
               <p key={s.run} className="row-s"><Icon name="layout" /><Link to={hrefFor("set", { bank, run: s.run })}><b>{s.name}</b></Link>
-                <span className="muted small">{s.running ? `${s.ready} of ${s.questions} written` : "the list is ready, nothing written yet"}</span></p>
+                <span className="muted small">{s.running ? `${s.ready} of ${s.questions} written` : s.refused ? `${plural(s.refused, "change")} not made: open it to see why` : "the list is ready, nothing written yet"}</span></p>
             ))}
           </section>
         ) : null}
@@ -289,6 +298,16 @@ export function DraftsPage() {
             {documents.map((d) => (
               <p key={d.run} className="row-s"><Icon name="file" /><Link to={hrefFor("document", { bank, run: d.run })}><b>{d.name}</b></Link>
                 <span className="muted small row-s"><span className="pulse pulse--live" aria-hidden="true" />{d.making ? `${d.written} of ${plural(d.to_write, "question")} written` : "being read"}</span></p>
+            ))}
+          </section>
+        ) : null}
+        {analyses.length ? (
+          <section className="card stack-s" aria-label="Analyses">
+            <h2 className="eyebrow">What was analysed</h2>
+            {analyses.map((a) => (
+              <p key={a.run} className="row-s"><Icon name="search" /><Link to={hrefFor("analysis", { bank, run: a.run })}><b>{a.improve ? "Improving" : "Analysis of"} {plural(a.total, "question")}</b></Link>
+                <span className="muted small row-s">{a.running || a.fixing ? <span className="pulse pulse--live" aria-hidden="true" /> : null}
+                  {a.fixing ? "being put right" : a.running ? `${a.checked} of ${a.total} checked` : `${sinceWords(a.created)}: what it found, and what was put right`}</span></p>
             ))}
           </section>
         ) : null}

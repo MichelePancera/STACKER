@@ -696,7 +696,9 @@ function LiveThinking({ who, text, seconds = null, activity = "", said = false }
   // What the run is doing when no thinking streams (a tool on GitHub can take a minute): the
   // sitting's own status line, e.g. "Concierge is filing the issue on GitHub…" (2026-10-23: a
   // 67-second tool looked stuck behind "is thinking"). Its thinking, when it streams, says more.
-  const label = (said || !lines.length) && activity && !activity.includes("is thinking") ? activity : `${NAMES[who]} is thinking…`;
+  // "Planner is thinking (a first plan takes about a minute)…": how long, all the while it thinks (T13, 2026-12-30).
+  const howLong = / is \w+ \([^)]*(minute|minutes)\)/.test(activity);
+  const label = howLong || ((said || !lines.length) && activity && !activity.includes("is thinking")) ? activity : `${NAMES[who]} is thinking…`;
   return (
     <div>
       <div className="thinking-live__label"><span className="pulse pulse--live" aria-hidden="true" />{label}

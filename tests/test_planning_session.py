@@ -784,8 +784,26 @@ def test_save_plan_draft_saves_the_plan_on_the_branch_and_the_conversation_carri
     assert record["plan"] == DRAFT_PLAN
     assert record["relative_path"] == relative_path and record["branch_name"] == session.branch_name
     assert "bank_name" in record
-    # Its own save is not news to it: the next turn is the user's words alone.
-    assert backend.calls[1]["user_message"] == "looks right so far"
+    # Its reply didn't write the plan out, and the history keeps only the reply (T50, 2026-12-30): it reads the plan again, once.
+    assert backend.calls[1]["user_message"].endswith("END OF THE PLAN]\n\nlooks right so far") and DRAFT_PLAN in backend.calls[1]["user_message"]
+
+
+def test_the_planner_reads_its_saved_plan_again_once_for_each_version(bank, monkeypatch):
+    """Regression (T50, 2026-12-30): "the earlier plan text isn't in front of me, only my summary of it", and it wrote another."""
+    session, relative_path = _new_question_session(bank)
+    said = iter(["wider graph", "why these numbers?", "stop"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(said))
+    line = DRAFT_PLAN.splitlines()[0]
+    backend = _ToolCallingBackend([
+        ([("save_plan_draft", {"plan": DRAFT_PLAN})], "A first draft."),
+        ([("save_plan_draft", {"edits": [{"old_string": line, "new_string": line + " On a wide graph."}]})], "Wider now."),
+        ([], "They stay small."),
+        ([("abandon_session", {})], "Stopping."),
+    ])
+    run_planning_session(session, relative_path, backend)
+    second, third, fourth = (call["user_message"] for call in backend.calls[1:])
+    assert DRAFT_PLAN in second and "On a wide graph." in third and "END OF THE PLAN" in third
+    assert fourth == "stop", "unchanged since it read it"
 
 
 @pytest.mark.parametrize("called", [{"ready_to_build": True}, {}], ids=["called ready", "not called ready"])
@@ -892,7 +910,7 @@ def test_a_hand_edit_of_the_plan_between_turns_reaches_the_planner_once(bank, mo
 
     monkeypatch.setattr("builtins.input", edit_the_plan_then_reply)
     backend = _ToolCallingBackend([
-        ([("save_plan_draft", {"plan": DRAFT_PLAN})], "A first draft."),
+        ([("save_plan_draft", {"plan": DRAFT_PLAN})], "A first draft:\n" + DRAFT_PLAN),
         ([], "Noted, the sign mistake gets its own feedback."),
         ([("abandon_session", {})], "Stopping."),
     ])

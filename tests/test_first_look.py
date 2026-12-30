@@ -55,3 +55,11 @@ def test_a_later_version_gives_a_new_look_and_a_failed_one_says_nothing():
     with first_look.watching(SimpleNamespace()):  # a client that can't
         first_look.look(START.replace("rand(5)", "rand(8)"), whole=True, wait=True)
     assert len(_looks()) == 2
+
+
+def test_a_variable_in_capitals_is_not_the_next_section():
+    """T50, 2026-12-30: the variables were cut before the graph's, and its name stood in the text for the picture."""
+    from agents.first_look import text_and_variables
+    fields = "QUESTIONTEXT:\n{@graph@}\nQUESTIONVARIABLES:\nh: 2;\nY: 3;\ngraph: plot(x^2,[x,-1,1]);\n"
+    assert text_and_variables(fields) is None   # still being written
+    assert "graph: plot" in text_and_variables(fields + "INPUT ans1:\n")[1]

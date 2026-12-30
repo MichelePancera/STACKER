@@ -25,6 +25,7 @@ Their runs stay in `experiments/`.
 
 STACK must be running (Docker) and the pages built (`npm run build` in `webapp/web`).
 
+    python tools/evals.py left
     python tools/evals.py run T01 --out ../blind-runs/<round>
 
 The app's assistants run on Haiku: billed, small. The tester runs on your Claude login: this is the

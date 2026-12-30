@@ -208,6 +208,18 @@ def _guide_writing(records: list) -> str:
     return ""
 
 
+# How long before there is something to read, measured on Haiku: a wait with no measure was left at 100 seconds, with the
+# plan a minute away (T13, 2026-12-30). A step said once in the chat had scrolled away under the thinking.
+_TAKES = {"planner": "a first plan takes about a minute", "ben_planner": "his whole plan takes two to four minutes",
+          "ben_author": "writing and checking it takes a few minutes"}
+
+
+def _planned(records: list) -> bool:
+    """Whether the Planner has already said something of its own in this sitting: what follows is a reply, not a plan."""
+    given = max((n for n, r in enumerate(records) if r.get("event") == "handed_over"), default=0)
+    return any(r.get("agent") == "planner" and r.get("event") == "message" for r in records[given:])
+
+
 def activity_line(records: list, live_agent: Optional[str] = None) -> str:
     """
     The status line while an agent is working: who, doing what, and which
@@ -225,6 +237,10 @@ def activity_line(records: list, live_agent: Optional[str] = None) -> str:
         doing = "Adding it to the bank: the Planner is writing the description kept with it"
     else:
         doing = f"{name} is thinking" if name else _latest_doing(records)
+        # From its first second, not only once its thinking streams (T13, twice).
+        working = live_agent if name else next((key for key in _TAKES if doing.startswith(f"{AGENT_NAMES.get(key)} is ")), "")
+        if working in _TAKES and not (working == "planner" and _planned(records)):
+            doing += f" ({_TAKES[working]})"
     build_round = _build_round(records)
     return f"{doing} ({build_round})…" if build_round else f"{doing}…"
 

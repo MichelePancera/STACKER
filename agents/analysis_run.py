@@ -409,7 +409,8 @@ def view(run: str) -> dict:
 
 
 def listing(bank: str) -> list:
-    """This bank's analyses, newest first: {run, created, total, checked, only, running}."""
+    """This bank's analyses, newest first: {run, created, total, checked, only, running, improve, fixing}."""
+    from agents import analysis_fix
     root, found = bank_analysis.analyze_home(), []
     for name in os.listdir(root) if os.path.isdir(root) else []:
         try:
@@ -419,5 +420,5 @@ def listing(bank: str) -> list:
         if info.get("kind") == "configured" and info.get("name") == bank:
             found.append({"run": name, "created": info["created"], "total": len(info["questions"]),
                           "checked": len(bank_analysis._results(folder)), "only": info.get("only") or [], "running": alive(name),
-                          "improve": bool(_state(folder).get("improve"))})
+                          "improve": bool(_state(folder).get("improve")), "fixing": analysis_fix.alive(name)})
     return sorted(found, key=lambda r: r["created"], reverse=True)

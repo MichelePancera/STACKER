@@ -526,3 +526,49 @@ def test_undo_with_no_version_before_is_done_in_the_teachers_words(made):
     s.say(run, made.bank, "I was wrong, undo that: b must be even", "q1")
     shown = _ended(run)
     assert "b must be even" in made.asked[-1][0] and shown["questions"][0]["now"] == 2 and "no version" not in shown["talk"][-1]["answer"]
+
+
+def test_a_teachers_own_answer_that_is_wrong_is_said(monkeypatch):
+    """T51, 2026-12-30: one of five answers was wrong, the question had the right one, and the set said "kept exactly"."""
+    from agents import bank_analysis, guide_work
+    (kind, item), = s.read_reply("SAY: One.\n=== ADD\nNAME: Root\nASKS: f'(x)\nGIVEN: f(x) = sqrt(1+x^2) ANSWER: 1/(2*sqrt(1+x^2))\n".replace(" ANSWER", "\nANSWER"))["do"]
+    assert item["answer"] == "1/(2*sqrt(1+x^2))" and "ANSWER" not in item["given"]
+    q = s._new(item["name"], item["asks"], given=item["given"], answer=item["answer"])
+    assert "Work it out yourself" in s._request({"questions": [q], "shared": "", "language": ""}, q)
+    xml = ("<question type=\"stack\"><input><name>ans1</name><type>algebraic</type><tans>x/sqrt(1+x^2)</tans></input></question>")
+    monkeypatch.setattr(guide_work, "_client", lambda: None)
+    asked = []
+    monkeypatch.setattr(bank_analysis, "try_answers", lambda xml, tries, client: asked.append(tries) or [{"finding": finding}])
+    finding = "a right answer is marked wrong"
+    assert "is not the one this question marks as right" in s._their_answer(q, xml)[0] and asked[0][0]["answers"] == [("ans1", item["answer"])]
+    finding = ""
+    assert s._their_answer(q, xml) == []
+    assert s._their_answer({**q, "answer": "1; 2"}, xml) == [] and s._their_answer({**q, "answer": ""}, xml) == []
+
+
+def test_one_taken_out_in_the_same_message_as_a_setting_stays_out_of_the_draft(made):
+    """T08, 2026-12-30: "replace it, and no praise" put the set's settings on the one just taken out too, which saved it back into the draft."""
+    run, shown = _begun(made)
+    gone = shown["questions"][1]["file"]
+    made.answers.append("SAY: Replaced.\nSETTINGS: PRTCORRECT: Right.\n=== CHANGE all\nshorter\n=== REMOVE 2\n=== ADD\nNAME: Sum four\nASKS: add letters\n")
+    s.say(run, made.bank, "replace the second, and no praise")
+    shown = _ended(run)
+    held = questions_changed_on_branch(shown["branch"], bank_root=made.bank.path)
+    assert gone not in held and len(held) == 3 and _names(shown) == ["Sum one", "Sum three", "Sum four"]
+    assert next(q for q in shown["questions"] if q["out"])["now"] == 1, "nothing was done to it"
+
+
+def test_a_doubt_on_the_marking_can_be_put_right_from_the_card(made):
+    """T08, 2026-12-30: "it expects a mark of 0, STACK gives 1" had nothing to press, and at the end the bank refused all five for it."""
+    run, _ = _begun(made)
+    s._put(run, "q2", notes=["Look at its marking: Test 2: it expects a mark of 0, STACK gives 1"])
+    s.mend(run, made.bank, "q2")
+    q2 = _ended(run)["questions"][1]
+    assert "expects a mark of 0, STACK gives 1" in made.asked[-1][0] and q2["now"] == 2 and q2["notes"] == []
+
+
+def test_go_back_with_no_version_before_does_what_they_say_it_should_be(made):
+    run, _ = _begun(made)
+    made.answers.append("=== BACK 1\n")
+    s.say(run, made.bank, "Go back to question 1 as it was. It should say: add two numbers below ten, typed in one box, with no drawing.", "q1")
+    assert "no drawing" in made.asked[-1][0] or _ended(run) and "no drawing" in made.asked[-1][0]

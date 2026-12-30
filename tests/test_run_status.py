@@ -22,6 +22,15 @@ def _record(agent, event, message="", **details):
 
 def test_the_line_names_who_is_thinking_right_now():
     records = [_record("user", "message", "edit U15.B01")]
+    assert activity_line(records, live_agent="author") == "AI author is thinking…"
+
+
+def test_a_first_plan_says_how_long_it_takes_and_a_reply_does_not():
+    # A tester left Ben's planner at 100 seconds, the plan a minute away (T13, 2026-12-30).
+    records = [_record("user", "message", "completing the square")]
+    assert activity_line(records, live_agent="planner") == "Planner is thinking (a first plan takes about a minute)…"
+    assert "two to four minutes" in activity_line(records, live_agent="ben_planner")
+    records += [_record("planner", "message", "Here is the plan."), _record("user", "message", "smaller numbers")]
     assert activity_line(records, live_agent="planner") == "Planner is thinking…"
 
 
@@ -53,7 +62,7 @@ def test_while_the_guide_has_a_question_written_the_line_says_how_long_not_a_rou
 
 def test_an_unknown_tool_still_gets_a_line():
     records = [_record("planner", "tool_call", "new_tool()", tool_name="new_tool")]
-    assert activity_line(records) == "Planner is working…"   # never the tool's own name
+    assert activity_line(records) == "Planner is working (a first plan takes about a minute)…"   # never the tool's own name
 
 
 def test_a_build_step_carries_its_round():
@@ -226,3 +235,9 @@ def test_after_add_to_bank_the_line_says_the_description_is_being_written():
     records = [{"agent": "interface", "event": "review_decision", "decision": "APPROVE"}]
     assert activity_line(records, live_agent="planner").startswith("Adding it to the bank:")
     assert not activity_line(records + [{"agent": "pipeline", "event": "pr_merged"}], live_agent="planner").startswith("Adding")
+
+
+def test_how_long_is_said_before_any_thinking_streams():
+    """Two testers waited for Ben's plan at "is working…", with no measure of it: his thinking comes late (T13, 2026-12-30)."""
+    records = [_record("user", "message", "completing the square"), {**_record("ben_planner", "tool_call", ""), "tool_name": "x"}]
+    assert activity_line(records) == "Ben's planner is working (his whole plan takes two to four minutes)…"

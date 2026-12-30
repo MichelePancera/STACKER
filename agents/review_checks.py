@@ -206,9 +206,19 @@ def _without_value_braces(maths: str) -> str:
     return _DOUBLED_GROUP.sub(r"{\1}", maths)
 
 
+def _picture(tag: str) -> str:
+    said = re.search(r"\balt=(?:'([^']*)'|\"([^\"]*)\")", tag, re.I)
+    words = " ".join((said.group(1) or said.group(2) or "").split()) if said else ""
+    return f"\n[a picture is here: {words}]\n" if words else "\n[a picture is here]\n"
+
+
 def _as_text(rendered: str) -> str:
     """HTML to plain text, the LaTeX left as written but for the braces around inserted values."""
-    text = re.sub(r"<\s*(br|/p|/li|/div|/h\d|/tr|/summary)\b[^>]*>", "\n", rendered or "", flags=re.I)
+    # A picture is said, not dropped: the practice students looked for a graph that was there, and a teacher read the first look of a
+    # question about one with no graph in it (T50, 2026-12-30).
+    text = re.sub(r"<img\b[^>]*>", lambda tag: _picture(tag.group()), rendered or "", flags=re.I)
+    text = re.sub(r"<div\b[^>]*\bid=[\"']stack-iframe-holder[^>]*>", "\n[an interactive drawing is here]\n", text, flags=re.I)
+    text = re.sub(r"<\s*(br|/p|/li|/div|/h\d|/tr|/summary)\b[^>]*>", "\n", text, flags=re.I)
     # Real tags only, as a browser reads them: `<` then a letter or `/`. `x<0` in the maths is text, and the
     # old `<[^>]+>` ate it up to the next `>`, so a reader saw `\begin{cases} 1 & x` cut off (GLM-5.3 Flash
     # loops, 2026-11-03, B46: a core and a text round each time, for a question that was fine).

@@ -474,11 +474,37 @@ def _keep_its_data(result, q: dict, request: str, bank):
     return (again, left) if len(left) < len(lost) else (result, lost)
 
 
+def _their_answer(q: dict, xml: str) -> list:
+    """
+    The teacher's own answer, marked by STACK: a note when the question doesn't take it as right. One of five was wrong,
+    the author put the right one in its place and nobody said so, under "kept exactly" (T51, 2026-12-30). [] when it is
+    right, there is none, or it can't be told box by box.
+    """
+    from agents import guide_work
+    from agents.bank_analysis import try_answers
+    from agents.question_model import parse_question_xml
+    boxes = [i.name for i in parse_question_xml(xml).inputs if i.tans.strip() and i.type.strip().lower() != "notes"] if q.get("answer") else []
+    theirs = [a.strip() for a in q["answer"].split(";") if a.strip()] if boxes else []
+    if not theirs or len(theirs) != len(boxes):
+        return []
+    try:
+        (tried,) = try_answers(xml, [{"answers": list(zip(boxes, theirs)), "expected": "right", "why": "the teacher's answer"}], guide_work._client())
+    except Exception:  # noqa: BLE001 - a check that can't be made says nothing of the question, which is written
+        return []
+    if tried["finding"] != "a right answer is marked wrong":
+        return []
+    return [f"Your answer, {'; '.join(theirs)}, is not the one this question marks as right: check which of the two is wrong before you add it"]
+
+
 def _request(state: dict, q: dict) -> str:
     others = "; ".join(f"{o['name']}: {o['asks']}" for o in state["questions"] if o["id"] != q["id"] and not o["out"])
     return "\n\n".join(filter(None, [
-        q["asks"], q.get("given") and f"{KEEP_IT}\n{q['given']}", state["shared"] and f"For the whole set: {state['shared']}",
-        others and f"It is one of a set, each written on its own. Don't repeat the others, and use their notation: {others}",
+        q["asks"], q.get("given") and f"{KEEP_IT}\n{q['given']}",
+        q.get("answer") and f"The teacher's answer to it, in Maxima: {q['answer']}\nWork it out yourself: where theirs is wrong, the question goes by the right one.",
+        state["shared"] and f"For the whole set: {state['shared']}",
+        # Said again at the end: asked for the vertex as a point, the author wrote the next one of the list, a point to drag (T08, 2026-12-30).
+        others and f"It is one of a set, and somebody else is writing the others. Never write one of them; use their notation: {others}\n"
+                   f"The one to write is “{q['name']}”: {q['asks']}",
         state["language"] and f"Write everything the student reads in {state['language']}, whatever language the examples you are given are in."]))
 
 
@@ -503,7 +529,7 @@ def _write_one(run: str, question: str, bank, doing: dict) -> None:
     result, lost = _keep_its_data(result, q, request, bank)
     path, xml = _saved(run, bank, {**q, "file": ""}, _with_settings(result.final_xml, {**(_read(run).get("settings") or {}), **(_of(_read(run), question).get("settings") or {})}), f"{state['name']}: {q['name']}")
     _add_version(run, question, xml, "Written", file=path, findings=[], tried=False,
-                 notes=([f"Not the data you gave: it doesn't show {', '.join(lost)}"] if lost else []) + _notes(result))
+                 notes=([f"Not the data you gave: it doesn't show {', '.join(lost)}"] if lost else []) + _their_answer(q, xml) + _notes(result))
     if state["deep"] or near:   # started from another question, it can end up being that one
         _make_it_fit(run, question, bank, doing)
     if state["deep"]:
@@ -592,6 +618,13 @@ def _try_one(run: str, question: str, bank, doing: dict) -> None:
 
 def _mend_one(run: str, question: str, bank, doing: dict) -> None:
     findings = _of(_read(run), question)["findings"]
+    doubted = [note for note in _of(_read(run), question)["notes"] if note.startswith("Look at its marking:") or "full marks on some variant" in note]
+    if doubted and not findings:
+        # The note was all there was: nothing to press, and at the end the bank refused the five for it (T08, 2026-12-30).
+        doing["said"] = "Putting its marking right"
+        _changer("STACK's checks of the question say this of its marking. Work out what each of these answers deserves on every variant, and put right what is "
+                 "wrong, the marking or the test:\n" + "\n".join(f"- {note}" for note in doubted), "Its marking put right")(run, question, bank, doing)
+        return
     if not findings:
         raise ValueError("The practice students found nothing to put right.")
     doing["said"] = "Putting right what the practice students found"
@@ -609,7 +642,7 @@ _ACTS = "ADD|CHANGE|REMOVE|ORDER|WRITE|BACK"
 # Without its "===" too, alone on its line: "REMOVE: 4" stayed in what the teacher read, and nothing was removed (T08, 2026-12-29).
 _BLOCK = re.compile(rf"^(?:=+ *|(?=(?:{_ACTS}):?[ \t]*(?:all|[\d, \t]*)$))({_ACTS})\b[ \t:]*(.*?)[ \t=]*$", re.M)
 _OWN_SETTINGS = re.compile(r"^\**SETTINGS\**:.*(?:\n(?!NAME|ASKS|GIVEN|AFTER)[A-Z]+:.*)*\n?", re.M)
-_FIELD = re.compile(r"^\**(SAY|NAME|SHARED|SETTINGS|LANGUAGE|ASKS|GIVEN|AFTER)\**:\**[ \t]*", re.M)
+_FIELD = re.compile(r"^\**(SAY|NAME|SHARED|SETTINGS|LANGUAGE|ASKS|GIVEN|ANSWER|AFTER)\**:\**[ \t]*", re.M)
 
 
 def _fields(text: str) -> dict:
@@ -652,7 +685,7 @@ def read_reply(answer: str) -> dict:
     for mark, after in zip(marks, marks[1:] + [None]):
         kind, rest = mark.group(1).lower(), mark.group(2)
         # Its labels on one line, "Write it again. NAME: .. ASKS: ..", were left whole on the card (T08, 2026-12-29).
-        body = re.sub(r"(?<=[^\d\s][.;:!?]) +(?=(?:NAME|ASKS|GIVEN|AFTER):)", "\n", answer[mark.end():after.start() if after else len(answer)].strip())
+        body = re.sub(r"(?<=[^\d\s][.;:!?]) +(?=(?:NAME|ASKS|GIVEN|ANSWER|AFTER):)", "\n", answer[mark.end():after.start() if after else len(answer)].strip())
         numbers = [int(n) for n in re.findall(r"\d+", rest)]
         if kind == "add":
             said = _fields(body)
@@ -661,7 +694,7 @@ def read_reply(answer: str) -> dict:
             if said.get("name") and said["asks"]:
                 near = re.search(r"\d+", said.get("after", "") or rest)
                 first = near and not int(near.group()) or re.match(r"(?:the )?(?:first|start|beginning)", said.get("after", ""), re.I)
-                found["do"].append(("add", {"name": _plain_name(said["name"]), "asks": said["asks"], "given": said.get("given", ""),
+                found["do"].append(("add", {"name": _plain_name(said["name"]), "asks": said["asks"], "given": said.get("given", ""), "answer": said.get("answer", ""),
                                             "after": FIRST if first else int(near.group()) if near else 0}))
             else:
                 found["lost"] = True
@@ -734,8 +767,8 @@ def _message(run: str, words: str, about: str, at: int) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def _new(name: str, asks: str, like: str = "", given: str = "") -> dict:
-    return {"id": "", "name": name[:1].upper() + name[1:], "asks": asks, "like": like, "given": given, "out": False, "state": LISTED, "said": "", "file": "",
+def _new(name: str, asks: str, like: str = "", given: str = "", answer: str = "") -> dict:
+    return {"id": "", "answer": answer, "name": name[:1].upper() + name[1:], "asks": asks, "like": like, "given": given, "out": False, "state": LISTED, "said": "", "file": "",
             "now": 0, "in_bank": 0, "versions": [], "notes": [], "findings": [], "tried": False, "seconds": 0}
 
 
@@ -845,11 +878,11 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
             if kind == "add":
                 added_now += 1
                 if added_now - 1 in again:
-                    _of(state, again[added_now - 1]).update(name=rest[0]["name"], asks=rest[0]["asks"], **({"given": rest[0]["given"]} if rest[0]["given"] else {}))
+                    _of(state, again[added_now - 1]).update(name=rest[0]["name"], asks=rest[0]["asks"], **{k: rest[0][k] for k in ("given", "answer") if rest[0].get(k)})
                     continue
                 after = ids([rest[0]["after"]])
                 at = 0 if rest[0]["after"] == FIRST else next((i + 1 for i, q in enumerate(state["questions"]) if after and q["id"] == after[0]), None)
-                new.append(_added(state, _new(rest[0]["name"], rest[0]["asks"], given=rest[0]["given"]), at))
+                new.append(_added(state, _new(rest[0]["name"], rest[0]["asks"], given=rest[0]["given"], answer=rest[0].get("answer", "")), at))
             elif kind == "order":
                 _ordered(state, ids(rest[0]))
             elif kind == "set":
@@ -880,7 +913,8 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                             new.append(question)
             elif kind == "back":
                 for question in ids(rest[0]):
-                    if not came_from(_of(state, question)) and any((t.get("on") or {}).get(question) == 0 for t in state["talk"]):
+                    # Or they say how it should be: "go back to it as it was: it should say Find the vertex..." got "there is no version before" (T08).
+                    if not came_from(_of(state, question)) and (len(words) > 80 or any((t.get("on") or {}).get(question) == 0 for t in state["talk"])):
                         # What to undo came in while it was being written, so its first version holds it: "undo that" was refused, and
                         # asked for three times (T08, 2026-12-30). Then it is a change like the others, in the teacher's words.
                         changes[question] = "\n".join(filter(None, [changes.get(question), f"What the teacher said, where only what is about this question counts: “{' '.join(words.split())[:1500]}”"]))
@@ -905,6 +939,10 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                         raise SetError("there is no version before this one.")
                 except (ValueError, RuntimeError, OSError) as problem:
                     couldnt.append(f"“{q['name']}” is as it was: {problem}")
+    # The set as it is after that: one just taken out got the set's settings too, and saving them put it back in the draft, then in the bank (T08, 2026-12-30).
+    state = _read(run)
+    gone = {q["id"] for q in state["questions"] if q["out"]}
+    changes = {question: change for question, change in changes.items() if question not in gone}
     what = " ".join(words.split())
     # What it said was done before it was, and stayed "done" when it failed (T08, T15): the page says what came of it (_came_of).
     reply["touched"] = [q["id"] for q in _in_set(state) if q["id"] in {*changes, *own, *(new if not first else [])} or settings and (q["versions"] or q["state"] in AT_WORK)]
@@ -1183,5 +1221,6 @@ def listing(bank: str) -> list:
         if state["bank"] == bank:
             inside = _in_set(state)
             found.append({"run": run, "name": state["name"], "created": state["created"], "branch": state["branch"], "running": alive(run),
-                          "questions": len(inside), "ready": sum(bool(q["versions"]) for q in inside)})
+                          "questions": len(inside), "ready": sum(bool(q["versions"]) for q in inside),
+                          "refused": sum(bool(q.get("again")) for q in inside)})
     return sorted(found, key=lambda r: r["created"], reverse=True)

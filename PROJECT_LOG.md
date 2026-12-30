@@ -66,6 +66,51 @@ itself, twelve questions for a chapter, never heard of STACK. Round 42, on Haiku
 - *Going back to the version one already has* answered with a git command (T08): now it is simply done.
 - The testers' own tool waited three seconds for nothing after each action on a page with a stream open: minutes before this round are a little too high.
 
+**Round 44** (T13, T20, T45, T46, T47): three done, two partly.
+
+- *STACK's own words stayed English in a French question* (T47): "Your last answer was interpreted…", "Incorrect answer." Our note of September said the API
+  ignored a language; since its June version it takes `lang`, so the preview asks for the language shown, or for the one the question is written in when it has
+  only one. The old renaming of the blocks stays beside it, for an older API. And in a question of several languages code writes "right" and "wrong" as STACK's
+  `commonstring`, which each student reads in their own; left out, Moodle fixed them in the language of whoever imports. Not done in `make_import_safe()`:
+  every bilingual question already in a bank would have been refused by the hook until rewritten.
+- *Ben Davies's planner left at 100 seconds* (T13), the plan a minute away: the line above the thinking now says how long a first plan takes. It had been said once,
+  and had scrolled away.
+- *"Find the domain of…" was solved, not written* (T46): an exercise as students would read it is a question to write. Draft wording.
+- *"Do you approve?" beside a Build it button* (T20): the button is the yes. Draft wording.
+- *`Expected "ATOM", received "-"`* is STACK talking to itself, in Moodle too: beside it, what a teacher can do.
+
+**Round 46** (T08, T12, T13, T47 and four new ones, T49 to T52; round 45 tested nothing, the testers' login had run out, and is not in the record: such a run
+now says so and isn't written down):
+
+- *A teacher's wrong answer was put right in silence, under "kept exactly"* (T51). The set's assistant now passes the teacher's answer on by itself, and STACK
+  marks it on the question as written: when it isn't full marks the card says so. Considered: asking the author to confess; this one can't forget.
+  The false alarm beside it ("it doesn't show 2": the 2 was in the answer, not in the exercise) goes with it.
+- *An analysis left was an analysis lost* (T52): In progress lists the week's, those at work first. The headline no longer says "nothing to fix so far, 5 could be better".
+- *A graph question took three tries, two of them our fault* (T50). `oo(h,inf)`, STACK's own interval, was refused as no function: it has a display and no
+  definition. Marks shared out inside the trees (0.5 each) are now moved to the trees' weights by code. And the first look showed the word "graph": a variable
+  called `Y` was read as the next section, so the variables were cut.
+- *Ben Davies's planner* (T13): one answer of 97 seconds. His planner now thinks at medium effort, not high; his instructions are untouched.
+- *"Check" and "Your answer" stayed English beside STACK's French* (T47): the preview's own words are in French, Italian, German and Spanish too.
+- *Ten variants, four questions* (T49): the variants side by side say how many are different.
+- *A question replaced in a set went into the bank beside its replacement* (T08). One message took it out and changed the set's settings; the settings
+  were put on the list as it was before, and saving them put the question back in the draft. The list is now read again after anything is taken out.
+- *The Planner lost its own plan* (T50). The conversation keeps what it says, not what it saves, and since it shows its plans on the page it no longer writes
+  them out: at the teacher's first remark it had only its summary, wrote another plan with other ranges, and the build followed one that contradicted itself.
+  The saved plan is now put in front of the teacher's next message, once for each version. Considered: keeping the tool calls in the history, which would
+  change every assistant's conversation and what each model accepts back. This touches every planned question where the teacher says anything.
+- *A picture is said where the text is read*: practice students wrote "there's no graph to look at" of a question with its graph in it.
+- *A graph that never drew, and every check passed* (T50, round 47). The code said `initBoard(box, ...)`; in STACK the place is called `divid`. Code now
+  writes the right name, and a drawing whose code stops says so in the preview, with STACK's words, where an empty frame was. Considered: opening every
+  drawing in a hidden browser during the build; the installed copy would have to carry one.
+- *Build it out of sight* (T13, round 47): it was at the end of the plan, two screens down. It now stays at the foot of the screen under any plan.
+  And with Ben Davies's planner "Yes, go ahead, two boxes is fine" went back to be planned again: a go-ahead with other words now builds, the words kept with the plan.
+- *Five questions "added" that weren't* (T08, round 47). The bank had refused them, rightly: in one the unchanged expression got full marks on a variant. The
+  reason was under the button, seconds after the click, and the teacher had gone on. It now follows them to the next page, and a doubt on a question's marking has
+  a "Put it right" beside it. In the same set question 1 was written as question 4: what to write is now said again after the others.
+- *A change STACK refused* was a small "see why" in the chat, found a day later (T08): the set's page, its list and In progress say it.
+- *"Correct." twice* and *`\(V =` around an answer box* (T08) are put right by code, for every question written. French marks have their comma.
+- *How long a first plan takes* is said from the first second, not once the thinking arrives (T13, a second time).
+
 **Impressions.** Michele wants to know what they think, not only whether they manage: each now says what they liked, what put them off, whether they'd use it with
 their own students, how it compares with what they do today, and what they'd tell a colleague (`evals/scoreboard.html`).
 

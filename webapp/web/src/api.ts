@@ -959,7 +959,7 @@ export interface AnalysisView {
   /* Improve: the questions with no plan (one is written unless unticked), and those read on their draft. */
   improve: { plans: { path: string; name: string; state: "write" | "later" | "done" }[]; drafts: string[] } | null;
 }
-export interface AnalysisRow { run: string; created: string; total: number; checked: number; only: string[]; running: boolean; improve?: boolean }
+export interface AnalysisRow { run: string; created: string; total: number; checked: number; only: string[]; running: boolean; improve?: boolean; fixing?: boolean }
 
 const analysesPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/analyses${run ? `/${encodeURIComponent(run)}` : ""}`;
 
@@ -1026,7 +1026,7 @@ export interface SetView {
   listing: string[]; wait_s: number; cost_usd: number;
   quiz: { name?: string; questions?: string[]; marks?: number[]; grade?: number };   // the quiz these are for, in its order; {} for none
 }
-export interface SetRow { run: string; name: string; created: string; branch: string; running: boolean; questions: number; ready: number }
+export interface SetRow { run: string; name: string; created: string; branch: string; running: boolean; questions: number; ready: number; refused?: number }   // refused: changes STACK didn't accept, not tried again
 
 const setsPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/sets${run ? `/${encodeURIComponent(run)}` : ""}`;
 

@@ -58,6 +58,25 @@
     });
   }
 
+  // --- What Moodle says around a question, in the language it is shown in ------------------
+  // STACK already answers in it (webapp/server/preview.py): "Check" beside "Réponse incorrecte." was half a French class's screen (T47, 2026-12-30).
+  var WORDS = {
+    fr: { check: "Vérifier", fill: "Remplir avec les bonnes réponses", again: "Recommencer", yours: "Votre réponse", nth: "Réponse", row: "ligne", column: "colonne", checking: "Vérification…",
+      mark: "Note", outOf: "sur", right: "Correct", partly: "Partiellement correct", wrong: "Incorrect", here: "Note pour cet envoi : ", valid: "Donnez une réponse valide à chaque partie de la question." },
+    it: { check: "Verifica", fill: "Inserisci le risposte corrette", again: "Ricomincia", yours: "La tua risposta", nth: "Risposta", row: "riga", column: "colonna", checking: "Verifica in corso…",
+      mark: "Punteggio", outOf: "su", right: "Risposta corretta", partly: "Parzialmente corretta", wrong: "Risposta errata", here: "Punteggio di questo invio: ", valid: "Inserisci una risposta valida in ogni parte della domanda." },
+    de: { check: "Prüfen", fill: "Richtige Antworten eintragen", again: "Neu beginnen", yours: "Ihre Antwort", nth: "Antwort", row: "Zeile", column: "Spalte", checking: "Wird geprüft…",
+      mark: "Punkte", outOf: "von", right: "Richtig", partly: "Teilweise richtig", wrong: "Falsch", here: "Punkte für diese Einreichung: ", valid: "Geben Sie in jedem Teil der Frage eine gültige Antwort ein." },
+    es: { check: "Comprobar", fill: "Rellenar con las respuestas correctas", again: "Empezar de nuevo", yours: "Tu respuesta", nth: "Respuesta", row: "fila", column: "columna", checking: "Comprobando…",
+      mark: "Puntuación", outOf: "de", right: "Correcta", partly: "Parcialmente correcta", wrong: "Incorrecta", here: "Puntuación de este envío: ", valid: "Escribe una respuesta válida en cada parte de la pregunta." },
+    en: { check: "Check", fill: "Fill in correct answers", again: "Start again", yours: "Your answer", nth: "Answer", row: "row", column: "column", checking: "Checking…",
+      mark: "Mark", outOf: "out of", right: "Correct", partly: "Partially correct", wrong: "Incorrect", here: "Marks for this submission: ", valid: "Please enter valid answers for all parts of the question." }
+  };
+  function wordsOf(reply) { return WORDS[String((reply || {}).questionlang || "en").slice(0, 2)] || WORDS.en; }
+  function words() { return wordsOf(current && current.reply); }
+  // "Note 0.00 sur 1.00" in a French class: Moodle writes 0,00 there.
+  function markOf(n) { return words() === WORDS.en ? n.toFixed(2) : n.toFixed(2).replace(".", ","); }
+
   // --- Show a render reply --------------------------------------------------------------
   // `about`: which question this is a version of. The same one again (an edit in the editor) keeps what was open
   // and, on the same variant, what was typed: so the worked solution is read again as it is changed (issue #87).
@@ -74,16 +93,17 @@
     html = feedbackSlots(withAssets(html, reply.questionassets));
     var solution = feedbackSlots(withAssets(reply.questionsamplesolutiontext, reply.questionassets));
 
+    var say = wordsOf(reply);
     var next = document.createElement("div");
     next.className = "frame-content";
     next.innerHTML =
       '<div class="que" lang="' + esc(reply.questionlang || "") + '">' + html + "</div>" +
-      '<div class="check-row"><button type="button" class="btn" data-do="check">Check</button><span class="mark" role="status"></span></div>' +
+      '<div class="check-row"><button type="button" class="btn" data-do="check">' + say.check + "</button>" + '<span class="mark" role="status"></span></div>' +
       '<p class="validity" role="alert" hidden></p>' +
       // Under Check, as in Moodle: above it, each answer's feedback moved the button away (four testers, 2026-12-30).
       '<div class="specific" hidden></div>' +
-      '<div class="row small"><button type="button" class="btn btn--quiet btn--sm" data-do="fill">Fill in correct answers</button>' +
-      '<button type="button" class="btn btn--quiet btn--sm" data-do="reset">Start again</button></div>' +
+      '<div class="row small"><button type="button" class="btn btn--quiet btn--sm" data-do="fill">' + say.fill + "</button>" + '' +
+      '<button type="button" class="btn btn--quiet btn--sm" data-do="reset">' + say.again + "</button></div>" + '' +
       (solution.trim() ? '<details class="fold" data-fold="solution"><summary>Worked solution <span class="fold__sum">what students see after answering</span></summary><div class="fold__body que">' + solution + "</div></details>" : "") +
       teacherView(reply, seed, names);
 
@@ -185,8 +205,8 @@
       // STACK's boxes have no name of their own: said here for a screen reader ("Answer 2"; a matrix's by row and column).
       if (el.type !== "radio" && el.type !== "checkbox" && !el.getAttribute("aria-label") && !(el.labels || []).length) {
         var named = el.getAttribute("name").slice(current.prefix.length), at = inputOf(named), cell = /_sub_(\d+)_(\d+)$/.exec(named);
-        el.setAttribute("aria-label", (boxes.length > 1 ? "Answer " + (boxes.indexOf(at) + 1) : "Your answer") +
-          (cell ? ", row " + (Number(cell[1]) + 1) + ", column " + (Number(cell[2]) + 1) : ""));
+        el.setAttribute("aria-label", (boxes.length > 1 ? words().nth + " " + (boxes.indexOf(at) + 1) : words().yours) +
+          (cell ? ", " + words().row + " " + (Number(cell[1]) + 1) + ", " + words().column + " " + (Number(cell[2]) + 1) : ""));
       }
       // Enter checks, as in Moodle; in a box of several lines it is a new line.
       if (el.tagName === "INPUT") el.addEventListener("keydown", function (e) {
@@ -215,7 +235,7 @@
       root.checked = true;   // from here the pointer may stay: "Please enter valid answers" showed without its why (T33, 2026-12-30)
       showHeld();
       clearMarks(root, false);
-      root.querySelector(".mark").textContent = "Checking…";
+      root.querySelector(".mark").textContent = words().checking;
       tell({ type: "grade", showId: current.showId, answers: answers(root) });
     });
     root.querySelector('[data-do="fill"]').addEventListener("click", function () { fillCorrect(root); });
@@ -295,7 +315,7 @@
     if (!reply.isgradable) {
       mark.textContent = "";
       var validity = root.querySelector(".validity");
-      validity.textContent = "Please enter valid answers for all parts of the question.";
+      validity.textContent = words().valid;
       validity.hidden = false;
       sendHeight();
       return;
@@ -304,8 +324,8 @@
     var total = Number(weights.total || 1);
     var score = Number(reply.score || 0) * total;
     var fraction = total ? score / total : 0;
-    var verdict = fraction >= 0.9999 ? ["Correct", "success"] : fraction > 0 ? ["Partially correct", "warning"] : ["Incorrect", "danger"];
-    mark.innerHTML = "<b>Mark " + score.toFixed(2) + " out of " + total.toFixed(2) + '</b> <span class="badge badge--' + verdict[1] + '">' + verdict[0] + "</span>";
+    var verdict = fraction >= 0.9999 ? [words().right, "success"] : fraction > 0 ? [words().partly, "warning"] : [words().wrong, "danger"];
+    mark.innerHTML = "<b>" + words().mark + " " + markOf(score) + " " + words().outOf + " " + markOf(total) + '</b> <span class="badge badge--' + verdict[1] + '">' + verdict[0] + "</span>";
     var assets = reply.gradingassets || {};
     if (reply.specificfeedback) {
       var specific = root.querySelector(".specific");
@@ -318,8 +338,8 @@
       if (!slot) return;
       var marks = "";
       if (reply.scores && reply.scores[prt] !== undefined && weights[prt] !== undefined) {
-        marks = "<div class=\"prt-marks\">Marks for this submission: " + (reply.scores[prt] * weights[prt] * total).toFixed(2) +
-          " / " + (weights[prt] * total).toFixed(2) + ".</div>";
+        marks = "<div class=\"prt-marks\">" + words().here + markOf(reply.scores[prt] * weights[prt] * total) +
+          " / " + markOf(weights[prt] * total) + ".</div>";
       }
       slot.innerHTML = withAssets(prts[prt], assets) + marks;
     });

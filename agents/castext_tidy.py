@@ -130,6 +130,60 @@ def plots_out_of_maths(text: str) -> tuple:
     return text, ["took a plot out of the maths signs"] if found else []
 
 
+_DRAWING = re.compile(r"(\[\[\s*jsxgraph\b[^\]]*\]\])(.*?)(\[\[/\s*jsxgraph\s*\]\])", re.S)
+
+
+def drawings_that_start(text: str) -> tuple:
+    """(text, fixes). STACK names a drawing's place `divid`: with `initBoard(box, ...)`, as elsewhere, the student saw an empty frame, and every
+    check passed (T50, 2026-12-30). A size with no unit is refused by STACK, and cost a whole try."""
+    fixes = []
+
+    def mend(block: re.Match) -> str:
+        head, code, end = block.groups()
+        sized = re.sub(r"""\b(width|height)=(["'])(\d+)\2""", r"\1=\2\3px\2", head)
+        if sized != head:
+            fixes.append("gave a drawing's size its px")
+
+        def place(call: re.Match) -> str:
+            name = call.group(2)
+            if name in ("divid", "BOARDID") or re.search(rf"\b(?:var|let|const)\s+{re.escape(name)}\b", code):
+                return call.group(0)
+            fixes.append(f"a drawing starts in `divid`, STACK's name for its place, not `{name}`")
+            return call.group(1) + "divid"
+        return sized + re.sub(r"(\binitBoard\(\s*)([A-Za-z_$][\w$]*)", place, code) + end
+    return _DRAWING.sub(mend, text), fixes
+
+
+_BOX = re.compile(r"\s*\[\[(?:input|validation|feedback):\w+\]\]\s*")
+
+
+def boxes_out_of_maths(text: str) -> tuple:
+    """(text, fixes). An answer box is no LaTeX: `\\(V = [[input:ans1]]\\)` showed the student the signs themselves (T08, 2026-12-30)."""
+    def apart(span: re.Match) -> str:
+        whole = span.group(0)
+        inside, first, last = whole[2:-2], whole[:2], whole[-2:]
+        pieces = _BOX.split(inside)
+        if len(pieces) < 2 or any(p.count("{") != p.count("}") or "\\left" in p or "\\begin" in p for p in pieces):
+            return whole   # none, or one inside a fraction, a bracket or a matrix: not ours to take apart
+        boxes = [box.strip() for box in _BOX.findall(inside)]
+        said = [f"{first}{p.strip()}{last}" if p.strip() else "" for p in pieces]
+        return " ".join(filter(None, [said[0], *(one for pair in zip(boxes, said[1:]) for one in pair)]))
+    mended = re.sub(r"\\\((?:(?!\\\)).)*\\\)|\\\[(?:(?!\\\]).)*\\\]", apart, text, flags=re.S)
+    return mended, ["took an answer box out of the maths signs"] if mended != text else []
+
+
+_SAYS_CORRECT = re.compile(r"^((?:\s*<p>)?\s*)(?:(?:that(?:'|’)s |this is |yes, |answer )?correct(?: answer)?|well done|corretto|giusto|risposta corretta|correcte?|bonne réponse|"
+                           r"richtig|correcto|respuesta correcta)\s*[.!]+\s*(?=(</p>)?)", re.I)
+
+
+def correct_said_once(feedback: str) -> tuple:
+    """(feedback, fixes) of a full-marks branch: STACK says its own "Correct answer" above it, so "Correct. The vertex is..." said it twice (T08, 2026-12-30)."""
+    kept = _SAYS_CORRECT.sub(r"\1", feedback, count=1)
+    if kept == feedback:
+        return feedback, []
+    return "" if kept.strip() in ("", "<p></p>") else kept, ["took out a \"Correct.\" that STACK says already"]
+
+
 _VALUE = r"\{[@#].*?[@#]\}"
 _IN_MATHS = re.compile(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", re.S)
 def percent_signs(maths: str) -> str:
@@ -162,6 +216,37 @@ def language_blocks(text: str) -> tuple:
         return "".join(f"[[lang code='{code}{'' if n else ',other'}']]{words}[[/lang]]" for n, (code, words) in enumerate(spans))
     mended = _SPANS.sub(blocks, text or "")
     return mended, ["wrote the languages as STACK's [[lang]] blocks, which need no filter in Moodle"] if mended != text else []
+
+
+_STANDARD_WORDS = {"prtcorrect": "Correct answer, well done.", "prtpartiallycorrect": "Your answer is partially correct.",
+                   "prtincorrect": "Incorrect answer."}
+
+
+def standard_words_in_every_language(xml: str) -> tuple:
+    """
+    (xml, fixes): in a question written in several languages, STACK's own "Incorrect answer." said in the student's
+    language too. Left out, Moodle writes it once, in the language of whoever imports the file; STACK's `commonstring`
+    block asks its language pack each time (T47, 2026-12-30: half the class read French, and then English). A sentence
+    of the teacher's own is left as it is.
+    """
+    if "[[lang" not in (xml or ""):
+        return xml, []
+    done = False
+    for tag, stock in _STANDARD_WORDS.items():
+        element = f'<{tag} format="html">\n      <text>[[commonstring key="default{tag}feedback"/]]</text>\n    </{tag}>'
+        there = re.search(rf"<{tag}\b[^>]*>\s*<text>(.*?)</text>\s*</{tag}>", xml, re.S)
+        if there:
+            words = re.sub(r"<!\[CDATA\[|\]\]>|<[^>]+>|&lt;.*?&gt;", "", there.group(1)).strip()
+            if words != stock:
+                continue
+            xml = xml[:there.start()] + element + xml[there.end():]
+        elif "</question>" in xml:
+            at = xml.rindex("</question>")
+            xml = xml[:at] + f"  {element}\n  " + xml[at:]
+        else:
+            continue
+        done = True
+    return xml, ["STACK says whether an answer is right in the student's language too"] if done else []
 
 
 def names_that_can_be_negative(variables: str) -> set:
