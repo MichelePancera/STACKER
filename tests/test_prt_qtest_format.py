@@ -833,3 +833,17 @@ def test_a_branch_that_says_in_words_that_the_tree_ends_there(word):
     """T17 on Haiku, 2026-12-29: "TRUENEXT: none" cost a whole round."""
     spec = parse_prt_spec("prt_ans1", f"NODE 0:\nTANS: ta1\nTRUENEXT: {word}\nFALSENEXT: -1")
     assert spec.nodes[0].truenext is None
+
+
+def test_a_fraction_not_reduced_and_a_decimal_reach_the_box_as_a_student_types_them():
+    """`2*num(ta1)/(2*denom(ta1))` reached it as (2*12)/(2*5), which STACK calls reduced, and `ev(ta1, numer)` as 12/5: two wrong
+    tests of a right question, and five builds (tester T20, 2026-12-30; tried on STACK that day)."""
+    from agents.prt_qtest_format import _qtest_input_value
+    from agents.question_model import _unwrap_ct_recipe
+    typed = "CT:({#ev(2*num(ta1),simp)#})/({#ev(2*denom(ta1),simp)#})"
+    assert _qtest_input_value("2*num(ta1)/(2*denom(ta1))") == _qtest_input_value("(2*num(ta1))/(2*denom(ta1))") == typed
+    assert _qtest_input_value(typed) == typed == _unwrap_ct_recipe(typed)
+    assert _unwrap_ct_recipe("CT:{#a#}/{#b#}") == "CT:{#a#}/{#b#}", "two wrappers are no one recipe"
+    assert _qtest_input_value("ev(ta1, numer)") == "CT:{#float(ta1)#}"
+    for as_it_is in ("(9-7)/63", "x*(x+1)/(x-1)", "ta1/(2*a)", "ev(2*ta1,simp)"):
+        assert _qtest_input_value(as_it_is) == f"CT:{{#{as_it_is}#}}"

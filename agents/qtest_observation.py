@@ -1078,6 +1078,48 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
                        drop_seeds=drop, warnings=warnings, missed_tests=missed_tests)
 
 
+def with_tests_of(xml: str, answers: list, client) -> tuple:
+    """
+    (the question with a test for each of `answers`, how many were added). `answers`: [([(input, value)], what it is)]. Each test expects
+    what STACK gives it now: for answers just put right (agents/analysis_fix.py), so that nobody undoes it unnoticed. Only one whose marking is
+    the same on every variant and that no test types already; the model answers too, when the question has no test at all. An engine
+    that can't answer leaves the question as it was.
+    """
+    from agents.stack_api_client import _as_dict
+    try:
+        model = parse_question_xml(xml)
+        base = next((a for a in attempts(xml) if a.kind == "model"), None)
+        if base is None or not answers:
+            return xml, 0
+        others = dict(base.inputs)
+        tried = [base] + [Attempt(what or "an answer put right", [(name, dict(typed).get(name, value)) for name, value in others.items()], "author", what)
+                          for typed, what in answers]
+        display_names = display_variables(model.question_variables.content if model.question_variables else "")
+        reply, error = client.test(_observation_xml(xml, tried, [prt.name for prt in model.prts], display_names, _as_written(model)))
+        if error is not None or not reply:
+            return xml, 0
+        seeds = [_as_dict((seed or {}).get("outcomes", {})) for seed in _as_dict(reply.get("results", {})).values()]
+        blocks, seen, notes = [], [], frozenset(_node_notes(model))
+        first = max((int(n) for n in _TESTCASE.findall(xml) if n.isdigit()), default=0) + 1
+        typed_already = {tuple(sorted((name, re.sub(r"\s+", "", value)) for name, value in re.findall(r"<name>([^<]*)</name>\s*<value>([^<]*)</value>", test)))
+                         for test in _QTEST.findall(xml)}
+        for number, attempt in enumerate(tried, start=_FIRST_CASE):
+            per_seed = [_outcome(seed[str(number)]) for seed in seeds if seed.get(str(number))]
+            entered, outcomes = [e for e, _ in per_seed], [prts for _, prts in per_seed]
+            if (attempt is base and typed_already) or not outcomes or any(o != outcomes[0] for o in outcomes) or entered in seen:
+                continue
+            if any(status.lower() == "invalid" or not value for one in entered for _, value, status, _ in one):
+                continue
+            block = _qtest_xml(first + len(blocks), attempt, outcomes[0], display_names, notes, checks_full_routes(xml), _as_written(model))
+            if tuple(sorted((name, re.sub(r"\s+", "", value)) for name, value in re.findall(r"<name>([^<]*)</name>\s*<value>([^<]*)</value>", block))) in typed_already:
+                continue
+            seen.append(entered)
+            blocks.append(block)
+    except Exception:  # noqa: BLE001 - a test more is never worth losing the change
+        return xml, 0
+    return (xml.replace("</question>", "\n".join(blocks) + "\n</question>", 1) if blocks else xml), len(blocks)
+
+
 def dropped_test_warnings(missed: set, xml: Optional[str]) -> list:
     """
     A warning for the Planner for each (tree, answer test) an earlier round's model answer failed on that the

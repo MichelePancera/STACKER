@@ -775,7 +775,7 @@ def test_a_small_change_is_not_made_to_mend_what_the_question_lacked_before():
     hint came back with feedback, a label and six tests. The Author's one-line edit was right; the checks refused it.
     """
     from agents.author_fields import FIELDS_FORMAT_EXAMPLE
-    from agents.authoring_loop import without_the_builds_tests
+    from agents.authoring_loop import _same_draw, without_the_builds_tests
     from agents.question_fields_bridge import apply_fields_to_xml
     bare = FIELDS_FORMAT_EXAMPLE[:FIELDS_FORMAT_EXAMPLE.index("QTEST 1:")].rstrip() + "\n"
     line = next(l for l in bare.splitlines() if l.startswith("a: "))
@@ -793,6 +793,9 @@ def test_a_small_change_is_not_made_to_mend_what_the_question_lacked_before():
     result, calls = change(True)
     assert result.succeeded and calls == 1 and "a: 2;" in result.final_xml
     assert not change(False)[0].succeeded   # a build still asks for its tests
+
+    assert _same_draw("<questionvariables><text>a: 1;</text></questionvariables><p/>", "<questionvariables><text>a: 1; </text></questionvariables>")
+    assert not _same_draw("<questionvariables><text>a: 1;</text></questionvariables>", result.final_xml) and not _same_draw("", "")
 
     built = "<q><qtest><description>The model answers</description></qtest><qtest><description>Mine</description></qtest>" \
             "<qtest><description>ans1: 0 (tried by the build)</description></qtest></q>"

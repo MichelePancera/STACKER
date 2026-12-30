@@ -56,6 +56,17 @@ def test_what_has_no_one_reading_comes_back_as_a_problem():
     assert any(p.startswith("The worked solution is written in Chinese, Japanese or Korean script") for p in problems)
 
 
+def test_a_hint_in_words_is_a_placeholder_and_one_in_symbols_stays():
+    """The box opened with a sentence in it (tester T20, 2026-12-30)."""
+    def tidied(hint):
+        return tidy_fields(f"INPUT ans1:\nTYPE: numerical\nSYNTAXHINT: {hint}\nBOXSIZE: 15\n", ("tidy_castext",))[0]
+    assert "SYNTAXHINT: Give your answer as a fraction.\nSYNTAXATTRIBUTE: 1\n" in tidied("Give your answer as a fraction.")
+    for symbols in ("[?,?]", "x = ? or x = ?", "a*x+b", "matrix([1,2],[3,4])", ""):
+        assert "SYNTAXATTRIBUTE" not in tidied(symbols), symbols
+    twice = tidied("Scrivi la tua risposta")
+    assert tidy_fields(twice, ("tidy_castext",))[0] == twice
+
+
 def test_with_no_tool_on_nothing_changes():
     assert tidy_fields(FIELDS, []) == (FIELDS, [], [])
     text, _, _ = tidy_fields(FIELDS, ["tidy_castext"])

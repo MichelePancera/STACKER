@@ -99,6 +99,13 @@ def test_what_the_person_said_no_to_is_told_and_asked_back(chosen, monkeypatch):
     assert item["said"] == ""
 
 
+def test_a_hint_nobody_ticked_is_taken_out():
+    old, hint = "<p>Expand.</p>", '\n[[hint title="Hint"]]<p>Write it as a product.</p>[[/hint]]'
+    assert analysis_fix._no_hint_unasked(old, old + hint, ["feedback names the mistake: drops 2ax"]) == old
+    assert analysis_fix._no_hint_unasked(old, old + hint, ["teaching: add a hint on the first step"]) == old + hint
+    assert analysis_fix._no_hint_unasked(old + hint, old + hint, []) == old + hint
+
+
 def test_one_that_fails_says_why_and_stays_chosen(chosen, monkeypatch):
     _marks(monkeypatch)
     monkeypatch.setattr("agents.guide_work._place_to_change", lambda path, *_: (_ for _ in ()).throw(ValueError("it has several drafts")) if "q1" in path

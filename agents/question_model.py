@@ -352,7 +352,7 @@ def _parse_prt(el: ElementTree.Element) -> PrtModel:
     return prt
 
 
-_CT_WRAP = re.compile(r"^CT:\{#(.*)#\}$", re.DOTALL)
+_CT_WRAP = re.compile(r"^CT:\{#((?:(?!#\}).)*)#\}$", re.DOTALL)   # one wrapper only: `CT:{#a#}/{#b#}` stays as it is
 
 
 def _unwrap_ct_recipe(value: str) -> str:

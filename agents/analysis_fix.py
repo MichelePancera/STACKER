@@ -148,6 +148,14 @@ def _itself(changes: dict) -> list:
                                                                                                  for name, value in before.items()) else [])
 
 
+_HINT = re.compile(r"\s*\[\[hint\b[^\]]*\]\].*?\[\[/hint\]\]", re.S)
+
+
+def _no_hint_unasked(old: str, new: str, what: list) -> str:
+    """Without the hint button nobody ticked: "names the mistake" brought one that gave the method away (tester T29, 2026-12-30)."""
+    return new if "[[hint" in old or any("hint" in line.lower() for line in what) else _HINT.sub("", new)
+
+
 def _declined(run: str, path: str) -> list:
     """The findings on this question that the person took away or said are fine: [(its line, the words it quotes)]."""
     folder, _ = bank_analysis._load(run)
@@ -172,6 +180,7 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
     from agents import guide_work
     from agents.human_edit import describe_fields_change, fields_text_from_xml
     from agents.version_changes import changes
+    from agents.qtest_observation import with_tests_of
     from agents.analysis_run import question_file, question_title
     _, info = bank_analysis._load(run)
     path = question_file(item["path"], info)
@@ -206,8 +215,14 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
             taken_again = _taken_out(declined, fields, fields_text_from_xml(again.final_xml))
             if len(still_again) + len(taken_again) < len(still) + len(taken):
                 result, said, still, taken = again, said_again, still_again, taken_again
+    result.final_xml = _no_hint_unasked(old, result.final_xml, item["what"])
     if not describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(result.final_xml)):
         raise ValueError("The AI found nothing to change in it. Look at it yourself, or say it is fine.")
+    # A test for each answer put right: the author is asked to add none, and an expert looked for them (T29, 2026-12-30).
+    open_still = [t["answers"] for t in still]
+    result.final_xml, tests = with_tests_of(result.final_xml, [(t["answers"], t.get("why", "")) for t in tries if t["answers"] not in open_still], guide_work._client())
+    if tests:
+        said = [*said, f"{tests} question test{'' if tests == 1 else 's'} added, for the answers above"]
     plan, of_plan = improve.plan_after(run, bank, item["path"], path, place.branch_name, old, result.final_xml)
     branch = _save(folder, bank, path, result.final_xml, place, ("Improved: " if _state(folder).get("improve") else "Put right after the analysis: ") + title,
                    saving, draft, plan)

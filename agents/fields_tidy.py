@@ -14,6 +14,7 @@ WHAT IT DOES, block by block, leaving every other line as written:
   Markdown bold, and a value that can be negative in parentheses after a
   times sign or a bracket. A feedback in another script than the question text is a
   problem.
+- An INPUT's SYNTAXHINT that is a sentence becomes a placeholder (SYNTAXATTRIBUTE: 1).
 - With tidy_maxima, the numcheck block first in QUESTIONVARIABLES when the
   question calls real_number_p, equal_p ... and defines none
   (agents/numcheck_block.py).
@@ -60,6 +61,8 @@ def tidy_fields(fields_text: str, tools) -> tuple:
             fixes += [f"{header.rstrip(':')}: {fix}" for fix in more]
             if header.startswith("GENERALFEEDBACK"):
                 problems += language_problems(body, question_text, "The worked solution")
+        elif header.startswith("INPUT ") and "tidy_castext" in tools:
+            body = _hint_in_words(header.rstrip(":"), body, fixes)
         elif header.startswith("PRT "):
             body = _prt(header.split()[1].rstrip(":"), body, tools, question_text, signed, fixes, problems)
         out.append((header, body))
@@ -67,6 +70,20 @@ def tidy_fields(fields_text: str, tools) -> tuple:
         out = _numcheck_added(out, fixes)
     text = "\n".join((f"{header}\n{body}" if header else body).rstrip("\n") for header, body in out)
     return text + ("\n" if fields_text.endswith("\n") else ""), fixes, problems
+
+
+def _hint_in_words(name: str, body: str, fixes: list) -> str:
+    """
+    A syntax hint that is a sentence, shown grey in the box and not as its content: "Give your answer as a fraction in lowest
+    terms." had to be deleted by the student first, and typed after it 2.4 was "invalid final character" (tester T20, 2026-12-30).
+    """
+    hint = re.search(r"^SYNTAXHINT:[ \t]*(.+)$", body, re.M)
+    if not hint or len(re.findall(r"(?<!\S)[^\W\d_]{2,}(?=[\s.,:;!?]|$)", hint.group(1))) < 3 or re.search(r"^SYNTAXATTRIBUTE:[ \t]*1", body, re.M):
+        return body
+    fixes.append(f"{name}: its hint is words, so it is shown grey in the empty box")
+    if re.search(r"^SYNTAXATTRIBUTE:", body, re.M):
+        return re.sub(r"^SYNTAXATTRIBUTE:.*$", "SYNTAXATTRIBUTE: 1", body, flags=re.M)
+    return body[:hint.end()] + "\nSYNTAXATTRIBUTE: 1" + body[hint.end():]
 
 
 def _numcheck_added(blocks: list, fixes: list) -> list:

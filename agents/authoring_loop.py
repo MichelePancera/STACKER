@@ -412,6 +412,12 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
                          name_fixes=name_fixes, tidied=tidied)
 
 
+def _same_draw(before: str, after: str) -> bool:
+    """Are the question variables of the two the same, so that its variants still are what they were?"""
+    was, now = (re.search(r"<questionvariables>.*?</questionvariables>", xml or "", re.S) for xml in (before, after))
+    return bool(was and now) and "".join(was.group(0).split()) == "".join(now.group(0).split())
+
+
 @dataclass
 class EngineChecked:
     """What the STACK engine makes of an assembled question (check_with_engine)."""
@@ -749,7 +755,9 @@ def propose_and_validate_question(
             if only_that:
                 candidate_xml = without_the_builds_tests(candidate_xml, existing_xml)
             # The variants just tested become the ones students get (issue #60, agents/seed_choice.py).
-            candidate_xml = deploy_checked_seeds(candidate_xml, stack_api_client)
+            # Not by a small change that draws nothing new: the plot was mended, and six variants were gone (T32, 2026-12-30).
+            if not (only_that and _same_draw(existing_xml, candidate_xml)):
+                candidate_xml = deploy_checked_seeds(candidate_xml, stack_api_client)
             # On show at once, whatever is still touched up or reviewed after it (2026-12-29: a Quick question had
             # passed at 1:15 and came on the screen at 2:20).
             emit("stack_api", "passed_draft", "It works in STACK.", console=False, xml=candidate_xml)

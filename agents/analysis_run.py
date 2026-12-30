@@ -221,7 +221,7 @@ def _title(finding: dict) -> str:
 
 
 _BROKEN = {"feedback names the mistake": "the feedback doesn't name the mistake", "worked solution follows the variant": "no worked solution that follows the variant",
-           "randomisation changes the outcome": "the variants all come out alike", "one step a part": "one part asks for several steps",
+           "randomisation changes the outcome": "the random numbers change little of what is asked", "one step a part": "one part asks for several steps",
            "clear wording": "the wording could be clearer", "faults the model names (not checked)": "other remarks by the AI, not checked"}
 
 

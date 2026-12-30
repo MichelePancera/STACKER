@@ -634,6 +634,17 @@ def test_the_answer_times_a_new_letter_refused_by_the_input_is_fine():
     assert not [p for p in observation.problems if "times w" in p]
 
 
+def test_an_answer_put_right_gets_a_question_test_once():
+    """An expert who had two answers put right found no test of either (tester T29, 2026-12-30)."""
+    from agents.qtest_observation import with_tests_of
+    slip = ([("ans1", "m1")], "forgets to double")
+    tested, added = with_tests_of(_TWO_PARTS, [slip, slip], _TwoPartsEngine())
+    assert added == 2 and tested.count("<qtest>") == 2, "the model answers, as it had no test, and the slip once"
+    assert "forgets to double" in tested and "<expectedanswernote>prt1-2-T</expectedanswernote>" in tested
+    assert with_tests_of(tested, [slip], _TwoPartsEngine()) == (tested, 0)
+    assert with_tests_of(_TWO_PARTS, [slip], None) == (_TWO_PARTS, 0), "no STACK, the question as it was"
+
+
 class _MistakeVariesWithTheVariant(_TwoPartsEngine):
     """m1 ends on its own node on variant 1, and on variant 2 on `there` (another node's branch) with `score`."""
 
