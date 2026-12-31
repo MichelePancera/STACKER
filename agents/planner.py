@@ -916,10 +916,14 @@ def build_planning_signal_executor(
         if tool_name == "save_plan_draft":
             plan = str(tool_input.get("plan", "") or "").strip()
             edits = tool_input.get("edits") or []
-            if not plan and edits:
-                plan, problem = edited_plan(saved_plan() if saved_plan is not None else "", edits)
-                if problem:
+            before = saved_plan() if saved_plan is not None else ""
+            if edits:   # they are the change, whatever stands in `plan` beside them
+                edited, problem = edited_plan(before, edits)
+                if problem and (not plan or stands_for_the_plan(plan, before)):
                     return f"Not saved. {problem}"
+                plan = plan if problem else edited
+            elif stands_for_the_plan(plan, before):
+                return f"Not saved. {NOT_THE_PLAN}"
             if not plan:
                 return "Error: save_plan_draft needs the whole plan as its `plan` argument, or `edits` to the saved draft."
             if save_draft is None:
@@ -948,6 +952,10 @@ def build_planning_signal_executor(
             return SAVED
         if tool_name == "finalize_plan":
             plan = str(tool_input.get("plan", "") or "").strip()
+            if plan and stands_for_the_plan(plan, saved_plan() if saved_plan is not None else ""):
+                if tool_input.get("as_saved") is not True:
+                    return f"Not locked. {NOT_THE_PLAN}"
+                plan = ""
             if tool_input.get("as_saved") is True and not plan:
                 plan = (saved_plan() if saved_plan is not None else "").strip()
                 if not plan:
@@ -988,6 +996,19 @@ def build_planning_signal_executor(
 # agreed, and took 15 seconds each (T31, 2026-12-30). Agent-facing wording: DRAFT for Michele.
 SAVED = ("Saved. The user can now edit it. From here on change it with `edits`, only where the user asks: "
          "everything else in it is agreed.")
+
+
+# Agent-facing wording: DRAFT for Michele, 2026-12-31.
+NOT_THE_PLAN = ("That stands for the plan, it isn't the plan. Pass `edits` for a change to the saved draft, "
+                "or the whole plan as `plan`; finalize_plan takes the saved draft with `as_saved`.")
+
+
+def stands_for_the_plan(plan: str, saved: str) -> bool:
+    """
+    Whether `plan` is a few words in place of the plan: "(saved draft; see edits)" beside good edits was saved as the plan, locked
+    and built, and a question nobody had asked for was recommended for the bank (T36, 2026-12-31).
+    """
+    return len(saved.strip()) >= 200 and len(plan.strip()) < len(saved.strip()) / 5
 
 
 def left_out(saved: str, plan: str, most: int = 8) -> list:

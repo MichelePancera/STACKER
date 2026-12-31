@@ -196,6 +196,19 @@ def _fraction_with_a_box(inside: str):
     return before, drawn, rest
 
 
+def sets_with_braces(text: str) -> tuple:
+    """(text, fixes). In LaTeX bare braces only group: "as a set, for example \\({1, 2}\\)" showed "1, 2", and the empty set nothing at all (T08, 2026-12-31)."""
+    def drawn(span: re.Match) -> str:
+        whole = span.group(0)
+        inside = whole[2:-2].strip()
+        held, rest = _in_braces(inside)
+        if held is None or rest.strip() or held[:1] in ("@", "#") or held.strip() and "," not in held and not re.fullmatch(r"\s*\{[@#].*[@#]\}\s*", held, re.S):
+            return whole
+        return f"{whole[:2]}\\{{{held}\\}}{whole[-2:]}"
+    mended = _MATHS.sub(drawn, text)
+    return mended, ["wrote a set's braces so that the student sees them"] if mended != text else []
+
+
 def box_left_in_maths(text: str) -> list:
     """What to say to the author of an answer box still between \\( and \\): the student would read the LaTeX, and no check saw it (T41, 2026-12-31)."""
     held = [box for span in _MATHS.findall(text) for box in re.findall(r"\[\[input:\w+\]\]", span)]
@@ -233,6 +246,14 @@ def correct_said_once(feedback: str) -> tuple:
     if kept == feedback:
         return feedback, []
     return "" if kept.strip() in ("", "<p></p>") else kept, ["took out a \"Correct.\" that STACK says already"]
+
+
+_ALL_IS_CORRECT = re.compile(r"^\s*(?:<p>)?\s*(?:the|your|both|all)\b[^.<{\\]{0,50}\b(?:is|are) (?:correct|right)\s*[.!]\s*(?:</p>)?\s*$", re.I)
+
+
+def nothing_but_correct(feedback: str) -> tuple:
+    """(feedback, fixes) of the branch that ends a tree on full marks: "Both coordinates are correct." under STACK's "Correct." says it again (T08, 2026-12-31)."""
+    return ("", ["took out a sentence that only says again it is correct"]) if _ALL_IS_CORRECT.match(feedback) else (feedback, [])
 
 
 _VALUE = r"\{[@#].*?[@#]\}"

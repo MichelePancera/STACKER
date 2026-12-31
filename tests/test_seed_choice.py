@@ -397,3 +397,11 @@ def test_the_variants_a_question_deploys_and_the_ones_that_come_out_alike(monkey
         raise seed_choice._CannotTest("STACK isn't there")
     monkeypatch.setattr(seed_choice, "_notes", down)
     assert seed_choice.variants_shown(xml, None) == {"variants": [], "alike": []}
+
+
+def test_the_banks_list_says_which_questions_change_from_student_to_student():
+    from agents.seed_choice import variants_of
+    xml = "<question><questionvariables><text>a: {}; /* not rand(3) */</text></questionvariables>{}</question>"
+    assert variants_of(xml.format("2", "")) is None
+    assert variants_of(xml.format("rand(5)+1", "")) == 0
+    assert variants_of(xml.format("rand(5)+1", "<deployedseed>1</deployedseed><deployedseed>4</deployedseed>")) == 2

@@ -451,6 +451,33 @@ def test_what_replaces_a_question_left_out_stands_where_it_stood(made):
     assert _names(_ended(run))[-1] == "Last one"
 
 
+def test_the_number_of_a_question_just_left_out_is_not_the_next_ones(made):
+    """T08, 2026-12-31: question 4 left out by hand, then "question 4 takes too long, replace it": the one that had become 4 went."""
+    run, _ = _begun(made)
+    s.leave_out(run, made.bank, "q2", True)
+    made.answers.append("SAY: Question 2 will subtract.\n=== REMOVE 2\n=== ADD\nNAME: Take away\nAFTER: 2\nASKS: subtract two numbers\n")
+    s.say(run, made.bank, "Question 2 takes too long: replace it with a subtraction", "")
+    state = _ended(run)
+    assert _names(state) == ["Sum one", "Take away", "Sum three"]
+    assert "question 2 until a moment before these words" in made.messages[-1]
+    assert "was out already" in s._read(run)["talk"][-1]["answer"]
+    made.answers.append("SAY: Out.\n=== REMOVE 2\n")
+    s.say(run, made.bank, "Take question 2 out", "")
+    assert _names(_ended(run)) == ["Sum one", "Sum three"], "said later, a number is the list's"
+
+
+def test_a_sentence_asked_for_in_place_of_another_is_put_in():
+    """T08, 2026-12-31: the author left the sentence and added a hint, and the page said done."""
+    old = "<text><![CDATA[<p>Find two factors. Enter the product of the two factors.</p>]]></text>"
+    hinted = old.replace("</p>", "</p>[[hint]]x[[/hint]]")
+    asked = 'The last sentence reads "Enter the factorised form." instead of "Enter the product of the two factors." Everything else stays.'
+    assert s._words_put_in(asked, old, hinted) == old.replace("Enter the product of the two factors.", "Enter the factorised form.") or "Enter the factorised form." in s._words_put_in(asked, old, hinted)
+    said = 'The text says "Enter the product of the two factors", which is wrong. Say "Enter the factorised form". Change nothing else.'
+    assert s._words_put_in(said, old, hinted) == old.replace("Enter the product of the two factors", "Enter the factorised form")
+    done = old.replace("Enter the product of the two factors", "Enter the factorised form")
+    assert s._words_put_in(said, old, done) == "" and s._words_put_in("make it shorter", old, hinted) == ""
+
+
 def test_the_card_and_the_assistant_know_what_other_students_get(made, monkeypatch):
     """T08, 2026-12-31: seeing one variant, a teacher asked three times for numbers that change; they did already."""
     texts = {"1": "Factorise \\(x^2+x-30\\) in \\(x\\).", "2": "Factorise \\(x^2-9x+18\\) in \\(x\\).", "3": "Factorise \\(x^2+x-30\\) in \\(x\\)."}
@@ -654,3 +681,21 @@ def test_a_doubted_marking_is_asked_twice_and_the_teacher_can_say_it_is_fine(mad
     s.fine(run, "q1")
     q = s.view(run)["questions"][0]
     assert q["notes"] == ["Something else"] and not q["said"]
+
+
+def test_the_assistant_reads_the_feedback_when_that_is_what_is_asked(made):
+    """T08, 2026-12-31: asked for shorter feedback in all five, it answered that it can't see the feedback texts."""
+    run, _ = _begun(made)
+    made.answers += ["SAY: Fine.\n", "SAY: Fine.\n"]
+    s.say(run, made.bank, "Is the feedback short everywhere?")
+    _ended(run)
+    s.say(run, made.bank, "Easier numbers everywhere?")
+    _ended(run)
+    assert "Its feedback:" in made.messages[-2] and "Its feedback:" not in made.messages[-1]
+
+
+def test_a_line_says_how_much_stack_is_trying():
+    from agents.written_list import in_words
+    said = {"agent": "stack_api", "event": "checking"}
+    assert in_words({**said, "answers": 6, "variants": 10}) == "STACK is trying 6 answers on 10 variants"
+    assert in_words({**said, "answers": 1, "variants": 1}) == "STACK is trying 1 answer on 1 variant" and in_words(said) == "STACK is running its tests"

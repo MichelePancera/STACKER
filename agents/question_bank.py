@@ -2687,7 +2687,9 @@ def stored_form(content: str, bank_root: Optional[str]) -> str:
     version (the browser test, 2026-11-24: Save draft refused the second time).
     """
     from agents import bank_settings  # imported here: bank_settings imports this module
-    return bank_settings.apply(make_import_safe(content), bank_settings.settings_for(bank_root))
+    content = bank_settings.apply(make_import_safe(content), bank_settings.settings_for(bank_root))
+    # Ended as Moodle's gitsync ends it: without the newline, each question saved here came back from Moodle as changed (2026-12-31, the real plugin).
+    return content.rstrip("\n") + "\n" if content.strip() else content
 
 
 def commit_progress(session: EditingSession, relative_path: str, content: str, message: str,
@@ -3369,7 +3371,7 @@ def write_repo_file(relative_path: str, content: str, message: str, bank_root: O
         # Same import-safety guard as commit_progress(): a STACK question must never
         # reach the bank compact, whichever door it comes through.
         if safe_relative.endswith(".xml") and '<question type="stack">' in content:
-            content = make_import_safe(content)
+            content = make_import_safe(content).rstrip("\n") + "\n"
         with open(_long_path(full_path), "w", encoding="utf-8") as f:
             f.write(content)
         _run(["git", "add", safe_relative], cwd=scratch_path)

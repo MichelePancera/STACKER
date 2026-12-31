@@ -12,7 +12,7 @@
  * own load from the first state it sees, and follows records from then on. What it followed
  * is remembered per sitting (sessionStorage), so a reload doesn't follow it again.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { api, type EventItem } from "../api";
 import { bankInAddress, forgetBankListing, useBanks } from "../bankData";
@@ -22,6 +22,7 @@ import { TEXT_SIZES, THEME_KEY, applyTheme, chooseTextSize, type Theme } from ".
 import { stepsBackTo, useCameFrom } from "./backTrail";
 import { hrefFor, lastBank, pageAt } from "./pages";
 import { forgetBankWork } from "../work/workData";
+import { tryingFor } from "../preview/trying";
 
 export interface PageTarget {
   page: string;
@@ -125,6 +126,7 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
   const { banks } = useBanks();
   const sitting = other === undefined ? chat.sitting : other;
   const handled = useRef(new Map<string, number>());
+  const [waited, setWaited] = useState(0);
 
   const serverTime = sitting?.state?.server_time;
   useEffect(() => {
@@ -138,6 +140,10 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     const writingPage = new URLSearchParams(location.search).has("writing");
     const fresh = sitting.events.filter((e) => (e.event === "show_page" || beginsToWrite(e)) && e.seq > done && writtenSinceLoad(e));
     if (!fresh.length) return;
+    if (writingPage && tryingFor()) {   // they are trying the question just written: its editor can wait
+      const later = window.setTimeout(() => setWaited((n) => n + 1), tryingFor() + 50);
+      return () => window.clearTimeout(later);
+    }
     const last = fresh[fresh.length - 1]; // several at once: only where the agent left the screen matters
     handled.current.set(id, last.seq);
     rememberFollowed(id, last.seq);
@@ -167,7 +173,7 @@ export function useFollowAgentNavigation(other?: ConversationData | null) {
     // A draft just written or changed, perhaps the one on screen already: the same address moves nothing, so it is read again.
     if (target.draft && bank) forgetBankWork(target.bank_name || bank);
     // Only the newest record decides; the location and the back trail are read, not watched.
-  }, [sitting?.id, sitting?.events, serverTime]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sitting?.id, sitting?.events, serverTime, waited]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /* Called once, in the shell: the look an assistant was asked for (agents/show_page_tool.py's change_display). */

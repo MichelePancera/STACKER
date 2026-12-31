@@ -409,7 +409,7 @@ python -m webapp.server.standin --port 8000
 
 It has a small made-up bank, a fake STACK-API and a stand-in GitHub, all deleted when you stop it with Ctrl+C. Writing a question with the AI there plays a scripted conversation through the real pipeline: no model is called and nothing is billed.
 
-Two checks of the pages: `python webapp/web/e2e/browser_test.py`, the browser test, starts both parts on its own ports; `python webapp/web/tools/contrast_check.py` checks the colours in both themes.
+Two checks of the pages: `python webapp/web/e2e/browser_test.py --axe --parts`, the browser test (without `--parts` one check after the other, 25 minutes), starts both parts on its own ports; `python webapp/web/tools/contrast_check.py` checks the colours in both themes.
 
 #### On Windows PowerShell
 

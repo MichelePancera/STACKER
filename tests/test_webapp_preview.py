@@ -841,8 +841,8 @@ def test_title_category_and_history_are_read_from_a_real_bank(bank, tmp_path, mo
     monkeypatch.setattr(question_banks, "_config_path", lambda: str(config))
 
     browser = BankBrowser()
-    assert browser.details("Bank") == {"algebra/sum/sum.xml": {"title": "Sum v2", "category": "algebra"},
-                                       "calculus/derivatives/poly/poly.xml": {"title": "", "category": "calculus / derivatives"}}
+    assert browser.details("Bank") == {"algebra/sum/sum.xml": {"title": "Sum v2", "category": "algebra", "variants": None},
+                                       "calculus/derivatives/poly/poly.xml": {"title": "", "category": "calculus / derivatives", "variants": None}}
     assert browser.identities("Bank")["algebra/sum/sum.xml"] == ("", []), "identities keep their shape"
     histories = browser.histories("Bank")
     assert histories["algebra/sum/sum.xml"][0] == 2 and histories["calculus/derivatives/poly/poly.xml"][0] == 1

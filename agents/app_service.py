@@ -95,6 +95,7 @@ from agents.question_bank import (
 from agents.question_banks import list_known_banks, resolve_bank
 from agents.question_model import question_identity
 from agents.run_control import RunStopped, stoppable
+from agents.seed_choice import variants_of
 from agents.session import Session, new_session, session_log_path, use_session
 from agents.ui_bridge import ui_input, wake
 
@@ -638,7 +639,7 @@ class BankBrowser:
 
     def details(self, bank_name: str) -> dict:
         """
-        {question path: {"title": ..., "category": ...}}: what the web app's
+        {question path: {"title": ..., "category": ..., "variants": ...}}: what the web app's
         question list shows and groups by (2026-10-07). The title is the
         question's <name>, "" when it has none; the category comes from the
         question's folder (question_category). Read in the same one pass
@@ -673,7 +674,7 @@ class BankBrowser:
         try:
             for path, xml in read_all_question_files(bank_root=bank.path, layout=bank.layout).items():
                 identities[path] = question_identity(xml)
-                details[path] = {"title": question_title(xml), "category": question_category(path, bank.layout)}
+                details[path] = {"title": question_title(xml), "category": question_category(path, bank.layout), "variants": variants_of(xml)}
                 reviews[path] = review_status(xml, read_mark(marks.get(path)))
         except (RuntimeError, ValueError, UnicodeDecodeError):
             pass

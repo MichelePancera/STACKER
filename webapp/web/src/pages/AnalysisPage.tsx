@@ -170,7 +170,7 @@ export function AnalysisPage() {
         if (!found.length) return null;
         const list = found.map((f) => <Finding key={f.id} finding={f} acts={acts} />);
         return level.id === "better" && !only
-          ? <Folded key={level.id} title={`${level.title} (${plural(found.length, "remark")})`} says={level.says}>{list}</Folded>
+          ? <Folded key={level.id} title={`${level.title} (${plural(found.length, "remark")} on ${plural(new Set(found.flatMap((f) => f.questions.map((q) => q.path))).size, "question")})`} says={level.says}>{list}</Folded>
           : <section key={level.id} className="stack" aria-label={level.title}><div><h2 className="t-h2">{level.title}</h2><p className="small muted">{level.says}</p></div>{list}</section>;
       })}
       {!running && view.checked && !view.findings.some(isOpen) ? <p className="muted">Nothing is left to settle in these questions.</p> : null}

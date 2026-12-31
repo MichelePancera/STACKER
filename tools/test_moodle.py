@@ -4,6 +4,8 @@ back the same? No Moodle of anybody's is touched: three containers on this compu
 
     python tools/test_moodle.py up                 make it (5 minutes the first time, 3 GB) or start it again
     python tools/test_moodle.py trip FILE.xml      import the file, run its questions' tests in STACK, export, compare
+    python tools/test_moodle.py gitsync FILE.xml   the same questions with Moodle's gitsync plugin: out of Moodle as a repository, one changed
+                                                   and one added by STACKER's own code, back into Moodle, out again, and nothing else changed
     python tools/test_moodle.py down               remove it, with everything in it
 
 `trip` imports with Moodle's own importer, stopping on errors as a person's import does: "refused" is what they would read.
@@ -134,13 +136,98 @@ def trip(path: Path) -> int:
     return 1 if other or wrong or len(back) != len(went) else 0
 
 
+_TOKEN = _START + """
+$u = $DB->get_record('user', ['username' => 'ws-gitsync-user']); $s = $DB->get_record('external_services', ['shortname' => 'qbank_gitsync_ws']);
+role_assign($DB->get_field('role', 'id', ['shortname' => 'manager']), $u->id, context_system::instance()->id);
+echo \\core_external\\util::generate_token(EXTERNAL_TOKEN_PERMANENT, $s, $u->id, context_system::instance()), ' ', context::instance_by_id($argv[1])->instanceid;
+"""
+_VERSIONS = _START + """
+foreach ($DB->get_records_sql("SELECT q.id, q.name, v.version FROM {question} q JOIN {question_versions} v ON v.questionid = q.id JOIN {question_bank_entries} e
+  ON e.id = v.questionbankentryid JOIN {question_categories} c ON c.id = e.questioncategoryid WHERE c.contextid = ? AND q.qtype = 'stack' ORDER BY q.id", [$argv[1]]) as $q) {
+  echo $q->version, ' ', $q->name, "\\n"; }
+"""
+_GITSYNC = """set -e; cd /var/www/html; [ -d question/bank/gitsync ] && exit 0
+git clone -q --depth 1 https://github.com/maths/moodle-qbank_gitsync.git question/bank/gitsync
+php -d max_input_vars=6000 admin/cli/upgrade.php --non-interactive; php question/bank/gitsync/cli/webservicesetup.php
+mkdir -p /work; cp -r question/bank/gitsync /work/gitsync
+git config --global user.name test; git config --global user.email test@example.invalid; git config --global --add safe.directory "*"
+echo "Listen 8090" >> /etc/apache2/ports.conf; sed -i "s/<VirtualHost \\*:80>/<VirtualHost *:80 *:8090>/" /etc/apache2/sites-enabled/*.conf"""   # the address it has outside
+
+
+def gitsync(path: Path) -> int:
+    """Said by hand as "works with gitsync" for three months, and tried only on folders laid out like its own (Michele asked, 2026-12-31)."""
+    import tempfile
+    from agents import question_bank as bank
+    fresh = "gitsync" not in docker("exec", WEB, "ls", "/var/www/html/question/bank")
+    if fresh:
+        print("The gitsync plugin is being installed…", flush=True)
+        docker("exec", WEB, "bash", "-c", _GITSYNC)
+        docker("restart", WEB)
+        time.sleep(5)
+    docker("exec", "-i", WEB, "tee", "/tmp/trip.xml", text=path.read_text(encoding="utf-8"))
+    context, how, *said = php(_IMPORT, f"gitsync-{time.strftime('%H%M%S')}").splitlines()
+    if how != "in":
+        print("Refused:", *_words("\n".join(said)), sep="\n")
+        return 1
+    token, course = php(_TOKEN, context).split()
+    settings = docker("exec", WEB, "cat", "/work/gitsync/cli/config_sample.txt")
+    settings = re.sub(r"\$moodleinstances = \[.*?\];", "$moodleinstances = ['t' => 'http://localhost:8090'];", settings, flags=re.S)
+    settings = re.sub(r"\$token = \[.*?\];", f"$token = ['t' => '{token}'];", settings, flags=re.S).replace("'instance1'", "'t'").replace("/home/user/questions", "/work")
+    docker("exec", "-i", WEB, "tee", "/work/gitsync/cli/config.php", text=settings)
+
+    def there(command: str) -> str:
+        return docker("exec", WEB, "bash", "-c", f"cd /work/bank 2>/dev/null || cd /work; {command} 2>&1", check=False)
+
+    def script(name: str, rest: str) -> str:
+        return there(f"cd /work/gitsync/cli; yes n | php {name}.php {rest}")
+    there("rm -rf /work/bank /work/origin.git; git init -q -b main /work/bank; cd /work/bank; echo '*_manifest.json' > .gitignore; git add .; git commit -qm start")
+    out = script("createrepo", f"-l course -n {course} -d bank")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as here:
+        def git(*args: str, cwd: str = here) -> str:
+            return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, encoding="utf-8", **QUIET).stdout
+        there("git clone -q --bare /work/bank /work/origin.git")
+        docker("cp", f"{WEB}:/work/origin.git", f"{here}/origin.git")
+        git("clone", "-q", f"{here}/origin.git", "clone")
+        clone = f"{here}/clone"
+        git("config", "user.name", "test", cwd=clone), git("config", "user.email", "test@example.invalid", cwd=clone)
+        files = bank.list_question_files(clone, layout="gitsync")
+        if not files:
+            print("Nothing came out of Moodle:", out[-800:], sep="\n")
+            return 1
+        first = bank.read_question_file(files[0], clone, layout="gitsync")
+        session = next(one for one in bank.start_editing_session(files[0], clone, layout="gitsync") if hasattr(one, "branch_name"))
+        changed = first.replace("<![CDATA[<p>", "<![CDATA[<p>Changed in STACKER. ", 1)
+        added = re.sub(r"(<name>\s*<text>).*?(</text>)", r"\1Made in STACKER\2", re.sub(r"<idnumber>.*?</idnumber>", "<idnumber></idnumber>", first), count=1, flags=re.S)
+        for file, xml in ((files[0], changed), (f"{files[0].rpartition('/')[0]}/Made-in-STACKER.xml".lstrip("/"), added)):
+            try:
+                bank.commit_progress(session, file, xml, "gitsync trip")
+            except RuntimeError as problem:   # committed and pushed; only the pull request can't be opened
+                if "gh pr" not in str(problem):
+                    raise
+        git("push", "-q", "origin", f"origin/{session.branch_name}:main", cwd=clone)
+        there("rm -rf /work/origin.git")
+        docker("cp", f"{here}/origin.git", f"{WEB}:/work/origin.git")
+    there("git pull -q /work/origin.git main")
+    manifest = there("ls *_question_manifest.json").strip()
+    went = script("importrepotomoodle", f"-f bank/{manifest}")
+    versions = php(_VERSIONS, context).splitlines()
+    script("exportrepofrommoodle", f"-f bank/{manifest}")
+    differ = there("git diff --stat").strip()
+    good = "Updated 1 question" in went and "Added 1 question" in went and "1 Made in STACKER" in versions and any(v.startswith("2 ") for v in versions) and not differ
+    print(f"Out of Moodle: {len(files)} questions. Changed and added in STACKER, back in Moodle:", *[f"  version {v}" for v in versions], sep="\n")
+    print("Out again: nothing else changed." if not differ else f"Out again, and these differ:\n{differ}")
+    if not good:
+        print(went[-600:])
+    return 0 if good else 1
+
+
 def main() -> int:
     options = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    options.add_argument("what", choices=("up", "trip", "down"))
+    options.add_argument("what", choices=("up", "trip", "gitsync", "down"))
     options.add_argument("file", nargs="?", type=Path)
     given = options.parse_args()
-    if given.what == "trip":
-        return trip(given.file) if given.file else options.error("trip needs a Moodle XML file")
+    if given.what in ("trip", "gitsync"):
+        return (trip if given.what == "trip" else gitsync)(given.file) if given.file else options.error(f"{given.what} needs a Moodle XML file")
     if given.what == "up":
         up()
     else:

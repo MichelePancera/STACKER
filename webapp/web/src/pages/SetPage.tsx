@@ -282,7 +282,7 @@ function Opened({ q, bank, run, busy, act, add }: { add: ReactNode; q: SetQuesti
   const smaller = q.findings.filter((f) => f.about !== "marking");
   return (
     <div className="stack-s">
-      <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.id}:${q.now}`} typedKey={`${run}:${q.id}`} inPlace />
+      <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.id}:${q.now}`} typedKey={`${run}:${q.id}`} inPlace proof={!still} />
       {now?.others?.length ? <p className="small muted">The numbers change with each student. Others get {now.others.map((one, i) => <span key={i}>{i ? ", " : ""}{inline(one)}</span>)}.</p> : null}
       {q.tried && !q.findings.length ? <p className="small row-s"><Icon name="check" /><span>The practice students tried it and found nothing wrong.</span></p> : null}
       {q.findings.length ? (

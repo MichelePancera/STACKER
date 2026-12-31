@@ -596,6 +596,28 @@ STILL_THERE = ("\n\nYou were asked this once already and gave the question back 
                "solution, the hints, the variables, the tests. Give it back as it was only if what is asked for is nowhere in it, or is there already.")
 
 
+_QUOTED = r"[\"“”«»]\s*([^\"“”«»]{4,300}?)\s*[\"“”«»]"
+_INSTEAD = re.compile(_QUOTED + r"\s*(?:,\s*)?(?:instead of|in place of|rather than|invece di|al posto di|au lieu de|statt|en lugar de)\s*" + _QUOTED, re.I)
+_SAYS = re.compile(r"\b(?:says?|reads?|dice|dit|sagt)\s*:?\s*" + _QUOTED + r".{0,200}?\b(?:say|write|put|should (?:say|read)|scrivi|metti|[ée]cris|schreib)\s*:?\s*" + _QUOTED, re.I | re.S)
+_ONLY_THAT = re.compile(r"(?i)\b(?:nothing else|everything else|only that|nient'altro|rien d'autre|sonst nichts|nada m[áa]s)\b")
+
+
+def _words_put_in(words: str, old: str, new: str) -> str:
+    """
+    One sentence asked for in place of another, word for word, and the old one still there after the author's change: put in by code, "" when
+    there is nothing to put right. Asked for "Enter the factorised form" the author left the sentence and added a hint, under "done" (T08, 2026-12-31).
+    On the question as it was when they said nothing else changes: what else the author did wasn't asked for.
+    """
+    pairs = [(b, a) for a, b in _INSTEAD.findall(words)] + _SAYS.findall(words)
+    left = [(b, a) for b, a in pairs if b in old and b in new and b not in a and not re.search(r"[{<@\[\\]", a)]
+    if not left:
+        return ""
+    xml = old if _ONLY_THAT.search(words) and len(left) == len(pairs) else new
+    for b, a in left:
+        xml = xml.replace(b, a + ("." if b.endswith(".") and a[-1] not in ".:?!" else ""))
+    return xml
+
+
 def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = "", twice: str = "") -> Callable:
     """`twice`: asked once more with these words when nothing changed, as is done for the teacher's own. `asks`: what the question asks from now on, when it was said again whole; else the change is added to what it asked."""
     def act(run: str, question: str, bank, doing: dict) -> None:
@@ -615,7 +637,8 @@ def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = 
         if not result.succeeded:
             raise DidNotPass("That change didn't pass STACK's checks, so the question is as it was. Try again, say it another way, or edit it by hand.", words, what,
                              result.last_feedback or "")
-        changed = _changed(old, result.final_xml)
+        put_in = _words_put_in(words, old, result.final_xml)
+        changed = _changed(old, put_in or result.final_xml)
         if not changed and (asked_by_teacher or twice):
             again = guide_work._written(words + asked + (twice or STILL_THERE), bank, q["name"], old, only_that=True)
             result, changed = (again, _changed(old, again.final_xml)) if again.succeeded else (result, "")
@@ -623,7 +646,7 @@ def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = 
             raise NothingToChange("Asked twice, the author found nothing to change for that, so the question is as it was. Say which words, or edit it by hand."
                                   if asked_by_teacher else "Asked twice, the author would leave its marking as it is. If you agree, press It's fine as it is; if not, say what "
                                   "such an answer should get, or edit it by hand." if twice else "Nothing needed changing here. If something should, say it more exactly.")
-        path, xml = _saved(run, bank, q, result.final_xml, f"{q['name']}: {what}")
+        path, xml = _saved(run, bank, q, put_in or result.final_xml, f"{q['name']}: {what}")
         # The next change was read beside what was asked at first, which could take this one back (T08, 2026-12-30).
         now = {"asks": asks or f"{q['asks']}\nChanged since: {' '.join(words.split())[:600]}"} if asked_by_teacher else {}
         _add_version(run, question, xml, what, changed, file=path, notes=_notes(result), findings=[], tried=False, **now)
@@ -677,8 +700,14 @@ def _mend_one(run: str, question: str, bank, doing: dict) -> None:
     said = "\n".join(f"- {f['what_happened']} {f['why_wrong']}" + (f" Typed: {json.dumps(f['answers'], ensure_ascii=False)}; STACK: {f['engine'][:300]}"
                                                                     if f["answers"] else "") for f in findings)
     _changer("Practice students tried the question and reported this. They can be wrong, and don't know what the teacher asked for: work out what each answer deserves, "
-             "put right what is really wrong, and leave the rest as it is.\n" + said, "Put right after the practice students")(run, question, bank, doing)
+             "put right what is really wrong, and leave the rest as it is.\n" + said, "Put right after the practice students", twice=SAID_AGAIN)(run, question, bank, doing)
     _put(run, question, tried=True)
+
+
+# "1" for the solutions as a set was told "check the solutions": pressed twice, "Nothing needed changing here" (T08, 2026-12-31).
+SAID_AGAIN = ("\n\nYou were asked this once already and gave the question back exactly as it was. Read each report again: where a student with the right mathematics is "
+              "told it is wrong, either accept that way of writing it or say in the feedback what form is wanted (\"the value is right; write it as a set\"). "
+              "Give it back as it was only if every report is mistaken.")
 
 
 # --- the one box -------------------------------------------------------------------------------------------------
@@ -801,10 +830,14 @@ def _message(run: str, words: str, about: str, at: int) -> str:
         elif not about:
             found = text_and_variables(fields, whole=True)
             lines.append(f"   Its text: {' '.join((found[0] if found else '').split())[:500]}")
+            if re.search(r"feedback|hint|tone|correct|praise|solution", words, re.I):   # "I can't see the feedback texts" (T08, 2026-12-31)
+                lines.append("   Its feedback: " + " | ".join(re.findall(r"^(?:TRUE|FALSE)FEEDBACK:[ \t]*(\S.*)$", fields, re.M))[:1500])
         now = q["versions"][q["now"] - 1]
         if now.get("others"):
             lines.append(f"   The variant the teacher sees: {' '.join(now['text'].split())[:300]} Other students get instead: {', '.join(now['others'])}")
-    out = [q["name"] for q in state["questions"] if q["out"]]
+    # Its number is in their mind still: "question 4 takes too long, replace it" took out the one that had become 4 (T08, 2026-12-31).
+    out = [q["name"] + (f" (question {q['was']} until a moment before these words: “question {q['was']}” in them is this one)" if q.get("was") and q.get("out_at") == at else "")
+           for q in state["questions"] if q["out"]]
     if out:   # "the one I dropped" was taken for the question that had its number since, and that one went (T08, 2026-12-29)
         lines.append(f"LEFT OUT by the teacher, with no number: {'; '.join(out)}")
     before = [t for t in state["talk"][:at] if t["answer"]][-10:]
@@ -943,8 +976,15 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
     own: dict = {}   # {question: the settings said for it alone}
     before = _in_set(_read(run))
     waits = any(q["state"] == LISTED for q in before)   # a list still waiting for the teacher's yes: nothing in it starts by itself
-    gone = [question for kind, *rest in reply["do"] if kind == "remove" for question in ids(rest[0])]
     to_add = [rest[0] for kind, *rest in reply["do"] if kind == "add"]
+    # What they had just left out by hand and speak of by the number it had: it is out, and the one that has its number now stays.
+    out_already = {q["was"]: q["name"] for q in _read(run)["questions"] if q["out"] and q.get("was") and q.get("out_at") == len(_read(run)["talk"]) - 1
+                   and re.search(rf"(?i)\b(?:questions?|domand[ae]|frage|pregunta|q|n\.?|no\.?)\s*{q['was']}\b", words)}
+    for i, (kind, *rest) in enumerate(reply["do"]):
+        if kind == "remove" and rest[0] != "all" and set(rest[0]) & set(out_already):
+            reply["do"][i] = (kind, [n for n in rest[0] if n not in out_already])
+            couldnt += [f"“{out_already[n]}” was out already, so nothing else is taken out." for n in rest[0] if n in out_already]
+    gone = [question for kind, *rest in reply["do"] if kind == "remove" for question in ids(rest[0])]
 
     def came_from(q: dict) -> int:   # the version the one shown was made from; 0: none
         return q["versions"][q["now"] - 1].get("from", 0) if q["versions"] else 0
@@ -964,7 +1004,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                 if added_now - 1 in again:
                     _of(state, again[added_now - 1]).update(name=rest[0]["name"], asks=rest[0]["asks"], **{k: rest[0][k] for k in ("given", "answer") if rest[0].get(k)})
                     continue
-                after = ids([rest[0]["after"]])
+                after = [] if rest[0]["after"] in out_already else ids([rest[0]["after"]])
                 at = 0 if rest[0]["after"] == FIRST else next((i + 1 for i, q in enumerate(state["questions"]) if after and q["id"] == after[0]), None)
                 if at is None and _REPLACED.search(words) and len(to_add) == 1:   # "replace the one I left out" went to the end (T08, 2026-12-31)
                     left_out = [i for i, q in enumerate(state["questions"]) if q["out"] or q["id"] in gone]
@@ -1012,7 +1052,7 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
         if kind == "remove":
             for question in ids(rest[0]):
                 try:
-                    leave_out(run, bank, question, True)
+                    leave_out(run, bank, question, True, by_hand=False)
                     taken_out.append(_of(state, question)["name"])
                 except (ValueError, RuntimeError, OSError) as problem:
                     couldnt.append(f"“{_of(state, question)['name']}” is still there: {problem}")
@@ -1149,7 +1189,7 @@ def describe(run: str, question: str, name: Optional[str] = None, asks: Optional
     _change(run, change)
 
 
-def leave_out(run: str, bank, question: str, out: bool) -> None:
+def leave_out(run: str, bank, question: str, out: bool, by_hand: bool = True) -> None:
     """Out of the set and of its draft, or back in, as it was."""
     from agents import several_now
     q = _by_hand(run, question, bank)
@@ -1157,7 +1197,9 @@ def leave_out(run: str, bank, question: str, out: bool) -> None:
         raise SetError("It is being written: wait for it, or press Stop first.")
     if q["out"] == out:
         return
-    said: dict = {"out": out}
+    now = _read(run)
+    number = next((n for n, one in enumerate(_in_set(now), start=1) if one["id"] == question), 0)
+    said: dict = {"out": out, "was": number if out and by_hand else 0, "out_at": len(now["talk"])}
     if q["versions"]:
         with _work(run).saving:
             branch = _read(run)["branch"]

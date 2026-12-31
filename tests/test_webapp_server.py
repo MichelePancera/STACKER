@@ -435,7 +435,7 @@ def test_banks_questions_and_versions_are_listed(tmp_path):
     assert client.get("/api/banks/Elsewhere/questions").status_code == 404
     assert client.get("/api/banks/Bank/questions").json()["questions"] == [
         {"path": RELATIVE_PATH, "idnumber": "TS.1", "tags": ["algebra"], "title": "Sample", "category": "algebra",
-         "version_count": 2, "changed": "2026-10-02T10:00:00+02:00", "open_branches": ["edit/sample"],
+         "version_count": 2, "changed": "2026-10-02T10:00:00+02:00", "variants": None, "open_branches": ["edit/sample"],
          # Whether this exact version was reviewed (#28): the browser's answer, as it is.
          "review": {"state": "reviewed", "by": ["planner", "person"], "when": "2026-11-11T10:00:00Z"}}]
     versions = client.get("/api/banks/Bank/versions", params={"path": RELATIVE_PATH}).json()["versions"]

@@ -10,19 +10,23 @@ would accept. `python tools/evals.py left` lists what wasn't finished in its lat
 Four things come before real lecturers get it: everybody finishes; "would you use it?" answered yes and not maybe; a clean install and
 a real import in Moodle; an update tried from one published version to the next.
 
-## Would they use it? (rounds 47 to 54: 12 yes, 52 maybe, 1 no)
+## Would they use it? (rounds 47 to 56: 15 yes, 65 maybe, 1 no; asked for ONE to open next time, round 56: STACKER 7, a chat 1, T08)
 
 What they set it against is Moodle's own form and a chat with an AI. Better than the form: the live preview, the variants side by side, many answers
 at once, the versions. Better than a chat: STACK really runs and marks. Worse: slower, wordier, more to learn. Tried on eight standard requests (log, 2026-12-31): Haiku in a
 chat 0 of 8 files work, Haiku in STACKER 8, Sonnet in a chat 8, marking as well as ours. So what is ours is the rest: sets, one's own bank, changing, proof. Why "maybe":
-the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app doesn't say so yet); what was checked (said since round 50, to be measured); too much to read (reviews folded since round 50); waits.
+the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app doesn't say so yet); what was checked (real answers above the question since round 55: noticed by T25, T42, T54); too much to read (reviews folded since round 50); waits.
 
 ## Still stops people (rounds 42 to 53, 2026-12-31)
 
 - **An ugly variant in several questions** (T56): only one of them was mended.
 - **Two questions at once** (T18): the chat and the pill mix the two; which is which isn't said.
 - **A graph with a point to drag** (T08) was written, then lost to another change; not tried again.
-- **Which questions are random** isn't shown in the list, and "Deployed variants" and "seeds" are STACK's words (T56).
+- **The chat's words lag behind**: "it isn't in the bank yet" after it was added (T39, T42).
+- **A first variant with given numbers** can't be forced, and the Planner says it can (T36). **[a, b] for a point** is refused, with a clear message (T08).
+- "Deployed variants" and "seeds" are STACK's words (T56).
+- **Improve** starts at one press, with no word of cost (T24). **A quiz from a set** takes them all: choosing some is removing the others (T41).
+- **The short form** has one answer box and no random values (T44).
 
 - **Waits.** A plan about a minute, a build 2 to 3 minutes, a set up to 7. Since round 44 the first plan says how long it takes; a build says
   which round it is, not how long is left.

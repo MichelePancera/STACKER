@@ -97,7 +97,7 @@ function stepsOf(work: Work): Item[] {
         <Thinking text={work.thinking} />
         {answers ? <details><summary className="small">{`${work.tried.length} answer${work.tried.length > 1 ? "s" : ""} tried`}</summary>{answers}</details> : null}
         {work.wrong ? <details><summary className="small">What STACK said, word for word</summary><Lines text={work.wrong.split("; variant ")[0].replace(/ Fix the model answer or the grading\.$/, "")} /></details> : null}</>
-      : <><p className="muted">{work.testing ? "STACK draws the question with different values and runs its tests." : "Right answers, other ways to write them and usual mistakes are typed into STACK, to see what marks they get."}</p>{answers}</> });
+      : <><p className="muted">{work.testing ? work.onVariants || "STACK draws the question with different values and runs its tests." : "Right answers, other ways to write them and usual mistakes are typed into STACK, to see what marks they get."}</p>{answers}</> });
   if (work.students) {
     items.push({ id: "students", name: work.students === "trying" ? "Students are trying it" : work.doubts ? `Students: ${work.doubts} doubt${work.doubts > 1 ? "s" : ""}` : "Students found no fault",
       state: work.students === "trying" ? "now" : "done", hint: "Two AI students answer it: one makes the usual mistakes, one tries odd ways to write a right answer",

@@ -335,6 +335,8 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                     {going ? <span>{title}</span> : <Link to={questionHref(bank, q.path)}>{title}</Link>}
                   </span>
                   <Tags tags={q.tags} />
+                  {q.variants == null ? null : <span className="muted small" title={q.variants ? "Its numbers change from student to student" : "Its numbers change, and no variants are deployed: deploy some, or Moodle gives students variants nobody has looked at"}>
+                    {q.variants ? plural(q.variants, "variant") : "random, no variants deployed"}</span>}
                 </div>
                 <span role="cell" className="col-meta col-id">{q.idnumber || <span className="muted">no ID number</span>}</span>
                 {/* The row's status: its review (#28, components/ReviewBadge.tsx), a draft open on it, and how many versions the bank holds. */}

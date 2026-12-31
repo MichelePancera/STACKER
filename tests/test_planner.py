@@ -922,6 +922,22 @@ def test_a_small_change_to_the_saved_draft_is_saved_as_edits():
     assert "No draft is saved yet" in bare("save_plan_draft", {"edits": [{"old_string": "a", "new_string": "b"}]})
 
 
+def test_a_few_words_never_take_the_place_of_the_plan():
+    """T36, 2026-12-31: edits with "(saved draft; see edits)" as the plan: the words were saved, locked and built."""
+    from agents.planner import build_planning_signal_executor
+    whole = "GOAL: factorise a monic quadratic.\n" + "- The two brackets may be typed in either order, with full marks.\n" * 5 + "RANDOMIZATION: p from 1 to 6"
+    saved = [whole]
+    executor, outcome = build_planning_signal_executor(save_draft=lambda plan, ready=False: saved.append(plan), saved_plan=lambda: saved[-1])
+    edit = {"old_string": "p from 1 to 6", "new_string": "p from 1 to 4"}
+    assert executor("save_plan_draft", {"plan": "(saved draft; see edits)", "edits": [edit]}).startswith("Saved.")
+    assert saved[-1] == whole.replace("1 to 6", "1 to 4")
+    for stand_in in ({"plan": "(as saved)"}, {"plan": "(see edits)", "edits": [edit]}):
+        assert executor("save_plan_draft", stand_in).startswith("Not saved.") and len(saved) == 2
+    assert executor("finalize_plan", {"plan": "(as saved)"}).startswith("Not locked.")
+    executor("finalize_plan", {"plan": "(as saved)", "as_saved": True})
+    assert "GOAL: factorise" in str(vars(outcome) if hasattr(outcome, "__dict__") else outcome)
+
+
 def test_a_draft_written_again_whole_says_what_fell_out_of_it():
     """A small model rewrote the plan from memory for one change, and lost the check of a missing constant (T31, 2026-12-30)."""
     from agents.planner import build_planning_signal_executor

@@ -400,6 +400,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 /* How it is marked (preview/HowItIsMarked.tsx): sentences in the cells, so they wrap. */
 /* Right under the folds of the question's own frame, as one more of them. */
 .preview-frame__body.preview-frame__after { padding-top: 0; margin-top: calc(-1 * var(--s4) + 4px); position: relative; }   /* as close as the frame's own folds */
+.preview-frame__body.preview-frame__proof { padding-bottom: 0; gap: var(--s1); }
+.proof { margin: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s3); padding: 0 var(--s3); }
+.proof span { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.proof code { background: var(--sunken); border-radius: 4px; padding: 1px 6px; overflow-wrap: anywhere; }
 .marking td { white-space: normal; vertical-align: top; }
 .marking td p { margin: 0; }
 .marking code { overflow-wrap: anywhere; }

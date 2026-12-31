@@ -40,6 +40,9 @@ _SAYS = {
 def in_words(record: dict) -> str:
     if "read_reference_file" in str(record.get("message", "")):
         return "Reading STACK's documentation"
+    if record.get("event") == "checking" and record.get("answers"):
+        answers, variants = record["answers"], record.get("variants") or 1
+        return f"STACK is trying {answers} answer{'s' * (answers > 1)} on {variants} variant{'s' * (variants > 1)}"
     return _SAYS.get((record.get("agent"), record.get("event")), "")
 
 

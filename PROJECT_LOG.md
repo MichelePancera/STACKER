@@ -64,6 +64,44 @@ what changed (the text, the numbers, the marking), read from the versions; and t
 billed, and it can be wrong too. (3) A question that replaces one left out stands in its place, not last. Also: In progress no longer counts what
 was just added, from any page; Improve with every suggestion unticked no longer says nothing needs changing.
 
+**Round 55, and the advantages nobody saw.** Eight testers on Haiku ($0.21): five finished what they came for in 1.4 to 7.2 minutes, three in part (T56, T24, and
+T08 after 10 minutes, a "maybe" now and no longer a "no"). Two would use it, six maybe. Several of the maybes had not noticed what STACKER does that Moodle's form or
+a chat doesn't: that STACK had tried real answers on many variants was folded away. Michele: the advantages must be more noticeable. So they are shown as facts, twice:
+
+- *while it is made*, the live line says "STACK is trying 6 answers on 10 variants";
+- *when it is there*, a strip above the question gives the answers themselves: these got full marks, these part marks, these none, as a person types them.
+
+Considered: a page or a tour explaining what STACKER does better (nobody reads one, and it says instead of showing), and only the end or only the wait (the wait is
+where people doubt it, the end is where they decide). On a question already in the bank the strip isn't there: it is for deciding.
+Also from the round: set braces that vanished from the page; "Both coordinates are correct." said a second time under full marks; "Put it right" that did nothing on
+what the practice students had said; the assistant now reads the feedback when the words are about it; an empty model answer is named, where STACK said only "an error
+occurred" (T44); the bank's list says which questions change from student to student, and which have no variants deployed (T56); one count of remarks in Analyze (T24).
+
+From now on each tester also says what they would open next time: STACKER, Moodle's form, a chat, or something else. "Maybe" didn't say against what.
+
+**Round 56: against what.** Eight testers on Haiku ($0.23). Asked which ONE they would open next time for the same job, seven said STACKER, none Moodle's form, and the exacting
+author (T08) a chat: there the wording is what they read, here "done" didn't match the text. T54 would use it as it is, the others "maybe", each for a named obstacle. T24, T36, T42, T54 and T56
+finished; T08, T25 and T39 in part. What STACK checked was noticed this time (T25, T42, T54 name it). Four obstacles were ours, two of them serious:
+
+- *A plan agreed and lost* (T36). Haiku saved a small change as edits and wrote "(saved draft; see edits)" where the whole plan goes; the code took those words
+  as the plan, the author made up a question, and the review recommended it. Now edits are applied whatever stands beside them, and a few words never replace a
+  plan five times as long. Not chosen: a line in the instructions, since a small model will do it again.
+- *Words typed by hand that vanished on Save* (T25). They were saved; the page then read the author's second look again over them. It no longer does.
+- *The wrong question taken out* (T08). They left question 4 out by hand and wrote "question 4 takes too long, replace it"; the fifth had become 4 and went. The
+  assistant now hears which number a question had until a moment ago, and code keeps the other one in.
+- *"Done", and the sentence was as before* (T08). Asked for one sentence in place of another, the author added a hint instead. When both are quoted, code checks and
+  puts the sentence in itself.
+
+And: the page that was being written no longer moves to the editor while somebody is trying an answer (T54).
+
+**Gitsync, with the real plugin.** Until now it was tried on folders laid out like its own. In the test Moodle: three questions out as a repository, one changed and
+one added by STACKER's code, back into Moodle ("Added 1 question. Updated 1 question.", the changed one as version 2), out again. One difference came back on every
+question saved here: the newline Moodle's plugin ends a file with. The bank now stores it too. `python tools/test_moodle.py gitsync FILE.xml` does the whole trip
+in a quarter of a minute. Not tried: quizzes through gitsync, and a Moodle of a university, where the plugin has to be installed first.
+
+**Tests in the browser.** On a change, those of the pages it touches; all of them before a version to install. No phones, other browsers or web version for now
+(Michele). The whole run took 25 minutes in one line; `--parts` runs four stretches of it at once, each with its own servers and bank, in 6 to 7.
+
 **Against a chat with an AI.** Testers set STACKER against Moodle's form and an ordinary chat, so eight standard requests (expand, add fractions, factorise,
 differentiate, solve, a line, a speed with its unit, an integral) went to three writers, one go each. Then the same 46 answers, right in several forms and wrong in
 the usual ways, were typed into each on ten variants, and the files went into a real Moodle.

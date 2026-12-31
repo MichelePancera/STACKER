@@ -26,7 +26,7 @@ This page lists every question in your [bank](../glossary.md#bank). **Questions*
     Several lines of the same kind become one, with **See them**.
 - **Search and Category.** The search box finds questions by title, ID number or tag. The **Category** menu shows one [category](../glossary.md#category). Beside them: when the list was last read from the bank ("read 3 min ago"), and **Read the bank again**. The list read last time shows at once, even after the app was closed, while the bank is read again in the background.
 - **The list**, grouped by category. A folded category shows how many questions it holds and its first two titles. A bank with only one category opens it. The columns are:
-    - **Question**: the title (it opens [the question](question.md)) and its tags;
+    - **Question**: the title (it opens [the question](question.md)) and its tags. **6 variants** says its numbers change from student to student; **random, no variants deployed** says they change and nobody has chosen which versions students get;
     - **ID number**;
     - **Status**: **Added by a person** or **Reviewed by the AI** when the version in the bank is the one approved with **Add to bank** (when, on hover), **Changed since review** when it was changed after that (on GitHub, in Moodle, or by an assistant outside a review), **Never reviewed** when no review is kept for it (every question from before 11 November 2026); **Draft open** when a draft of it isn't in the bank yet (it opens the draft); and **v3** for three [versions](../glossary.md#version) in the bank. The review is only shown: nothing is refused for it;
     - **Changed**: the date, when the bank knows it.

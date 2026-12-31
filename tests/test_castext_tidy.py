@@ -286,6 +286,28 @@ def test_an_answer_box_is_taken_out_of_the_maths_signs():
         assert boxes_out_of_maths(fine) == (fine, [])
 
 
+def test_a_set_keeps_its_braces():
+    """T08, 2026-12-31: "as a set, for example" was followed by 1, 2, and "enter the empty set" by nothing."""
+    from agents.castext_tidy import sets_with_braces
+    assert sets_with_braces(r"such as \({1, 2}\), or \({}\)")[0] == r"such as \(\{1, 2\}\), or \(\{\}\)"
+    assert sets_with_braces(r"\({ {@r1@}, {@r2@} }\)")[0] == r"\(\{ {@r1@}, {@r2@} \}\)" and sets_with_braces(r"\({ {@r@} }\)")[0] == r"\(\{ {@r@} \}\)"
+    for fine in (r"\({@p@}\)", r"\({x}\)", r"\({@a@}+{@b@}\)", r"\(\{1,2\}\)", r"\(x_{1,2}\)", r"\({#a#}\)", r"\({\bf x}\)"):
+        assert sets_with_braces(fine) == (fine, [])
+
+
+def test_what_only_says_correct_again_goes_from_the_branch_that_ends_the_tree():
+    """T08, 2026-12-31: "Correct.", "The x-coordinate is correct.", "Both coordinates are correct.", for one right answer."""
+    from agents.castext_tidy import nothing_but_correct
+    from agents.fields_tidy import tidy_fields
+    assert nothing_but_correct("<p>Both coordinates are correct.</p>")[0] == ""
+    for fine in ("<p>The side is correct. Now find the area.</p>", "<p>The value \\(x=2\\) is correct.</p>", "The mean is 3."):
+        assert nothing_but_correct(fine) == (fine, [])
+    text = ("QUESTIONTEXT:\n<p>Find. [[input:ans1]] [[validation:ans1]] [[feedback:prt1]]</p>\n\nPRT prt1:\nNODE 0:\nTANS: ta1\nTRUENEXT: 1\nTRUESCORE: 1\n"
+            "TRUEFEEDBACK: <p>The x-coordinate is correct.</p>\nFALSESCORE: 0\nNODE 1:\nTANS: ta2\nTRUESCORE: 1\nTRUEFEEDBACK: <p>Both coordinates are correct.</p>\nFALSESCORE: 0.5\n")
+    tidied = tidy_fields(text, ["tidy_castext"])[0]
+    assert "The x-coordinate is correct." in tidied and "Both coordinates" not in tidied
+
+
 def test_correct_is_said_once():
     from agents.castext_tidy import correct_said_once
     assert correct_said_once("<p>Correct. The vertex is at (-3, 0).</p>")[0] == "<p>The vertex is at (-3, 0).</p>"

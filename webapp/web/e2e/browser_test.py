@@ -1,9 +1,12 @@
 """Browser test of the web app's first screens, at desktop width (1440 x 900).
 
-    python webapp/web/e2e/browser_test.py [--shots DIR] [--axe] [--url http://127.0.0.1:5173] [--only REGEX]
+    python webapp/web/e2e/browser_test.py [--parts] [--shots DIR] [--axe] [--url http://127.0.0.1:5173] [--only REGEX]
 
 --only runs the checks whose name matches, and the first open, which the rest need: a minute, to look
 into one failure. A check can lean on one before it, so the whole run is the one that counts.
+
+--parts is the whole run as four stretches at the same time (PARTS), 6 minutes instead of 25: the
+way to run it all.
 
 Without --url it starts its own stand-in server (webapp/server/standin.py: a
 stand-in bank and a fake STACK-API, no Docker, no network, nothing billed) and
@@ -158,6 +161,7 @@ class Run:
     def __init__(self, page: Page, shots):
         self.page, self.shots, self.failures, self.errors = page, shots, [], []
         self.only = None  # --only: the checks to run
+        self.part, self.at = 0, 1  # --part: which, and the one the run has reached
         # Every control seen anywhere in the run, with what it says when the pointer rests on it (shell/explain.ts): looked at twice a
         # second, so a dialog or a menu that opens for one step counts too. Kept beside the photos, to read the lines over.
         self.explained = set()
@@ -170,6 +174,9 @@ class Run:
 
     def check(self, name: str, fn) -> None:
         if self.only and not self.only.search(name) and not name.startswith("first open"):
+            return
+        self.at = PARTS.index(name) + 2 if name in PARTS else self.at
+        if self.part and OF_PART.get(name, self.at) != self.part and not name.startswith(("first open", "every ")):
             return
         self.errors.clear()
         began = time.monotonic()
@@ -255,6 +262,35 @@ def frame_mark(page: Page):
     return page.locator("main iframe.preview-iframe").element_handle().content_frame().evaluate("() => window.__mark ?? null")
 
 
+# Where the run can be cut: a check often uses what the one before it made, and these three start afresh. Every part also opens the app
+# and ends with the checks that look at all it has seen.
+PARTS = ("editor: Moodle's sections in Moodle's order, tests folded, the preview, the colours",
+         "AI road: New question, plan, Build it, review with an answer to confirm, Add to bank",
+         "chat: open by default on the bank page, a message to the Concierge")
+
+# One of the last stretch that ends the drafts the third one makes.
+OF_PART = {"in progress: a draft's page shows the draft, and Add to bank puts it in the bank after a warning": 3}
+
+
+def in_parts(rest: list) -> int:
+    """The whole run in `n` processes, each with its own servers, bank and browser: 25 minutes one after the other (2026-12-31)."""
+    import tempfile
+    n = len(PARTS) + 1
+    print(f"{n} parts at the same time; what each says comes when it ends.", flush=True)
+    going = []
+    for k in range(1, n + 1):
+        said = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
+        env = {**os.environ, "BROWSER_TEST_STANDIN_PORT": str(STANDIN_PORT + 20 * k), "BROWSER_TEST_VITE_PORT": str(VITE_PORT + 20 * k), "PYTHONIOENCODING": "utf-8"}
+        going.append((said, subprocess.Popen([sys.executable, __file__, *rest, "--part", str(k)], env=env, stdout=said, stderr=said, creationflags=NO_WINDOW)))
+    bad = 0
+    for k, (said, process) in enumerate(going, 1):
+        bad += process.wait() != 0
+        said.seek(0)
+        print(f"--- part {k} of {n}\n{said.read()}", flush=True)
+    print(f"{bad} of {n} parts with problems")
+    return 1 if bad else 0
+
+
 def main() -> int:
     # A check's name can hold a character Windows' console code page can't print ("⋯"); without this the
     # print of its "ok" line crashed the whole run and every later check was skipped (2026-12-04).
@@ -264,7 +300,11 @@ def main() -> int:
     ap.add_argument("--shots")
     ap.add_argument("--axe", action="store_true")
     ap.add_argument("--only", type=re.compile)
+    ap.add_argument("--part", type=int, default=0, help="one stretch of the run (PARTS)")
+    ap.add_argument("--parts", action="store_true", help="the whole run, its stretches at the same time")
     args = ap.parse_args()
+    if args.parts:
+        return in_parts([a for a in sys.argv[1:] if a != "--parts"])
     shots = Path(args.shots) if args.shots else None
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
@@ -283,6 +323,7 @@ def main() -> int:
             expect.set_options(timeout=15_000)
             run = Run(page, shots)
             run.only = args.only
+            run.part = args.part
             q = lambda title: page.get_by_role("link", name=title, exact=True)  # noqa: E731
             # What one check makes and a later one reads: the AI road's page (ai_url).
             made = {}
@@ -2214,8 +2255,13 @@ def main() -> int:
                 expect(page.locator(".editor__form textarea").filter(has_text=re.compile("After the second look")).first).to_be_visible(timeout=30_000)
                 expect(page.get_by_text("A second look is going on")).to_have_count(0)
                 text = write("Second look two")
-                text.fill("<p>Mine: {@a@}+{@b@}</p> [[input:ans1]] [[validation:ans1]]")
+                text.fill("<p>Mine:</p>" + text.input_value().replace("After the first go", "after the first go"))
                 expect(page.get_by_text("A second look is going on")).to_have_count(0, timeout=30_000)
+                expect(page.locator(".editor__form textarea").filter(has_text="Mine:").first).to_be_visible()
+                # Saved, it stays: the page read the second look again over it (T25, 2026-12-31).
+                page.get_by_role("button", name="Save draft").click()
+                expect(page.get_by_text(re.compile("^Saved as a draft")).first).to_be_visible(timeout=30_000)
+                page.wait_for_timeout(4_000)
                 expect(page.locator(".editor__form textarea").filter(has_text="Mine:").first).to_be_visible()
             run.check("a question is in the editor before its second look, which never writes over what is typed", usable_before_the_second_look)
 
@@ -3210,8 +3256,12 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 # Open by default (Michele, 2026-10-13): no earlier check hides it, so it is open here unasked.
                 # (The Chat button opening it again is checked by Hide and Show, below.)
+                # (Where a page starts it as a rail, as a part of the run that begins here finds it, the rail opens it.)
                 dock = page.locator(".chat-dock")
                 expect(dock).to_be_visible()
+                if page.locator(".chat-rail").count():
+                    page.locator(".chat-rail").click()
+                    expect(page.locator(".chat-rail")).to_have_count(0)
                 # Beside the page, never over it: the page narrows.
                 main_box, dock_box = page.locator("main").bounding_box(), dock.bounding_box()
                 assert main_box["x"] + main_box["width"] <= dock_box["x"] + 1, (main_box, dock_box)
@@ -4317,9 +4367,13 @@ def main() -> int:
                 # An issue run as a batch (this run makes one), so its page and its batch page read a real
                 # batch: for an issue without one the server answers 404 "isn't run as a batch", which the
                 # page expects and the browser logs as an error.
+                # Nor one a colleague is on: its two ways are on the soft flag, not in the head.
+                # Asked one by one: one an earlier check closed can still be in the list, and a closed one has no steps.
+                issues = [i for i in issues if not i.get("assignees") and page.request.get(
+                    f"{base}/api/banks/Stand-in%20bank/requests/{i['number']}").json().get("state") == "OPEN"] or issues
                 eigen = [i["number"] for i in issues if "eigenvalues" in i["title"]]
                 params = {"bank": "Stand-in bank", "path": "algebra/expand_a_square/expand_a_square.xml",
-                          "number": ([b["issue"] for b in batches] or eigen or [i["number"] for i in issues] or [None])[0],
+                          "number": ([b["issue"] for b in batches if b["issue"] in [i["number"] for i in issues]] or eigen or [i["number"] for i in issues] or [None])[0],
                           "quiz": next((q["stem"] for q in quizzes if q["on_main"]), None),
                           "sitting": made["ai_url"].rsplit("/", 1)[-1] if made.get("ai_url") else None,
                           "section": "keys", "step": "github"}
@@ -4417,6 +4471,8 @@ def main() -> int:
                 kind.evaluate("e => { let p = e.parentElement; while (p && !(p.scrollHeight > p.clientHeight + 9 && getComputedStyle(p).overflowY !== 'visible')) p = p.parentElement; (p ?? document.scrollingElement).scrollBy(0, 4); }")
                 expect(page.get_by_role("tooltip")).to_contain_text("What the student uses", timeout=5_000)
                 page.mouse.move(2, 400)
+                page.goto(base + "/agents")   # long enough on the page for its assistants' lines to come
+                page.wait_for_timeout(2_500)
                 # An assistant's name has its line a moment after the page opens: silent is what never had one.
                 spoke = {line.rpartition(" | ")[0] for line in run.explained if not line.endswith(" | ")}
                 silent = sorted({line[:-3] for line in run.explained if line.endswith(" | ")} - spoke)

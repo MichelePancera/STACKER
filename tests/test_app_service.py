@@ -687,7 +687,7 @@ def test_committing_a_branchless_edit_opens_the_branch_commits_and_logs_it(monke
     assert opened == [("top/q.xml", bank["info"].path, "gitsync")]
     assert committed[0][:3] == ("human-edit/q", "top/q.xml", "<new/>") and committed[0][3]
     record = run.records()[-1]
-    assert record["event"] == "human_edit" and record["xml"] == "<new/>"
+    assert record["event"] == "human_edit" and record["xml"] == "<new/>\n"   # as the bank stores it
     assert record["branch_name"] == "human-edit/q" and record["pr_url"] == "https://example.invalid/pr/9"
     assert record["layout"] == "gitsync", "the next save must go straight to this branch, in the right folder"
 

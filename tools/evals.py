@@ -47,7 +47,7 @@ RESULTS = os.path.join(EVALS, "eval_runs.jsonl")
 PERSONAS = os.path.join(HERE, "blind_personas")
 CLICKS = ("click", "click_at", "choose", "press", "drag")
 SAID = ("confusions", "had_to_think", "annoyed_by", "wanted_but_couldnt", "words_not_understood")
-IMPRESSIONS = ("would_use_why", "compared", "to_a_colleague", "liked", "put_off")   # Michele, 2026-12-30: what they thought of the app
+IMPRESSIONS = ("would_use_why", "next_time_why", "compared", "to_a_colleague", "liked", "put_off")   # Michele, 2026-12-30: what they thought of the app
 
 
 # --- The objectives -------------------------------------------------------------------------------
@@ -170,6 +170,7 @@ def record(folder: str, task: str, logs=(), **known) -> dict:
             "scores": {k: v for k, v in scores.items() if isinstance(v, (int, float))},
             "said": {kind: [s for c in cases for s in _strings(c.get(kind))] for kind in SAID},
             "would_use": str(thought.get("would_use", "")).lower(),
+            "next_time": str(thought.get("next_time", "")).lower().split(":")[0].strip(),   # the real alternatives: Moodle's form, an AI chat (Michele, 2026-12-31)
             "impressions": {kind: _strings(said if isinstance(said, list) else [said])
                             for kind in IMPRESSIONS if (said := thought.get(kind))},
             "how_it_went": " ".join(str(c.get("how_it_went", "")) for c in cases),

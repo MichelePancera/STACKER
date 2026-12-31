@@ -1682,7 +1682,7 @@ def create_app(
             version_count, changed = histories.get(path, (None, None))
             listed.append({"path": path, "idnumber": idnumber, "tags": list(tags or []),
                            "title": detail.get("title", ""), "category": detail.get("category", ""),
-                           "version_count": version_count, "changed": changed,
+                           "version_count": version_count, "changed": changed, "variants": detail.get("variants"),
                            "open_branches": open_branches.get(path, []),
                            # Whether this exact version was approved (agents/question_review.py, #28).
                            "review": reviews.get(path, {"state": "never", "by": [], "when": None})})

@@ -167,6 +167,8 @@ export interface QuestionItem {
   open_branches: string[];
   version_count?: number;
   changed?: string;
+  /* Deployed variants; 0 when it draws values and has none; null when it is the same for everybody. */
+  variants?: number | null;
   /* Whether the bank's current version was reviewed (issue #28; agents/question_review.py). */
   review?: QuestionReview;
 }

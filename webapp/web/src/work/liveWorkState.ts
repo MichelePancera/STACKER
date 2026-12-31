@@ -19,7 +19,7 @@ export const useHidden = () => useSyncExternalStore((l) => { listeners.add(l); r
 export interface Card { title: string; where: string; asks: string }
 export interface Work {
   title: string; since: string | null; attempt: number; thinking: string;
-  cards: Card[]; parts: DraftPart[]; looked: string; tried: string[]; trying: boolean; passed: number | null; testing: boolean;
+  cards: Card[]; parts: DraftPart[]; looked: string; tried: string[]; trying: boolean; onVariants: string; passed: number | null; testing: boolean;
   wrong: string;                       // what STACK found in the last try, while it is put right
   tries: { who: string; answers: string }[]; doubts: number; students: "" | "trying" | "tried";
   reading: boolean; judged: string[];  // the Planner's look at the question, and what it settled of the students' doubts
@@ -29,7 +29,7 @@ export interface Work {
 export function workOf(events: EventItem[], draft: DraftPart[], live: LiveThinking | null = null): Work | null {
   let from = 0;
   events.forEach((e, i) => { if (e.kind === "waiting" && !e.waiting) from = i; });
-  const work: Work = { title: "", since: null, attempt: 0, thinking: "", cards: [], parts: [], looked: "", tried: [], trying: false, passed: null, testing: false,
+  const work: Work = { title: "", since: null, attempt: 0, thinking: "", cards: [], parts: [], looked: "", tried: [], trying: false, onVariants: "", passed: null, testing: false,
     wrong: "", tries: [], doubts: 0, students: "", reading: false, judged: [] };
   let atWork = 0;
   for (const e of events.slice(from)) {
@@ -44,7 +44,8 @@ export function workOf(events: EventItem[], draft: DraftPart[], live: LiveThinki
       case "first_look": work.looked = e.text ?? ""; break;
       case "observing": work.trying = true; work.wrong = ""; break;
       case "answers_tried": work.trying = false; work.tried = (e.text ?? "").split("\n").slice(1).map((l) => l.trim()).filter(Boolean); break;
-      case "checking": work.trying = false; work.testing = true; break;
+      case "checking": work.trying = false; work.testing = true;
+        work.onVariants = Number(d.answers) ? `STACK is typing ${d.answers} answers into it, on ${Number(d.variants) === 1 ? "its one variant" : `each of ${d.variants} variants`}.` : ""; break;
       case "check_passed": work.testing = false; break;
       case "check_failed": work.trying = work.testing = false; work.wrong = (e.text ?? "").replace(/^FAILED: /, ""); break;
       case "passed_draft": work.passed = e.seq; break;

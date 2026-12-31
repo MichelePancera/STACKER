@@ -31,7 +31,7 @@ still reads every render for signs.
 import dataclasses
 import re
 
-from agents.castext_tidy import (box_left_in_maths, boxes_out_of_maths, correct_said_once, drawings_that_start, language_problems, math_comparisons, names_that_can_be_negative,
+from agents.castext_tidy import (box_left_in_maths, boxes_out_of_maths, correct_said_once, drawings_that_start, nothing_but_correct, sets_with_braces, language_problems, math_comparisons, names_that_can_be_negative,
                                  parenthesised_negatives, plain_markup, plots_out_of_maths)
 from agents.maxima_tidy import RANDOM_PLACE, tidy
 from agents.numcheck_block import with_numcheck
@@ -267,6 +267,8 @@ def _castext(text: str, signed: set) -> tuple:
     fixes += more
     text, more = boxes_out_of_maths(text)
     fixes += more
+    text, more = sets_with_braces(text)
+    fixes += more
     text, more = parenthesised_negatives(text, signed)
     return text, fixes + more
 
@@ -310,8 +312,11 @@ def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixe
     lines, out, i = body.split("\n"), [], 0
     # STACK's own words are shown only in its standard style, and a node's score comes before its feedback.
     standard, full = not re.search(r"(?m)^\s*FEEDBACKSTYLE:\s*[^1\s]", body), False
+    goes_on = False   # the node's true branch leads to another one
     while i < len(lines):
         line = lines[i]
+        if (to := re.match(r"\s*(NODE \d+|TRUENEXT)\s*:\s*(\S*)", line)):
+            goes_on = to.group(1) == "TRUENEXT" and to.group(2) not in ("", "-1")
         if (said := re.match(r"\s*(NODE \d+|TRUESCORE)\s*:\s*(\S*)", line)):
             full = said.group(1) == "TRUESCORE" and said.group(2) in ("1", "1.0")
         if line.strip().startswith("FEEDBACKVARIABLES:") and "tidy_maxima" in tools:
@@ -329,6 +334,9 @@ def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixe
             if full and standard and feedback.group(1).startswith("TRUE"):
                 html, once = correct_said_once(html)
                 more = more + once
+                if not goes_on:
+                    html, once = nothing_but_correct(html)
+                    more = more + once
             fixes += [f"PRT {name}: {fix}" for fix in more]
             problems += language_problems(html, question_text, f"PRT {name}'s feedback")
             line = feedback.group(1) + html

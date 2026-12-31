@@ -80,6 +80,8 @@ REPORT_SHAPE = """{
     "put_off": ["what put you off, the worst first"],
     "would_use": "yes | maybe | no",
     "would_use_why": "honestly, with your own students and your own work next week: why, or what would have to change first",
+    "next_time": "stacker | moodle | ai chat | other: for this same job again, the ONE you would open, now that you have tried this",
+    "next_time_why": "why that one, and what you would have to see to choose otherwise",
     "compared": "against how you do this today (Moodle's own form, an AI chat, a colleague, paper): what is better here, and what is worse",
     "to_a_colleague": "what you would tell a colleague about it, in your own words, over a coffee"
   }

@@ -249,6 +249,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const secondLook = useSecondLook(bank, path);
   const shownAt = useRef({ path: "", written: 0 });
   const typing = boxes.some(isChanged);
+  const secondLookNow = useRef(0);
+  useEffect(() => { secondLookNow.current = secondLook.written; });
   useEffect(() => {
     if (blank || !record) return;
     const before = shownAt.current;
@@ -382,6 +384,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     api.save(sitting.id, seqNow.current, sent, choice).then(async (r) => {
       if (!r.saved) { toast(r.status?.message || "Nothing changed: nothing to save."); return; }
       forgetBankListing(bank);
+      // What is on the page is the newest there is: the second look, over meanwhile, was read again over the words just saved, and
+      // they looked lost (T25, 2026-12-31).
+      shownAt.current = { path, written: secondLookNow.current };
       await settle(r.seq!, sent);
       setOnDraft(true);
       setJustAdded(false);
@@ -897,7 +902,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             ) : (
               <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
                 <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-                  onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
+                  onExpired={preview.retry} versionKey={versionKey} showing={showing} proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
               </Keep>
             )}
           </div>
@@ -907,7 +912,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {previewPlace === "window" ? (
         <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
           <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-            onExpired={preview.retry} versionKey={versionKey} showing={showing} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
+            onExpired={preview.retry} versionKey={versionKey} showing={showing} proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
         </Keep>
       ) : null}
 

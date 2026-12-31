@@ -29,6 +29,7 @@ import { WhatWasChecked } from "./WhatWasChecked";
 import { VariantsSideBySide } from "./VariantsSideBySide";
 import { PreviewBarActions } from "./previewPlace";
 import { isVersionOf, keepRender, keptRender, lastShown, preferredPreviewLanguage, takeFirstFailure, typedBefore } from "./previewMemory";
+import { triedNow } from "./trying";
 
 let nextPreparation = 0;
 
@@ -66,13 +67,15 @@ interface Props {
   onKeepAnswers?: (tried: TriedAnswer[]) => void;
   /* In the editor: students get the variants of `seeds` but this one. */
   onDropVariant?: (seed: number, seeds: number[]) => void;
+  /* A draft just written or saved: what STACK tried stands above the question, said without a press. Else what the page shows decides. */
+  proof?: boolean;
 }
 export type Drawn = boolean | "no answer" | null;
 
 /* Nobody answered, STACK or the app's server: that says nothing about the question. */
 export const notAnswering = (error: ApiError) => error.status === 0 || error.status === 503;
 
-export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, treesShown, startSeed, onDrawn, onKeepAnswers, onDropVariant }: Props) {
+export function StudentPreview({ prepared: given, error, onRetry, onExpired, versionKey, questionKey, typedKey, showing, inPlace, treesShown, startSeed, onDrawn, onKeepAnswers, onDropVariant, proof }: Props) {
   // The version on screen, kept while the page finds out what it shows (Back from the editor
   // asks for the versions again): no blank bar, no skeleton, until another version is shown.
   // Only for the same question: another question's version is dropped at once (a skeleton).
@@ -192,6 +195,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
       else if (m.type === "cleared" && typedKey) typedBefore.delete(typedKey);
       else if (m.type === "height" && typeof m.px === "number") setHeight(Math.max(120, Math.min(m.px, 20000)));
       else if (m.type === "validate" || m.type === "grade") {
+        triedNow();
         const shown = typeof m.showId === "number" ? shows.current.get(m.showId) : undefined;
         if (!shown) return;
         const answers = sanitizeAnswers(m.answers);
@@ -248,6 +252,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
   }
 
   const loading = !body && !shownOnce;
+  const atOnce = proof ?? (!treesShown && !onDropVariant && !!showing?.draft);
   return (
     <section className="preview-frame light-island" aria-label="Try it as a student">
       <div className="preview-frame__bar">
@@ -279,6 +284,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
         </div>
       </div>
       {body ? <div className="preview-frame__body">{body}</div> : null}
+      {previewId && atOnce && shownOnce && !body ? <div className="preview-frame__body preview-frame__proof">
+        <WhatWasChecked previewId={previewId} variants={seeds.length} atOnce seed={seedShown} /></div> : null}
       {/* The frame is kept so a new variant swaps in place, without a flash. While it loads, the
           skeleton covers it, and the frame stays laid out and VISIBLE under it: a frame hidden
           (visibility:hidden, display:none, transparent) gets its timers slowed by Chromium to one a
@@ -296,8 +303,8 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
           </div>
         ) : null}
       </div>
-      {previewId && !treesShown && !onDropVariant && shownOnce && !body ? <div className="preview-frame__body preview-frame__after">
-        <WhatWasChecked previewId={previewId} variants={seeds.length} atOnce={!!showing?.draft} /></div> : null}
+      {previewId && !atOnce && !treesShown && !onDropVariant && shownOnce && !body ? <div className="preview-frame__body preview-frame__after">
+        <WhatWasChecked previewId={previewId} variants={seeds.length} atOnce={false} /></div> : null}
       {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} /></div> : null}
       {previewId && seedShown !== null && shownOnce && !body && typedBoxes(lastReply.current).length ? <div className="preview-frame__body preview-frame__after">
         <SeveralAnswers key={severalKey} memory={severalKey} previewId={previewId} seed={seedShown} language={languageShown} boxes={typedBoxes(lastReply.current)} onKeep={onKeepAnswers} /></div> : null}

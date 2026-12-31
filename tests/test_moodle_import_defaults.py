@@ -277,3 +277,10 @@ def test_a_boxs_tree_with_no_tag_gets_it_and_another_tree_is_left():
         "<questionnote>", "<specificfeedback format=\"html\"><text>[[feedback:prt_ans1]]</text></specificfeedback>\n<questionnote>")
     assert make_import_safe(at_the_end).count("[[feedback:prt_ans1]]") == 1
     assert "[[feedback:Result]]" not in make_import_safe(_with_questiontext(text, prt_name="Result"))
+
+
+def test_a_question_is_stored_ending_in_one_newline_as_gitsync_writes_it(tmp_path):
+    """2026-12-31, the real gitsync plugin: every question saved here came back from Moodle as changed, for a newline at its end."""
+    from agents.question_bank import stored_form
+    xml = "<quiz><question type=\"stack\"><name><text>A</text></name></question></quiz>"
+    assert stored_form(xml, str(tmp_path)).endswith("</quiz>\n") and stored_form(xml + "\n\n", str(tmp_path)) == stored_form(xml, str(tmp_path))

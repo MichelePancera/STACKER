@@ -526,6 +526,16 @@ def stack_words(message: str) -> str:
     return re.sub(r"</?(?:span|p|div|br|b|i|em|strong|code|ul|li)\b[^>]*>", "", said).strip()
 
 
+def unanswered_boxes(xml: str) -> list:
+    """The names of the inputs whose model answer is empty."""
+    found = []
+    for block in _INPUT_BLOCK.findall(xml):
+        name, answer = (re.search(rf"<{tag}>(.*?)</{tag}>", block, re.S) for tag in ("name", "tans"))
+        if name and not (answer and _CDATA.sub(lambda m: m.group(1), answer.group(1)).strip()):
+            found.append(name.group(1).strip())
+    return found
+
+
 _CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 
 
@@ -711,7 +721,11 @@ class StackApiClient:
             return None, f"STACK API at {url} returned a non-JSON response (status {response.status_code})."
 
         if response.status_code >= 400:
-            return None, stack_words(data.get("message") or "") or f"STACK API error (status {response.status_code}), no message given."
+            said = stack_words(data.get("message") or "")
+            empty = unanswered_boxes(str(body.get("questionDefinition") or "")) if re.search(r"error occ?urr?ed while processing", said, re.I) else []
+            if empty:   # STACK's words name nothing: the box was far down the page (T44, 2026-12-31)
+                return None, (f"The box {empty[0]} has" if len(empty) == 1 else f"The boxes {', '.join(empty)} have") + " no model answer yet: STACK can't show the question until it is filled in."
+            return None, said or f"STACK API error (status {response.status_code}), no message given."
 
         return data, None
 

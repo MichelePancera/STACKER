@@ -1064,3 +1064,11 @@ def test_stack_s_own_markup_is_not_read_out():
     said = 'You have a missing right bracket <span class="stacksyntaxexample">)</span> in the expression: <span class="stacksyntaxexample">(</span>.'
     assert stack_words(said) == "You have a missing right bracket “)” in the expression: “(”."
     assert stack_words("x<y is not a number") == "x<y is not a number" and stack_words("") == ""
+
+
+def test_stacks_vague_error_names_the_box_with_no_model_answer(monkeypatch):
+    """T44, 2026-12-31: the preview said only "An error occurred while processing the question"; the empty field was far down the page."""
+    _recording_test_server(monkeypatch, lambda seeds: ({"message": "An Error occured while processing the question"}, 500))
+    xml = "<input><name>ans1</name><tans>ta1</tans></input><input><name>ans2</name><tans><![CDATA[]]></tans></input>"
+    _, error = StackApiClient(base_url="http://fake").render(f"<quiz><question>{xml}</question></quiz>")
+    assert "ans2" in error and "ans1" not in error and "model answer" in error

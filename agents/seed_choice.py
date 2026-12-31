@@ -79,6 +79,14 @@ RIGHT_ANSWER_TOO_OFTEN = ("On that many variants it isn't a bad draw: the model 
 # A draw in the question variables: rand, rand_with_step, rand_selection, random_permutation..., or the seed
 # itself (`angles[1+mod(stack_seed,5)]`, B24); comments taken out first, so `/* nothing random */` is not one.
 _DRAWS = re.compile(r"\brand\w*\s*\(|\bstack_seed\b")
+
+
+def variants_of(xml: str):
+    """How many variants a question has deployed, 0 when it draws values and has none; None when it is the same for everybody (the bank's list, T56, 2026-12-31)."""
+    variables = re.search(r"<questionvariables>(.*?)</questionvariables>", xml, re.S)
+    if not variables or not _DRAWS.search(re.sub(r"/\*.*?\*/", "", variables[1], flags=re.S)):
+        return None
+    return len(re.findall(r"<deployedseed>", xml))
 _COMMENT = re.compile(r"/\*.*?\*/", re.S)
 _QTEST = re.compile(r"<qtest>(.*?)</qtest>", re.S)
 

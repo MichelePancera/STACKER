@@ -485,7 +485,9 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
         from agents.stack_api_client import CHECK_SEEDS, _DEPLOYED_SEED
         tried = _DEPLOYED_SEED.findall(candidate_xml) or [str(s) for s in range(1, CHECK_SEEDS + 1)]
         candidate_xml = with_deployed_seeds(candidate_xml, [s for s in tried if s not in drop])
-    say("stack_api", "checking", "checking the result (render + test)...")
+    from agents.stack_api_client import _DEPLOYED_SEED, with_check_seeds
+    say("stack_api", "checking", "checking the result (render + test)...", answers=candidate_xml.count("<qtest>"),
+        variants=len(_DEPLOYED_SEED.findall(with_check_seeds(candidate_xml))))   # said while they wait: what STACK does here is what a chat doesn't
     check_result = stack_api_client.check_question(candidate_xml)
     warnings += list(getattr(check_result, "warnings", []) or [])
     if missed_before:
