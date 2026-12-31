@@ -13,8 +13,15 @@ echo "20 more, four at a time:"; time (for i in $(seq 5); do start & start & sta
 sleep 2
 question=$(find "$2" -name AlgMap-3-8.xml | head -1)
 "$root/bin/php" -n -r 'echo json_encode(["questionDefinition"=>file_get_contents($argv[1])]);' "$question" > /tmp/how_fast.json
-for route in render render render test test; do
+for route in render render render test test test; do
   curl -s -o /dev/null -w "$route: %{time_total} s\n" -H "Content-Type: application/json" --data @/tmp/how_fast.json "http://127.0.0.1:3190/$route"
 done
+# The same check once more, keeping what STACK asks of Maxima: how many times, and how long Maxima alone takes over it.
+image=$root/data/stack/maxima-optimised; asked=$(mktemp -d)
+mv "$image" "$image.real"
+printf '#!/bin/bash\nf=$(mktemp "%s/XXXXXX"); sed "/^quit();/q" > "$f"; exec "%s.real" < "$f"\n' "$asked" "$image" > "$image"; chmod +x "$image"
+curl -s -o /dev/null -H "Content-Type: application/json" --data @/tmp/how_fast.json "http://127.0.0.1:3190/test"
+echo "One check asks Maxima $(ls "$asked" | wc -l) times. All of them again, without PHP:"
+time for f in "$asked"/*; do "$image.real" < "$f" > /dev/null 2>&1; done
 kill "$ours"; sleep 3
 rm -rf "$(dirname "$root")"
