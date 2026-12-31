@@ -250,6 +250,17 @@ def test_answers_go_to_stack_as_moodles_form_sends_them():
     assert "<deployedseed>3</deployedseed>" in body["questionDefinition"]
 
 
+def test_a_grid_is_filled_however_its_written_and_what_isnt_a_grid_is_said_to_be_about_the_tool():
+    """T55, 2026-12-31: [[1,0,1]] "could not be read", the student reported the question, and its text went out asking for matrix(...)."""
+    from agents.student_view import _matrix_cells
+    row = {"ans_sub_0_0": "1", "ans_sub_0_1": "0", "ans_sub_0_2": "1"}
+    assert _matrix_cells("ans", "[[1,0,1]]", 1) == _matrix_cells("ans", "[1, 0, 1]", 1) == _matrix_cells("ans", "matrix([1,0,1])", 1) == row
+    assert _matrix_cells("ans", "[[1],[2]]", 2) == _matrix_cells("ans", "[1,2]", 2) == {"ans_sub_0_0": "1", "ans_sub_1_0": "2"}
+    question = BlindQuestion(XML, FakeStack())
+    assert "types no brackets and no matrix()" in question.show()
+    assert "no fault of the question" in question.submit({"ans3": "1, 2"})
+
+
 def test_submit_shows_the_mark_and_feedback_and_the_worked_solution_once():
     client = FakeStack()
     question = BlindQuestion(XML, client)

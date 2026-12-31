@@ -97,6 +97,23 @@ def test_nobody_there_the_newest_first_on_two_variants_then_the_others_on_all(id
     assert idle.work() == 2
 
 
+def test_the_page_says_somebody_is_there_well_before_the_checks_would_start():
+    """After 5 seconds since 2026-12-31: told every 20, as it was, they would have started while the person was typing."""
+    import re
+    with open("webapp/web/src/shell/here.ts", encoding="utf-8") as f:
+        every = int(re.search(r"EVERY_MS = ([\d_]+)", f.read())[1].replace("_", "")) / 1000
+    assert idle_checks.AWAY == 5 and every * 2 < idle_checks.AWAY
+
+
+def test_the_battery_is_looked_at_once_a_minute(idle):
+    looks = []
+    idle._battery = lambda: looks.append(1) or True
+    for second in range(30):
+        idle.clock["t"] = idle_checks.AWAY + second
+        assert not idle.may_work()
+    assert len(looks) == 1
+
+
 def test_it_stops_when_the_person_is_back(idle, monkeypatch):
     idle.clock["t"] = idle_checks.AWAY + 1
     check = bank_analysis.check_sorted

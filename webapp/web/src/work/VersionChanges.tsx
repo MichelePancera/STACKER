@@ -26,15 +26,15 @@ export function Different({ parts }: { parts: Changes["parts"] }) {
   );
 }
 
-export function VersionChangesDialog({ bank, path, index, draft, onClose }:
-  { bank: string; path: string; index: number; draft: boolean; onClose: () => void }) {
+export function VersionChangesDialog({ bank, path, commit, draft, onClose }:
+  { bank: string; path: string; commit: string; draft: boolean; onClose: () => void }) {
   const [found, setFound] = useState<Changes | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
     let live = true;
-    api.versionChanges(bank, path, index).then((r) => { if (live) setFound(r); }, (e: ApiError) => { if (live) setProblem(e.detail); });
+    api.versionChanges(bank, path, commit).then((r) => { if (live) setFound(r); }, (e: ApiError) => { if (live) setProblem(e.detail); });
     return () => { live = false; };
-  }, [bank, path, index]);
+  }, [bank, path, commit]);
   const same = found && !found.parts.length && !found.others.length;
   return (
     <Dialog wide title={found ? `${draft ? "This draft" : `Version ${found.number}`}, against version ${found.against}` : "What changed"} onClose={onClose}

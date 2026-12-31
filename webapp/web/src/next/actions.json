@@ -27,6 +27,7 @@
     "restore_version": { "label": "Restore this version", "icon": "undo" },
     "change_with_ai": { "label": "Change with the AI", "icon": "chat" },
     "improve": { "label": "Improve", "icon": "better" },
+    "what_changed": { "label": "What changed", "icon": "eye" },
     "analyze": { "label": "Analyze", "icon": "analyze" },
     "make_a_copy": { "label": "Make a copy", "icon": "copy", "to": "blank_question" },
     "rename": { "label": "Rename", "icon": "edit", "to": "editor", "query": { "rename": "1" } },

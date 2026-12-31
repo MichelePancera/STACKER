@@ -422,7 +422,7 @@ function Stack({ view }: { view: SettingsView }) {
       {/* On the two shared servers it never runs, whatever this says (agents/idle_checks.py). */}
       <label className="check"><input type="checkbox" checked={view.stack.idle_checks && choice !== "idems" && choice !== "edinburgh"} disabled={choice === "idems" || choice === "edinburgh"} onChange={(e) => idle(e.target.checked)} />
         <span><b>Check my banks while I'm away</b><br /><span className="muted small">{choice === "idems" || choice === "edinburgh" ? "Not on a server shared with others: it needs STACK on this computer, or your university's."
-          : "After three minutes without you, one question at a time, never on battery. Nothing in your banks changes; the list shows a tick beside each question checked."}</span></span></label>
+          : "After five seconds without a key or a click, one question at a time, never on battery. Nothing in your banks changes; the list shows a tick beside each question checked."}</span></span></label>
       <p className="muted small">What goes to the STACK server: the question and test answers, never student data.</p>
     </>
   );

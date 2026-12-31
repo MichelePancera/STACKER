@@ -51,7 +51,7 @@ def test_the_free_check_runs_alone_unless_the_ai_is_asked_for(bank, monkeypatch)
     shown = _ended(runs.begin("Bank"))
     assert (shown["checked"], shown["total"], shown["ai"]) == (3, 3, False)
     assert [(p["id"], p["state"]) for p in shown["parts"]] == [("check", runs.DONE)]
-    assert shown["headline"] == "Of 3: 3 with nothing to say."
+    assert shown["headline"] == "Of 3: 3 that pass STACK's checks."
 
 
 def test_a_few_variants_and_all_of_them_only_when_asked(bank, monkeypatch):
@@ -165,7 +165,7 @@ def test_what_is_missing_is_said_once(tmp_path):
 
 def test_the_headline_never_says_all_is_well_over_an_answer_marked_wrongly():
     assert runs._words(0, 2, 0, 1, 3, 3) == ("Of 3: 2 where a right answer may lose marks, or a wrong one get them, "
-                                             "1 with nothing to say.")
+                                             "1 good as it is.")
     assert runs._words(1, 0, 0, 0, 1, 3).startswith("So far, of 1 of 3: 1 to fix")
 
 
@@ -221,6 +221,7 @@ def test_a_file_of_the_run_is_never_read_half_written(tmp_path):
     writers = [threading.Thread(target=write, args=(who,)) for who in range(2)]
     for writer in writers:
         writer.start()
+    began = time.monotonic()
     try:
         for _ in range(150):
             if len(read_json(path)["questions"]) != 3000:
@@ -230,6 +231,7 @@ def test_a_file_of_the_run_is_never_read_half_written(tmp_path):
         for writer in writers:
             writer.join()
     assert not wrong and os.listdir(folder) == ["run.json"], "no temporary left behind"
+    assert time.monotonic() - began < 40, "they take turns: getting in each other's way it took over a minute, and failed (2026-12-31)"
 
 
 def test_a_line_still_being_written_is_left_for_the_next_reading(tmp_path):

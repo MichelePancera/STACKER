@@ -397,6 +397,9 @@ class BatchStore:
                 with open(path + ".new", "w", encoding="utf-8") as f:
                     f.write(text)
                 replace_whole(path + ".new", path)
+                # Read again even when size and time look the same: Windows' clock moves every 16 ms, and two saves of one
+                # length within them looked like one, so the later change was lost (0 -> 1, on GitHub's computers, 2026-12-31).
+                self._read.pop(path, None)
 
     def update(self, batch_id: str, change: Callable[[Batch], object]):
         """Load the batch, change it, save it, under the one lock; answers what `change` answered."""

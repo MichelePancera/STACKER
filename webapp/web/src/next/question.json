@@ -5,7 +5,7 @@
   "old_version": { "ends": false, "primary": "restore_version", "actions": ["edit"] },
   "draft_open": { "ends": false, "say": "A draft of this question is open.", "primary": "see_draft", "actions": ["download_for_moodle"] },
 
-  "draft": { "ends": false, "say": "Draft · not in your bank yet", "primary": "add_to_bank", "actions": ["edit", "improve", "carry_on_with_ai", "download_for_moodle"] },
+  "draft": { "ends": false, "say": "Try it below, then add it.", "primary": "add_to_bank", "actions": ["edit", "what_changed", "improve", "carry_on_with_ai", "download_for_moodle"] },
   "draft_plan_only": { "ends": false, "say": "Only the plan so far: the question isn't written yet.", "primary": "carry_on_with_ai", "actions": ["write_myself", "edit", "its_plan"] },
   "draft_empty": { "ends": false, "say": "Nothing is written on this draft yet.", "primary": "write_myself", "actions": ["edit", "carry_on_with_ai"] },
 

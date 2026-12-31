@@ -5,4 +5,5 @@
 let last = 0;
 export const triedNow = () => { last = Date.now(); };
 /* How long still to wait, in ms; 0 when nobody is trying. */
-export const tryingFor = () => Math.max(0, last + 10_000 - Date.now());
+// 20 s, not 10: the next answer was being typed 11 s after the last mark, and the page went (T54 again, 2026-12-31).
+export const tryingFor = () => Math.max(0, last + 20_000 - Date.now());

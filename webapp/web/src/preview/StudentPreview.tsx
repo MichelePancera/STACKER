@@ -195,6 +195,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
       if (m.type === "ready") setFrameLoads((n) => n + 1);
       else if (m.type === "shown") setShownOnce(true);
       else if (m.type === "cleared" && typedKey) typedBefore.delete(typedKey);
+      else if (m.type === "typing") triedNow();
       else if (m.type === "height" && typeof m.px === "number") setHeight(Math.max(120, Math.min(m.px, 20000)));
       else if (m.type === "validate" || m.type === "grade") {
         triedNow();

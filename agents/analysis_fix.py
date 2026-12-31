@@ -131,6 +131,15 @@ _OF_FORM = ("If that answer is equal to the right one, its form is what is wrong
 _STAYS = ("What students are asked stays as it is: the question's words, its numbers and its right answer. Change marking, feedback, worked solution, "
           "hints and tests around it. Only where a line above asks for other words or other numbers, change those, and no more: to rule out a value, "
           "leave that value out.")
+# When all that was ticked is feedback: "name the mistake; consider a non-integer c" brought other numbers and another sentence, and
+# the lecturer threw the whole draft away (tester T29, 2026-12-31).
+_STAYS_WHOLE = ("What students are asked stays exactly as it is: the question's words, its numbers and its right answer, also where a line above "
+                "suggests others. Change marking, feedback, worked solution, hints and tests around it.")
+
+
+def _feedback_only(what: list) -> bool:
+    return all(line.startswith(("teaching: ", "a wrong answer gets no feedback", bank_analysis.COINCIDES))
+               and not improve.changes_the_question({"kind": line.removeprefix("teaching: ").split(":", 1)[0]}) for line in what)
 
 
 def _itself(changes: dict) -> list:
@@ -189,7 +198,8 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
                + "\nWhere one is a matter of taste, or already right, leave it as it is.")
     if any(line.startswith("a wrong answer gets full marks") for line in item["what"]):
         request += "\n" + _OF_FORM
-    request += "\n\n" + _STAYS
+    whole = _feedback_only(item["what"])
+    request += "\n\n" + (_STAYS_WHOLE if whole else _STAYS)
     declined = _declined(run, item["path"])
     if declined:
         request += ("\n\nThe teacher said NO to these: leave what they are about exactly as it is, even where a line above names it too:\n"
@@ -203,17 +213,21 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
     said, still = _second_look(result.final_xml, tries)
     fields = fields_text_from_xml(old)
     taken = _taken_out(declined, fields, fields_text_from_xml(result.final_xml))
-    if still or taken:
+    touched = _itself(changes(old, result.final_xml)) if whole else []
+    if still or taken or touched:
         back = "\n\nChanged once already, but"
         if still:
             back += " STACK still marks these as before:\n" + "\n".join(f"- {t['finding']}: {t['outcome']}" for t in still)
         if taken:
             back += ("\n\nAnd" if still else "") + " these were to stay as they were. Put them back word for word:\n" + "\n".join(f"- {words}" for _, words in taken)
+        if touched:
+            back += ("\n\nAnd" if still or taken else "") + f" {' and '.join(touched)} changed, and nobody asked for that. Put it back as it was before."
         again = guide_work._written(request + back, bank, title, result.final_xml, only_that=True)
         if again.succeeded:
             said_again, still_again = _second_look(again.final_xml, tries)
             taken_again = _taken_out(declined, fields, fields_text_from_xml(again.final_xml))
-            if len(still_again) + len(taken_again) < len(still) + len(taken):
+            touched_again = _itself(changes(old, again.final_xml)) if whole else []
+            if len(still_again) + len(taken_again) + len(touched_again) < len(still) + len(taken) + len(touched):
                 result, said, still, taken = again, said_again, still_again, taken_again
     result.final_xml = _no_hint_unasked(old, result.final_xml, item["what"])
     if not describe_fields_change(fields_text_from_xml(old), fields_text_from_xml(result.final_xml)):

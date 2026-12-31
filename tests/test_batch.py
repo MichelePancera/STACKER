@@ -8,6 +8,7 @@ whole road on the stand-in server.
 """
 
 import json
+import os
 import threading
 import time
 from types import SimpleNamespace
@@ -1081,6 +1082,30 @@ def test_the_hand_over_runs_the_talk_under_the_batchs_run_and_tells_the_concierg
 
 
 # --- The final reviews, and the orchestrator's cross-check (2026-10-22) -------------------------------
+
+
+def test_two_changes_in_the_same_instant_are_both_read_back(world):
+    # Same length, and the same time on the file: the store took the second for the first and gave back the old one.
+    batch = batches.create("Bank", 10)
+    store = batches.store()
+    path = store._path(batch.id)
+    store.load(batch.id)
+    then = os.stat(path)
+
+    def change(b):
+        b.plan_approval_untold = 1
+    real = batches.replace_whole
+
+    def in_the_same_instant(new, whole):
+        real(new, whole)
+        os.utime(whole, ns=(then.st_atime_ns, then.st_mtime_ns))
+    batches.replace_whole = in_the_same_instant
+    try:
+        store.update(batch.id, change)
+    finally:
+        batches.replace_whole = real
+    assert os.stat(path).st_mtime_ns == then.st_mtime_ns and os.stat(path).st_size == then.st_size
+    assert store.load(batch.id).plan_approval_untold == 1
 
 
 @pytest.fixture

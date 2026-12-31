@@ -6,7 +6,8 @@ questions of the user's banks are already checked". No AI in them, so no cost; n
 is a mark (agents/checked_marks.py: the ticks in the list) and STACK's answers kept (agents/stack_answers.py), so a later
 analysis has nothing to wait for.
 
-WHEN. After AWAY seconds without a key or a click in the app's windows, one question at a time; the person's first move
+WHEN. After AWAY seconds without a key or a click in the app's windows (5; Michele, 2026-12-31: "I'd make it much less" than
+the 3 minutes it was: a bank gets its ticks while its owner reads), one question at a time; the person's first move
 stops it, between two variants. Not on battery, and not while an assistant or an analysis works.
 
 WHERE. Only on a STACK that is the person's: on this computer, or their university's. Never on the two servers everybody
@@ -26,8 +27,9 @@ from typing import Callable, Iterator, Optional
 from agents import bank_analysis, checked_marks
 
 SETTING = "IDLE_CHECKS"   # "off": the person's switch
-AWAY = 180
-LOOK_EVERY = 20           # seconds between two looks at whether it may work
+AWAY = 5                  # more than twice what shell/here.ts waits between two signs of life
+LOOK_EVERY = 1            # seconds between two looks at whether it may work
+BATTERY_EVERY = 60        # and at the battery: on a Mac that starts a program
 
 
 def wanted() -> bool:
@@ -71,6 +73,7 @@ class IdleChecks:
         self._banks, self._keys, self._read, self._changed, self._client, self._busy = banks, keys, read, changed, client, busy
         self._battery, self._now = battery, now
         self._seen = now()
+        self._power: Optional[tuple] = None   # (when the battery was last looked at, whether it was in use)
         self._unanswered: set = set()   # marks' keys STACK gave no answer on
         self._wake = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -79,8 +82,13 @@ class IdleChecks:
     def person_is_here(self) -> None:
         self._seen = self._now()
 
+    def _unplugged(self) -> bool:
+        if self._power is None or self._now() - self._power[0] >= BATTERY_EVERY:
+            self._power = (self._now(), self._battery())
+        return self._power[1]
+
     def may_work(self) -> bool:
-        return (wanted() and self._now() - self._seen >= AWAY and not self._wake.is_set() and not self._battery()
+        return (wanted() and self._now() - self._seen >= AWAY and not self._wake.is_set() and not self._unplugged()
                 and self._client() is not None and not self._busy())
 
     def _back(self) -> bool:

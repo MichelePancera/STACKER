@@ -220,6 +220,7 @@
         if (root.asked[input] === now) return;
         root.asked[input] = now;
         root.checked = false;
+        tell({ type: "typing" });   // at the first letter, before STACK is asked: the page doesn't move now
         // The mark on screen is the last answer's, not this one's (a STACK expert took it for this one's, 2026-12-29).
         if (root.querySelector(".mark").textContent) root.classList.add("is-before");
         clearTimeout(timers[input]);

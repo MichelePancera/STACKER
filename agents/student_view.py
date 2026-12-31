@@ -33,7 +33,7 @@ _STACK_QUESTION = re.compile(r"<question type=\"stack\">.*?</question>", re.S)
 _INPUT_TAG = re.compile(r"\[\[input:([A-Za-z0-9_]+)\]\]")
 _VALIDATION_TAG = re.compile(r"\[\[validation:[A-Za-z0-9_]+\]\]")
 _FEEDBACK_TAG = re.compile(r"\[\[feedback:([A-Za-z0-9_]+)\]\]")
-_MATRIX = re.compile(r"\s*matrix\((.*)\)\s*", re.S)
+_MATRIX = re.compile(r"\s*(?:matrix\((.*)\)|(\[.*\]))\s*", re.S)
 _CHOICE_TYPES = ("radio", "dropdown", "checkbox")
 # How many times one student may submit: enough to try a dozen forms, few
 # enough that a model stuck in a loop stops.
@@ -45,13 +45,20 @@ MAX_SUBMISSIONS = 20
 MAX_PER_CALL = 10
 
 
-def _matrix_cells(name: str, value: str) -> dict:
-    """'matrix([1,2],[3,4])' -> {name_sub_0_0: '1', ...}: /grade wants one key per cell (as Moodle's form sends)."""
+def _matrix_cells(name: str, value: str, height=None) -> Optional[dict]:
+    """
+    'matrix([1,2],[3,4])' -> {name_sub_0_0: '1', ...}: /grade wants one key per cell (as Moodle's form sends). [[1,2],[3,4]] and,
+    for one row or one column, [1,2] fill the boxes as well; None for anything else.
+
+    A practice student wrote [[1,0,1]], was told STACK couldn't read it, and reported the question for it: the text went to the
+    teacher saying "Enter it as matrix([x, y, z])" over three plain boxes (T55, 2026-12-31).
+    """
     match = _MATRIX.fullmatch(value)
-    if not match:
-        return {name: value}
+    rows = re.findall(r"\[([^\[\]]*)\]", match.group(1) or match.group(2)) if match else []
+    if not rows:
+        return None
     cells = {}
-    for i, row in enumerate(re.findall(r"\[([^\[\]]*)\]", match.group(1))):
+    for i, row in enumerate(rows):
         depth, current, entries = 0, "", []
         for ch in row:
             depth += ch in "(["
@@ -64,6 +71,8 @@ def _matrix_cells(name: str, value: str) -> dict:
         entries.append(current)
         for j, entry in enumerate(entries):
             cells[f"{name}_sub_{i}_{j}"] = entry.strip()
+    if len(rows) == 1 and str(height or 1) == str(len(cells)):   # [1,2,3] into a column
+        return {f"{name}_sub_{j}_0": entry for j, entry in enumerate(cells.values())}
     return cells
 
 
@@ -146,8 +155,8 @@ class BlindQuestion:
             how = "one or more option numbers, comma-separated" if kind == "checkbox" else "one option number"
             return f"[input {name}, choose {how}: " + "; ".join(options) + "]"
         if kind == "matrix":
-            return (f"[input {name}: a {config.get('height', '?')}x{config.get('width', '?')} grid of boxes; "
-                    f"answer as matrix([row 1],[row 2],...)]")
+            return (f"[input {name}: a {config.get('height', '?')}x{config.get('width', '?')} grid of boxes, one entry in each: "
+                    "a student types no brackets and no matrix(). To fill it with these tools write matrix([row 1],[row 2],...)]")
         starts = re.search(r'\svalue="([^"]*)"', render)
         start_text = f", it starts with: {_as_text(starts.group(1))}" if starts and starts.group(1) else ""
         hint = config.get("syntaxHint") or ""
@@ -186,7 +195,11 @@ class BlindQuestion:
                 for option in [part.strip() for part in value.split(",") if part.strip()]:
                     sent[f"{name}_{option}"] = option
             elif kind == "matrix":
-                sent.update(_matrix_cells(name, value))
+                cells = _matrix_cells(name, value, self._inputs[name][1].get("height")) if value else {}
+                if cells is None:
+                    return None, (f"Error: {name} is a grid of boxes; with these tools write it as matrix([row 1],[row 2],...). "
+                                  "This is about the tool: a student fills the boxes, so it is no fault of the question.")
+                sent.update(cells)
             else:
                 sent[name] = value
         return sent, None

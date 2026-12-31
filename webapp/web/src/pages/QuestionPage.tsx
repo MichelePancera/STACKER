@@ -34,7 +34,7 @@ import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type DescriptionCheckAsk, type Prepared, type Version, workApi } from "../api";
-import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions,
+import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions, beingReadAgain,
   shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd, useToast } from "../components/ui";
@@ -234,8 +234,8 @@ export function QuestionPage() {
     );
   };
   // Add to bank's check, made while the draft is being read.
-  const ready = useReadyToAdd(view === "draft" && draftBranch && shown && prepared.prepared && !addWaits(atWork) ? `${bank}|${draftBranch}|${shown.commit}` : "",
-    () => workApi.draftReady(bank, draftBranch!).then((r) => (r.unreachable || !r.checked ? null : !r.failing)), 1200);
+  const [ready, readyTests] = useReadyToAdd(view === "draft" && draftBranch && shown && prepared.prepared && !addWaits(atWork) ? `${bank}|${draftBranch}|${shown.commit}` : "",
+    () => workApi.draftReady(bank, draftBranch!).then((r) => (r.unreachable || !r.checked ? null : { passed: !r.failing, tests: r.tests })), 1200);
   const steps = added ? (
     <NextSteps page="question" state={addedSet.length ? "added_set" : "added"} vars={{ name: title, count: `${addedSet.length} questions` }} params={{ bank, path }}
       on={{ edit, back_to_origin: (arrived as { added?: number } | null)?.added ? false : undefined,   // Write another is the same page
@@ -266,6 +266,8 @@ export function QuestionPage() {
         carry_on_with_ai: <CarryOnButton bank={bank} branch={draftBranch} path={path} />,
         improve: <ImproveButton bank={bank} paths={set.length ? set : [path]} />,
         edit,
+        // Before it goes in, not after: it was only at the foot of the versions' menu (T58, 2026-12-31).
+        what_changed: count && shown ? () => setComparing(shown) : false,
         // The draft's own file, before it is in the bank: a teacher in a hurry wants it in Moodle now (blind test, 2026-12-28).
         download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: set.length ? set : [path], branch: draftBranch }} />,
       }} />
@@ -287,7 +289,7 @@ export function QuestionPage() {
                 <div className="row-s">
                   {/* Beside a draft on screen, the bank's version is the other one: "In your bank" and "not in your bank yet" stood side by side. */}
                   {count ? <Badge tone={view === "draft" ? "" : "success"}>{view === "draft" ? `Your bank keeps v${count} until you add this` : `In your bank · v${count}`}</Badge> : null}
-                  {view === "draft" ? <ReadyChip ready={ready} failing={set.length ? "STACK's check fails for some of them" : "STACK's check fails: Add to bank says why"} /> : null}
+                  {view === "draft" ? <ReadyChip ready={ready} tests={readyTests} failing={set.length ? "STACK's check fails for some of them" : "STACK's check fails: Add to bank says why"} /> : null}
                   {/* Said as a place, on the same line: under the tags, bare, it read as one more of them (2026-12-30). */}
                   {item ? <span className="muted small">{item.category ? `in ${item.category}` : categoryOf(item)}</span> : null}
                   {/* Whether the bank's current version was reviewed (#28). */}
@@ -325,7 +327,7 @@ export function QuestionPage() {
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
                   draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch}
                   discard={view === "draft" && draftBranch ? () => setDiscarding(true) : undefined} />
-                {comparing ? <VersionChangesDialog bank={bank} path={path} index={comparing.index} draft={comparing.draft} onClose={() => setComparing(null)} /> : null}
+                {comparing ? <VersionChangesDialog bank={bank} path={path} commit={comparing.commit} draft={comparing.draft} onClose={() => setComparing(null)} /> : null}
                 {discarding && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={title} onlyPath={newInSet ? path : ""} onClose={() => setDiscarding(false)}
                   onStarted={() => navigate(newInSet ? draftHref(bank, nextInSet) : item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
               </div>
@@ -376,13 +378,16 @@ export function QuestionPage() {
               actions={<Button onClick={() => setVersionsRound((r) => r + 1)}>Try again</Button>}
               details={`${versionsError.status || "no answer"}: ${versionsError.detail}`}
             />
+          ) : !list && beingReadAgain(bank, path) ? (
+            // The preview kept from before the change stood here with its old mark, as if nothing had gone in (T58, 2026-12-31).
+            <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the question as it is in your bank now…</p>
           ) : view === "reading" || view === "plan_only" || view === "nothing_yet" ? null : (
             // Kept by the shell, so Edit moves this same preview into the editor (shell/Keep.tsx);
             // hidden or in its own window, a line instead (preview/previewPlace.tsx).
             <PreviewPlace title={title}>
               <StudentPreview prepared={prepared.prepared} error={prepared.error} onRetry={prepared.retry}
                 onExpired={prepared.expired} versionKey={previewed ? previewKey(bank, path, previewed.number) : ""}
-                questionKey={questionPreviewKey(bank, path)} showing={showing} />
+                questionKey={questionPreviewKey(bank, path)} typedKey={questionPreviewKey(bank, path)} showing={showing} />
             </PreviewPlace>
           )}
         </div>
@@ -459,7 +464,9 @@ function usePreparedVersion(bank: string, path: string, version: Version | null)
   useEffect(() => {
     if (!version || !sitting.id) return;
     let live = true;
-    api.openVersion(sitting.id, bank, path, version.index, preferredPreviewLanguage())
+    // By its commit, not its place in the list: a draft made or discarded meanwhile moves the places, and the page showed the
+    // discarded draft as "In your bank" (tester T29, 2026-12-31).
+    api.openVersion(sitting.id, bank, path, version.commit, preferredPreviewLanguage())
       .then(
         ({ prepared, render }) => {
           keepFirstRender(prepared.preview_id, render);

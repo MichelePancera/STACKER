@@ -459,6 +459,26 @@ def test_a_change_another_download_brought_in_first_is_still_relisted(bank, monk
     assert count("questions") == 2, "nothing moved since: the list stands"
 
 
+def test_what_this_computer_just_merged_is_listed_again_with_nothing_downloaded(bank, monkeypatch):
+    """T58, 2026-12-31: after Add to bank the page waited on GitHub twice more, showing the question as it was before."""
+    heads = {"now": "main abc"}
+    monkeypatch.setattr(app_service, "remote_heads", lambda bank_root: heads["now"])
+    browser = BankBrowser()
+    count = lambda name: sum(1 for call in bank["calls"] if call[0] == name)  # noqa: E731
+    browser.questions("Bank")
+    drafts = browser.open_session_branches("Bank")
+    branch = next(b for branches in drafts.values() for b in branches)
+    before = (count("fetch"), count("sessions"), count("questions"))
+    heads["now"] = "main def"
+    browser.merged("Bank", branch)
+    browser.questions("Bank")
+    assert (count("fetch"), count("sessions"), count("questions")) == (before[0], before[1], before[2] + 1)
+    assert all(branch not in branches for branches in browser.open_session_branches("Bank").values()), "it is no draft any more"
+    browser.merged("Bank", "another")   # main doesn't show it here: everything is read again, as before
+    browser.questions("Bank")
+    assert count("fetch") == before[0] + 1
+
+
 def test_a_later_download_that_fails_keeps_the_copy_and_the_first_one_still_says_so(bank, monkeypatch):
     clock = {"now": 1000.0}
     monkeypatch.setattr(app_service.time, "monotonic", lambda: clock["now"])

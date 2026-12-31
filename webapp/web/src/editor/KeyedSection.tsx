@@ -161,7 +161,7 @@ function TestRow({ test, prts, inputNames, open, onOpen, onChange, onType, onLea
                 <>
                   <div className="grid-form">
                     {rows.map((row) => (
-                      <Field key={row.key} label={row.label} optional={row.key === "DESCRIPTION"}
+                      <Field key={row.key} label={row.key === "DESCRIPTION" ? `Test ${number} description` : row.label} optional={row.key === "DESCRIPTION"}
                         hint={row.key.startsWith("INPUT ") ? "Typed as a student would, or a question variable." : undefined}>
                         {(id, d) => row.key.startsWith("EXPECT ")
                           ? <ExpectControl id={id} row={row} prt={prts.find((p) => p.name === row.key.slice(7))}

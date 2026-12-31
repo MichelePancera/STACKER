@@ -6,7 +6,7 @@
  * change, made on GitHub, in Moodle through gitsync or by an agent outside a review, clears it.
  * Shown only, never blocking (Michele, 2026-11-11).
  *
- *   Reviewed by the AI, Added by a person
+ *   Reviewed by the AI, Put in the bank by a person
  *                          the version in the bank is the one approved, and by whom (when, on hover): "Reviewed" alone
  *                          left a careful person wondering who had looked at what they had just added (2026-12-29)
  *   Changed since review   approved once, changed since
@@ -16,19 +16,20 @@ import type { QuestionReview } from "../api";
 import { shortDate } from "../bankData";
 
 /* A person who pressed Add to bank did that, and no more: "Reviewed by a person", then "Approved by a person", were read
-   as claims nobody had earned (T17, twice, 2026-12-29). */
-const verb = (review: QuestionReview) => (review.by.includes("planner") ? "Reviewed" : "Added");
+   as claims nobody had earned (T17, twice, 2026-12-29); "Added by a person", on words the AI wrote, as who wrote them (T58, 2026-12-31). */
+const verb = (review: QuestionReview) => (review.by.includes("planner") ? "Reviewed" : "Put in the bank");
 const whose = (review: QuestionReview) => review.by.map((who) => (who === "planner" ? "the AI" : "a person")).join(" and ");
 
 function whoReviewed(review: QuestionReview): string {
   return [whose(review), review.when ? shortDate(review.when) : ""].filter(Boolean).join(", ");
 }
 
-export function ReviewBadge({ review }: { review?: QuestionReview }) {
+/* `short`: in a list, where the whole words covered the date beside them (T28, 2026-12-31). */
+export function ReviewBadge({ review, short }: { review?: QuestionReview; short?: boolean }) {
   if (!review) return null;
   if (review.state === "reviewed") {
     return (
-      <span className="badge badge--success" title={`This version was reviewed: ${whoReviewed(review)}.`}>{whose(review) ? `${verb(review)} by ${whose(review)}` : "Reviewed"}</span>
+      <span className="badge badge--success" title={short && whose(review) ? `${verb(review)} by ${whoReviewed(review)}.` : `This version was reviewed: ${whoReviewed(review)}.`}>{whose(review) ? short ? (review.by.includes("planner") ? "AI reviewed" : "By a person") : `${verb(review)} by ${whose(review)}` : "Reviewed"}</span>
     );
   }
   if (review.state === "changed") {

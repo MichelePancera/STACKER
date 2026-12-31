@@ -94,7 +94,7 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   of 28 with the same answers, 7.5 s and 6.9 s; set up and started in 6.6 s once downloaded. One installer, and the choice at the first start and in Settings; the download goes on while the person works. Considered:
   Docker for everybody (an installer of its own, a licence, an account); STACK inside our installer (135 MB for who doesn't want it, twice as big an update); Maxima for Windows without STACK's Linux (another program
   than the one Moodle runs, so other answers). It isn't offered yet: the file must be published first, which waits for Michele, and turning WSL on was never tried on a clean Windows. A full shared server is waited for, not called broken.
-- *"When the app is idle, couldn't some checks run?"* They do, after three minutes without anybody, one question at a time (`agents/idle_checks.py`): 12 questions, on two variants and then on all, in 33 s. Never on the two shared
+- *"When the app is idle, couldn't some checks run?"* They do, after five seconds without anybody (three minutes at first; Michele, the same evening: "much less"; the page now says somebody is there every 2 s, not every 20, or they would have started under one's typing), one question at a time (`agents/idle_checks.py`): 12 questions, on two variants and then on all, in 33 s. Never on the two shared
   servers: a hundred apps checking whole banks at night would leave none for who is working. Considered: the computer's idleness instead of the app's (somebody writing in Word is not away, but one question at a time doesn't slow them).
 - *"A green tick that little by little covers the whole bank"* (`agents/checked_marks.py`). Hollow for some variants, full for all, "Look at this" where STACK found something. A mark is of the exact question, so any change clears it, and every check leaves
   one. Kept on this computer, not in the bank: there each check would be a commit. Considered: one tick for both (two variants aren't all, and the tick would say they are).
@@ -107,6 +107,27 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   improvement skills no longer send anybody to the browser tests or to Ben's pipeline, have the testers' impressions asked for and the curious ones sent, say that a push is looked at where it arrives and on GitHub's run, and hold every change to a hundred
   people and to the Mac. The plugin starts with `python`, which a Mac doesn't have: `STACKER_PYTHON` names another. Considered: `python3` for everybody (on Windows it opens the Microsoft Store).
 - **The STACK for Windows had no certificates**, so a question that takes a library from the internet (`stack_include`, `stack_include_contrib`) failed there and nowhere else. Found before it was published, by asking it and the STACK in Docker the same 60
+- **Eight testers, round 62** (11¢, no error of the app): seven finished, one in part (T28, a picture nobody could see had come in); three
+  would use it now, five maybe; next time six would open STACKER, one Moodle. What they stumbled on, and what was done:
+  - *A practice student blamed the question for our own tool* (T55). It wrote `[[1,0,1]]` for a grid of three boxes, was told STACK couldn't
+    read it, and the review had "Enter it as matrix([x, y, z])" written for students who see three plain boxes. The tool now takes a grid in
+    any of the usual ways, says that a student types no brackets, and says whose fault it is when it can't (`agents/student_view.py`). A line in the
+    student's instructions would have been the other way: a rule to remember, where the tool could simply understand.
+  - *The Guide took back something it had done* (T45): "I said I had set up the exam, but I hadn't made any changes". It had: a conversation
+    keeps its words and not its tool calls, so a turn later it saw a claim with nothing behind it. The code now adds to the history, in a line, what each turn did
+    (`_what_it_did`); what it only read is left out, and what a line holds is cut short, so it costs next to nothing. The whole calls and their answers would cost at every later turn.
+  - *After Add to bank the page still showed the question as it was* (T58), its old mark too, with no History: it was reading the bank again and
+    didn't say so. It says so now; and it waits less, because what this computer has just sent isn't downloaded back nor asked of GitHub
+    (`BankBrowser.merged`). When this copy doesn't show the change, everything is read again as before.
+  - *The page went to the editor while an answer was being typed* (T54, the second time): typing counts now, not only a check, and for 20 s.
+  - *Two tests written, and no word that they passed* (T27): "Checked, ready to add · its 2 tests pass".
+  - *Had the picture come?* (T28): each question brought in says "with 1 picture", or names the one the file lacks; and, when
+    they end in different places, where each goes and why.
+  - *Not a tester's, a test's*: one that fails once in many, and takes 2 seconds or 67. Two writers and a reader of an analysis's file, each trying
+    again every 20 ms, kept getting in each other's way, and past 3 s one gave up: an analysis could lose the end of a part. Inside the app they take
+    turns now (`agents/whole_files.py`).
+  - Typed answers stay when the page or the version changes, on every page (T35, T55); "How it is marked" stays folded for who has said they are new to
+    STACK (T35); "Put in the bank by a person", since "Added by a person" on words the AI wrote read as who wrote them (T58).
 - **Eight testers, round 61** (21¢, no error of the app): four finished, four in part; one would use it now, seven maybe; next time six would open STACKER
   and two Moodle. What was put right:
   *a function that doesn't exist* typed by an expert was "ready to add": neither Maxima nor STACK complains, and what is built on it comes out wrong. The
@@ -129,6 +150,20 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
 - **A Mac's app brings git with it**, used only when the Mac has none: a new one has a stand-in that asks for Apple's tools, a gigabyte and more, before the first bank.
   It is the git GitHub Desktop is made with, less its sign-in program. Its own always first: the Keychain's sign-ins come with Apple's git.
 - GitHub's run of the tests goes in four parts: whole, it took 19 minutes of the 20 it has.
+- **Round 63** (8 lecturers, Haiku, $0.08; 5 done, 3 partly; would use it: 3 yes, 5 maybe; opened next time: STACKER 7, Moodle 1). Put right:
+  - *A discarded draft shown as "In your bank".* The page asked the server for a version by its place in the list, and a draft made meanwhile had moved the places: the draft's text
+    came back under the bank's name, and was remembered for the whole run. A version is asked for by its commit. Considered: reading the list again first; it leaves the same gap, shorter.
+  - *Improve changed the numbers when only feedback was ticked.* The reader's suggestion had "consider a non-integer c" inside "the feedback doesn't name the mistake". When all that is chosen is feedback,
+    the author is told the question stays whatever a line suggests, and what it changed all the same goes back once. Considered: taking such sentences out of the suggestions, which code can't tell apart.
+  - *"1 nothing to say", and no way to know which.* The analysis names the questions that are good as they are, and says that an idea on one is listed but not counted.
+  - *"No obvious diff before I added it."* **What changed** is a button on a draft, beside Edit; it was only at the foot of the versions' menu. Considered: the lines open on the page itself; it is long already.
+  - The list's "Put in the bank by a person" covered the date: "By a person" there. The tick no longer says a question's "own tests pass" when it may have none.
+- **"What goes to the AI, and where is my work kept?"** (T57, T58; the last thing between a careful lecturer and unpublished exams). One page of the documentation, *Your work and your data*: a table of what is kept and where,
+  one of what leaves, to whom and when, in what cases nothing does; linked under every box for an AI key and in About. Written from the code, reports to our public page included. Considered: a notice at the first start; nobody reads one before having something to lose.
+- **Two saves in the same instant** (`agents/batch.py`). A batch's file was known by its size and its time; Windows' clock moves every 16 ms, so of two changes of one length within that, the second was read as the first,
+  and the next save would have written it away. Two red tests on GitHub's computers, never here. Forgotten at each save now. Considered: running those tests again; they were right.
+- **The Mac's STACK failed its first whole trial**, 1 answer of 69: its PHP lacked `intl`, which STACK asks at every question for the language. Our rehearsal here had used a PHP that has it. Added to the build, and
+  the trial prints what STACK wrote for itself, not only "An Error occured". Considered: our own two small functions in its place (30 MB less on disk); a later STACK may ask for more of it, and the answers must be the same.
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

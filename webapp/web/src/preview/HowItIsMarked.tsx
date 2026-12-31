@@ -3,10 +3,12 @@
  * and what a yes and a no give (marks, the next node, the words the student gets). Read from the question itself by
  * agents/marking_table.py, when it is opened; the way to read a tree without opening the editor (2026-12-30).
  * On a draft it is open from the start: whoever is about to accept a question reads its marking first (T36, 2026-12-31).
- * Folded there by hand, it stays folded on the next ones.
+ * Folded there by hand, it stays folded on the next ones; and folded for whoever said they haven't written STACK questions
+ * before: a screen of code before the question (T35, 2026-12-31).
  */
 import { useEffect, useState } from "react";
 import { api, type ApiError, type MarkingTree } from "../api";
+import { opensInAllFields } from "../editor/whichForm";
 
 type Side = MarkingTree["nodes"][number]["yes"];
 
@@ -49,7 +51,7 @@ const FOLDED_KEY = "stack-authoring.marking-folded";
 const folded = () => { try { return localStorage.getItem(FOLDED_KEY) === "1"; } catch { return false; } };
 
 export function HowItIsMarked({ previewId, draft }: { previewId: string; draft?: boolean }) {
-  const [open, setOpen] = useState(() => !!draft && !folded());
+  const [open, setOpen] = useState(() => !!draft && opensInAllFields() && !folded());
   const turn = (next: boolean) => {
     setOpen(next);
     if (draft && next !== open) try { localStorage.setItem(FOLDED_KEY, next ? "0" : "1"); } catch { /* fine: this time only */ }

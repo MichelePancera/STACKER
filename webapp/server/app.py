@@ -103,7 +103,7 @@ from agents.app_service import (
 from agents.display_projection import project_event
 from agents.editor_store import built_edit, edited_xml, new_editor, preview_edit
 from agents.event_stream import ERROR, FINISHED
-from agents.tests_tried import tests_tried
+from agents.tests_tried import passing, tests_tried
 from agents.human_edit import EditableSection, based_on_current, fields_text_from_xml, sections_for_new_tags
 from agents.moodle_export import import_safe_file
 from agents.interface_decision import DECISION_MARKER
@@ -475,6 +475,8 @@ class PreviewBody(BaseModel):
     bank_name: str
     relative_path: str
     index: int = 0
+    # The version's own name, when the page knows it: its place moves when a draft is made or discarded meanwhile.
+    commit: str = ""
     # Also prepare it and render its first variant, in this same call (webapp/server/preview.py's open_for_preview).
     prepare: bool = False
     language: Optional[str] = None   # the preview language chosen in Settings, if any
@@ -1471,12 +1473,15 @@ def create_app(
         browser = _browser(request, allowed.workspace)
         try:
             versions = browser.versions(body.bank_name, body.relative_path)
-            if not 0 <= body.index < len(versions):
-                raise HTTPException(422, f"That question has {len(versions)} version(s); there is no number {body.index}.")
-            browser.preview_version(sitting.run, body.bank_name, body.relative_path, versions, body.index)
+            index = next((i for i, v in enumerate(versions) if v.commit == body.commit), -1) if body.commit else body.index
+            if body.commit and index < 0:
+                raise HTTPException(409, "That version isn't there any more. Open the question again.")
+            if not 0 <= index < len(versions):
+                raise HTTPException(422, f"That question has {len(versions)} version(s); there is no number {index}.")
+            browser.preview_version(sitting.run, body.bank_name, body.relative_path, versions, index)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, f"Couldn't open that version: {exc}") from exc
-        sitting.previewed = (body.bank_name, body.relative_path, version_note_label(versions, body.index))
+        sitting.previewed = (body.bank_name, body.relative_path, version_note_label(versions, index))
         seq = _last_record_seq(sitting.run, "question_preview")
         if not body.prepare:
             return {"seq": seq}
@@ -1528,7 +1533,7 @@ def create_app(
             check = _check_to_add(edited_xml(_edited(request, sitting_id, body)))
         except ValueError as exc:
             raise HTTPException(422, f"Can't build this edit: {exc}") from exc
-        return {k: check[k] for k in ("passed", "unreachable", "messages", "failing_tests")}
+        return {**{k: check[k] for k in ("passed", "unreachable", "messages", "failing_tests")}, "tests": passing(check.get("tried"))}
 
     @app.post("/api/sittings/{sitting_id}/edits/save")
     def save(sitting_id: str, body: SaveBody, request: Request,
@@ -1728,10 +1733,10 @@ def create_app(
         return {"versions": listed_versions(found)}
 
     @app.get("/api/banks/{bank_name}/versions/changes")
-    def version_changes(bank_name: str, path: str, index: int, request: Request,
+    def version_changes(bank_name: str, path: str, request: Request, index: int = -1, commit: str = "",
                         allowed: Allowed = Depends(guard("bank.read", "bank"))):
         """
-        What is different between the version at `index` (its place in /versions) and the one before it: for a draft, the
+        What is different between the version `commit` (or at `index`, its place in /versions) and the one before it: for a draft, the
         bank's current one. {"number", "against", "parts", "others"} (agents/version_changes.py).
         """
         from agents.question_bank import read_version_xml
@@ -1739,6 +1744,7 @@ def create_app(
         try:
             found = _browser(request, allowed.workspace).versions(bank_name, path)
             listed = listed_versions(found)
+            index = next((v["index"] for v in listed if v["commit"] == commit), -1) if commit else index
             if not 0 <= index < len(listed):
                 raise HTTPException(404, "That version isn't there any more. Open the question again.")
             before = next((v for v in listed[index + 1:] if not v["draft"]), None)
