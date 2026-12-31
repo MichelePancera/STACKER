@@ -14,7 +14,7 @@ RUN test "$(grep -abo ':8080' /opt/maxima/bin/goweb | wc -l)" = 1 && LC_ALL=C se
 
 FROM debian:trixie-slim
 RUN apt-get update \
- && apt-get install -y --no-install-recommends apache2 libapache2-mod-php8.4 php8.4-mbstring php8.4-xml php8.4-yaml php8.4-intl php8.4-curl php8.4-zip gnuplot-nox \
+ && apt-get install -y --no-install-recommends ca-certificates apache2 libapache2-mod-php8.4 php8.4-mbstring php8.4-xml php8.4-yaml php8.4-intl php8.4-curl php8.4-zip gnuplot-nox \
  && a2enmod rewrite actions \
  && rm -rf /var/lib/apt/lists/* /usr/share/doc/* /usr/share/man/* /usr/share/locale/* \
  && for n in $(seq 1 32); do useradd -M "maxima-$n"; done && useradd -M goemaxima-nobody

@@ -106,6 +106,9 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
 - *"Fix STACKER's skills to agree with STACKER as it is."* Analyze from Claude Code still tried every variant at once, the 47 minutes the app had stopped asking for: two first, and `check` with `every` for the others, when the person wants them. The
   improvement skills no longer send anybody to the browser tests or to Ben's pipeline, have the testers' impressions asked for and the curious ones sent, say that a push is looked at where it arrives and on GitHub's run, and hold every change to a hundred
   people and to the Mac. The plugin starts with `python`, which a Mac doesn't have: `STACKER_PYTHON` names another. Considered: `python3` for everybody (on Windows it opens the Microsoft Store).
+- **The STACK for Windows had no certificates**, so a question that takes a library from the internet (`stack_include`, `stack_include_contrib`) failed there and nowhere else. Found before it was published, by asking it and the STACK in Docker the same 60
+  questions of STACK's library; now 60 of 60 alike, at the same speed. The 28 questions it was tried on before included none of that kind.
+- GitHub's run of the tests goes in four parts: whole, it took 19 minutes of the 20 it has.
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 
