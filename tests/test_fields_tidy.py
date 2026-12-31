@@ -230,3 +230,11 @@ def test_the_value_is_asked_before_its_form():
     assert (second.test, second.truescore, second.truenext, second.falsenext, second.falsefeedback) == ("SingleFrac", "1", None, None, "<p>One fraction, please.</p>")
     assert third.tans == "wa" and "EXPECT prt_ans1: NODE1-F" in text and "EXPECT prt_ans1: NODE1-T" in text
     assert value_before_form(text) == (text, []) and value_before_form(FORM_FIRST, FORM_FIRST)[1] == [], "a tree already so is its author's"
+
+
+def test_a_branch_back_to_where_it_came_from_stops():
+    """T42, 2026-12-31: "TRUENEXT: 0" was meant as "stop", and the question didn't work at its first try, nor at the second."""
+    fields = FIELDS + "TRUENEXT: 0\nFALSENEXT: 1\n\nNODE 1:\nTEST: AlgEquiv\nSANS: ans1\nTANS: -a\nTRUESCORE: 0\nTRUENEXT: 1\nFALSENEXT: 0\n"
+    text, fixes, _ = tidy_fields(fields, ["tidy_maxima", "tidy_castext"])
+    assert text.count("NEXT: -1") == 3 and "FALSENEXT: 1" in text
+    assert "a branch that went back to where it came from stops there" in str(fixes)

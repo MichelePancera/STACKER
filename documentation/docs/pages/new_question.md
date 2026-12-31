@@ -29,7 +29,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
 - **Make the questions** (Several together): opens [one page](set.md) where they are written side by side, and where you try them, change them and add them together. With Quick the writing starts at once; with Careful you see the list first. Small steps, and a pipeline of your own, make an [issue](requests.md) for the set and open [its batch's page](batch.md) instead.
 - **Made before** (Several together): the sets you made last, to go back to.
 - **Find the questions** (From a document): lists [the questions the document can give](document.md), for you to choose from. Nothing is written before that.
-- **Put it right** (with a Moodle `.xml` file attached): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft.
+- **Put it right** (with a Moodle `.xml` file attached): STACK checks the question in the file, the AI puts right what stops it, and it opens as a draft. When only the place where STACK shows how it read an answer is missing (`[[validation:ans1]]`), it is put in without the AI and nothing else changes. If the AI changed more than you wanted, ask the chat to start again from your file.
 - **Write it myself** opens [the form](blank_question.md) at once; **Make it with the AI instead**, on the form, comes back here. Nothing is saved until you press **Save draft** or **Add to bank** there.
 - While a button can't start, it says why: "Describe the question first, or attach a photo of the exercise", "Wait until the image is read", or "Writing with the AI needs an AI key".
 

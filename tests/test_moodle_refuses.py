@@ -65,3 +65,8 @@ def test_the_forms_the_build_tries_fit_what_moodle_keeps():
     from agents.qtest_observation import LONGEST_TYPED
     for label, maxima in answers_tried():
         assert len("CT:{#" + maxima.replace("{tans}", "ta1") + "#}") <= LONGEST_TYPED, label
+
+
+def test_a_circle_is_named_node_by_node():
+    said = moodle_refuses.problems(_question(nodes=_node(after="1") + _node("1", after="0", yes="b", no="c")))
+    assert any("node 0 → node 1 → node 0" in line for line in said)

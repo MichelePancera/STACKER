@@ -104,6 +104,23 @@ def tidy_tags(text: str, answers) -> tuple:
     return text, fixes
 
 
+def validation_tags_put_in(xml: str) -> tuple:
+    """
+    (question XML, the boxes' names): a `[[validation:n]]` missing from the question text put right after its box. A file lacking
+    only that went to the AI, which rewrote its numbers, its marking and its solution (T04, 2026-12-31).
+    """
+    text = re.search(r"<questiontext\b.*?</questiontext>", xml or "", re.S)
+    if not text:
+        return xml, []
+    body, added = text[0], []
+    for name in dict.fromkeys(re.findall(rf"\[\[\s*input\s*:\s*({_NAME})\s*\]\]", body)):
+        box = list(_tag("input", name).finditer(body))
+        if len(box) == 1 and not _tag("validation", name).search(body):
+            body = f"{body[:box[0].end()]} [[validation:{name}]]{body[box[0].end():]}"
+            added.append(name)
+    return xml[:text.start()] + body + xml[text.end():], added
+
+
 # --- Which question variables can be negative ------------------------------------------------------
 
 _STRING = re.compile(r'"(?:\\.|[^"\\])*"')

@@ -90,28 +90,30 @@ def _tree(prt) -> list:
     twice = sorted({note.strip() for note in notes if note.strip() and notes.count(note) > 1})
     if twice:
         said.append(f"{name}: two branches have the answer note “{twice[0]}”. Each needs its own.")
-    if _goes_round(after):
-        said.append(f"{name}: its nodes go round in a circle. Each branch must go to a node further on, or stop (-1).")
+    if (circle := _goes_round(after)):
+        said.append(f"{name}: its nodes go round in a circle: node {' → node '.join(circle)}. Each branch must go to a node further on, or "
+                    "stop (-1).")
     else:
         starts = [key for key in nodes if not any(key in others for others in after.values())]
         said += [f"{name}: nothing leads to node {key}. Take it out, or send a branch to it." for key in starts[1:]]
     return said
 
 
-def _goes_round(after: dict) -> bool:
-    done, open_ = set(), set()
+def _goes_round(after: dict) -> list:
+    """The nodes of a circle, in order, its first one again at the end; [] when there is none."""
+    done, road = set(), []
 
-    def walk(key: str) -> bool:
-        if key in open_:
-            return True
+    def walk(key: str) -> list:
+        if key in road:
+            return road[road.index(key):] + [key]
         if key in done or key not in after:
-            return False
-        open_.add(key)
-        round_ = any(walk(following) for following in after[key])
-        open_.discard(key)
+            return []
+        road.append(key)
+        circle = next(filter(None, (walk(following) for following in after[key])), [])
+        road.pop()
         done.add(key)
-        return round_
-    return any(walk(key) for key in after)
+        return circle
+    return next(filter(None, (walk(key) for key in after)), [])
 
 
 def _tags(question) -> list:

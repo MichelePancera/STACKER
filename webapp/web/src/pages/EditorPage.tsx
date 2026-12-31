@@ -798,14 +798,14 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
           {/* The rest waits behind the dots, so that Add to bank stands out (Michele, 2026-12-31). */}
-          {["short_ready", "words", "editing", "draft", "answer_undefined"].includes(state) ? (
-            <MenuButton id="short-more" right items={[
-              ...(state === "short_ready" || state === "words" ? [{ text: "Check with STACK, without adding it", icon: "check", onSelect: runCheck }] : []),
-              { text: verbLabel("download_for_moodle"), icon: "download", onSelect: () => moodleFile.start(target({ sections: ready })) },
-            ]} button={(open, toggle) => (
+          {["short_ready", "words"].includes(state) ? (
+            <MenuButton id="short-more" right items={[{ text: "Check with STACK, without adding it", icon: "check", onSelect: runCheck }]} button={(open, toggle) => (
               <button type="button" className="icon-btn" aria-label="More for this question" title="More" aria-haspopup="menu" aria-expanded={open} onClick={toggle}><Icon name="more" /></button>
             )} />
           ) : null}
+          {/* An icon, and in sight: who wants only the file looked for it, behind the dots (T02, 2026-12-31). */}
+          {["short_ready", "words", "editing", "draft", "answer_undefined"].includes(state)
+            ? <IconButton icon="download" label={verbLabel("download_for_moodle")} onClick={() => moodleFile.start(target({ sections: ready }))} /> : null}
           {ended ? null : steps}
           {moodleFile.shown}
         </div>

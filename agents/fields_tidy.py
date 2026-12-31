@@ -351,8 +351,27 @@ def _said_twice(body: str) -> tuple:
     return "\n".join(lines), out
 
 
+def _zero_to_stop(body: str) -> tuple:
+    """
+    (PRT body, how many): "TRUENEXT: 0" meant as "stop". A branch that goes to its own node, or back to node 0 where every answer
+    starts, can never be right, and has one reading. The question was refused twice for it, and the first thing a teacher saw was a
+    draft that didn't work (T42, 2026-12-31). -1 is what stops.
+    """
+    lines, node, out = body.split("\n"), "", 0
+    starts = re.findall(r"(?m)^\s*NODE (\d+)\s*:", body)
+    for at, line in enumerate(lines):
+        if (here := re.match(r"\s*NODE (\d+)\s*:", line)):
+            node = here[1]
+        elif node and (to := re.match(r"(\s*(?:TRUE|FALSE)NEXT\s*:\s*)(\d+)\s*$", line)) and (to[2] == node or to[2] == "0" == starts[0]):
+            lines[at], out = f"{to[1]}-1", out + 1
+    return "\n".join(lines), out
+
+
 def _prt(name: str, body: str, tools: set, question_text: str, signed: set, fixes: list, problems: list) -> str:
     """A PRT block: its FEEDBACKVARIABLES through tidy_maxima, each node's feedback through tidy_castext."""
+    body, stopped = _zero_to_stop(body)
+    if stopped:
+        fixes.append(f"PRT {name}: a branch that went back to where it came from stops there")
     lines, out, i = body.split("\n"), [], 0
     # STACK's own words are shown only in its standard style, and a node's score comes before its feedback.
     standard, full = not re.search(r"(?m)^\s*FEEDBACKSTYLE:\s*[^1\s]", body), False

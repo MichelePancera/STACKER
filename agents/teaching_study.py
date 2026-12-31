@@ -191,40 +191,48 @@ def _by_title(folder: str, info: dict) -> dict:
     return {t: i for t, i in titles if t and sum(t == other for other, _ in titles) == 1}
 
 
-def read_study(text: str, count: int, groups: list, titles: dict | None = None) -> dict:
-    """The reply as data, or ValueError saying what to ask the reader again."""
+def _read_line(study: dict, tag: str, rest: str, count: int, groups: list, titles: dict) -> None:
+    if tag == "PICTURE":
+        study["picture"] = rest.strip()
+    elif tag == "DEMAND":
+        kind, numbers = _cells(rest, 2, "DEMAND | <kind> | <numbers>")
+        if kind.lower() not in DEMANDS:
+            raise ValueError(f"`{kind}` isn't a kind of demand: one of {', '.join(DEMANDS)}")
+        for number in _numbers(numbers, count):
+            if study["demand"].get(number, kind.lower()) != kind.lower():
+                raise ValueError(f"question {number} is under two kinds of demand")
+            study["demand"][number] = kind.lower()
+    elif tag == "LEARNS":
+        group, can, unseen = _cells(rest, 3, "LEARNS | <group> | <can do> | <doesn't show>")
+        # Its name for its number: the whole study was thrown away for that (T05 and T24, 2026-12-30).
+        if group not in groups:
+            word = group.split()[0].strip("`:,") if group.split() else ""
+            group = titles.get(group.strip("`\"").casefold()) or (word if word in groups else group)
+        if group not in groups:
+            return   # a part of a group, or one it made up: a group left without its line is asked for below
+        study["learns"][group] = {"can": can, "unseen": unseen}
+    elif tag == "MISTAKE":
+        what, where, answered, told = _cells(rest, 4, "MISTAKE | <mistake> | <numbers> | <answered or not answered> | <told>")
+        study["mistakes"].append({"what": what, "numbers": _numbers(where, count),
+                                  "answered": not answered.lower().startswith("not"), "told": told})
+    elif tag == "STRONG":
+        study["strong"].append(rest.strip())
+    else:
+        kind, where, what, change = _cells(rest, 4, "ADVICE | <kind> | <numbers> | <what is so> | <what to do>")
+        if kind.lower() not in ADVICE_KINDS:
+            raise ValueError(f"`{kind}` isn't a kind of advice: one of {', '.join(ADVICE_KINDS)}")
+        study["advice"].append({"kind": kind.lower(), "numbers": _numbers(where, count), "what": what, "change": change})
+
+
+def read_study(text: str, count: int, groups: list, titles: dict | None = None, last_go: bool = False) -> dict:
+    """The reply as data, or ValueError saying what to ask the reader again. `last_go`: a line that doesn't read is left out."""
     study = {"picture": "", "demand": {}, "learns": {}, "mistakes": [], "strong": [], "advice": []}
     for tag, rest in _LINE.findall(text or ""):
-        if tag == "PICTURE":
-            study["picture"] = rest.strip()
-        elif tag == "DEMAND":
-            kind, numbers = _cells(rest, 2, "DEMAND | <kind> | <numbers>")
-            if kind.lower() not in DEMANDS:
-                raise ValueError(f"`{kind}` isn't a kind of demand: one of {', '.join(DEMANDS)}")
-            for number in _numbers(numbers, count):
-                if study["demand"].get(number, kind.lower()) != kind.lower():
-                    raise ValueError(f"question {number} is under two kinds of demand")
-                study["demand"][number] = kind.lower()
-        elif tag == "LEARNS":
-            group, can, unseen = _cells(rest, 3, "LEARNS | <group> | <can do> | <doesn't show>")
-            # Its name for its number: the whole study was thrown away for that (T05 and T24, 2026-12-30).
-            if group not in groups:
-                word = group.split()[0].strip("`:,") if group.split() else ""
-                group = (titles or {}).get(group.strip("`\"").casefold()) or (word if word in groups else group)
-            if group not in groups:
-                continue   # a part of a group, or one it made up: a group left without its line is asked for below
-            study["learns"][group] = {"can": can, "unseen": unseen}
-        elif tag == "MISTAKE":
-            what, where, answered, told = _cells(rest, 4, "MISTAKE | <mistake> | <numbers> | <answered or not answered> | <told>")
-            study["mistakes"].append({"what": what, "numbers": _numbers(where, count),
-                                      "answered": not answered.lower().startswith("not"), "told": told})
-        elif tag == "STRONG":
-            study["strong"].append(rest.strip())
-        else:
-            kind, where, what, change = _cells(rest, 4, "ADVICE | <kind> | <numbers> | <what is so> | <what to do>")
-            if kind.lower() not in ADVICE_KINDS:
-                raise ValueError(f"`{kind}` isn't a kind of advice: one of {', '.join(ADVICE_KINDS)}")
-            study["advice"].append({"kind": kind.lower(), "numbers": _numbers(where, count), "what": what, "change": change})
+        try:
+            _read_line(study, tag, rest, count, groups, titles or {})
+        except ValueError:
+            if not last_go:
+                raise   # else the line is left out, and the rest of the study stands
     if not study["picture"]:
         raise ValueError("no PICTURE line")
     missing = [n for n in range(1, count + 1) if n not in study["demand"]]
@@ -237,7 +245,7 @@ def read_study(text: str, count: int, groups: list, titles: dict | None = None) 
     return study
 
 
-def study_apply(run: str, home: Optional[str] = None) -> str:
+def study_apply(run: str, home: Optional[str] = None, last_go: bool = False) -> str:
     """Read the reply and keep run/teaching.json, question numbers turned back into paths."""
     folder, info = bank_analysis._load(run, home)
     out = _out(folder)
@@ -257,7 +265,7 @@ def study_apply(run: str, home: Optional[str] = None) -> str:
         n = int(match.group(1))
         return f"`{leaves[n - 1] if leaves.count(leaves[n - 1]) == 1 else shown[n - 1]}`" if 1 <= n <= len(paths) else match.group(0)
     try:
-        study = read_study(re.sub(r"#(\d+)\b", name, text), len(paths), keys["groups"], _by_title(folder, info))
+        study = read_study(re.sub(r"#(\d+)\b", name, text), len(paths), keys["groups"], _by_title(folder, info), last_go)
     except ValueError as why:
         raise bank_analysis.AnalyzeError(f"The study didn't read: {why}. Ask the reader again, with this.") from why
     for item in study["mistakes"] + study["advice"]:
@@ -360,4 +368,7 @@ def study_in_app(run: str, outline: str = "", ask=None, home: Optional[str] = No
         return study_apply(run, home=home)
     except bank_analysis.AnalyzeError as why:
         answer(f"{message}\n\nYOUR LAST ANSWER:\n{last}\n\nIT DIDN'T READ: {why}\nWrite the whole answer again.")
-        return study_apply(run, home=home)
+    try:
+        return study_apply(run, home=home, last_go=True)
+    except bank_analysis.AnalyzeError as why:   # its own words are for the AI: a teacher read them (T52, 2026-12-31)
+        raise bank_analysis.AnalyzeError("The AI's answer couldn't be read, twice over. Everything else here is done: run this part again.") from why

@@ -89,7 +89,8 @@ def tools(bank: dict, question_path: dict, user_language: dict) -> list:
              "category": {"type": "string", "description": "For a new question: an existing category, as the bank writes it."},
              "name": {"type": "string", "description": "The question's title, short, as a teacher would give it: for a new "
                       "question, or when the user asks for another or a change makes the old one wrong (a triangle becomes a trapezium)."},
-             "from_file": {**from_file, "description": from_file["description"] + " The question starts from that one and is put right as asked."},
+             "from_file": {**from_file, "description": from_file["description"] + " The question starts from that one and is put right as asked. With relative_path "
+                           "too: a draft made from that file is begun again from the file."},
              "number": number,
              "user_language": user_language}}},
         *several_now.tools(bank, user_language),
@@ -533,13 +534,13 @@ def write_now(tool_input: dict, bank) -> str:
     if not request:
         raise ValueError("request is needed: what the question should ask, or what should change.")
     language = str(tool_input.get("user_language") or "").strip()
-    if path:
-        return _change(request, path, _place_to_change(path, tool_input, bank), bank, title)
-    name, theirs = str(tool_input.get("name") or "").strip(), ""
+    name, theirs = title, ""
     if tool_input.get("from_file"):
         from agents.bring_in import one_of
         question = one_of(str(tool_input["from_file"]), tool_input.get("number"))
         name, theirs = name or question.name, question.xml
+    if path:
+        return _change(request, path, _place_to_change(path, tool_input, bank), bank, title, theirs)
     if not name:
         raise ValueError("a new question needs a name, a short title.")
     if "_" in name and " " not in name:
@@ -871,17 +872,40 @@ def _rename(title: str, path: str, place, bank) -> str:
             "they press Add to bank.")
 
 
-def _change(request: str, path: str, place, bank, title: str = "") -> str:
+def _tags_put_in(theirs: str) -> tuple:
+    """
+    (the file's question, a result, the note for the Guide) with the validation tags it lacks put in by code. When that is all
+    STACK wanted, `result` is what is saved, with no AI call; None: the AI goes on from there.
+    """
+    from agents.castext_tidy import validation_tags_put_in
+    xml, boxes = validation_tags_put_in(theirs)
+    if not boxes:
+        return theirs, None, ""
+    checked = _client().check_question(xml)
+    tags = ", ".join(f"[[validation:{name}]]" for name in boxes)
+    if checked.connection_error or not checked.passed:
+        return xml, None, ""
+    return xml, SimpleNamespace(succeeded=True, final_xml=xml, warnings=[], observations=checked.observations), (
+        f"Only {tags} was missing. It was put in, with no AI, and nothing else in the file was touched: say so. If the user asked for "
+        "more than making it work, that is NOT done: call write_now again for it, with relative_path and without from_file.\n\n")
+
+
+def _change(request: str, path: str, place, bank, title: str = "", theirs: str = "") -> str:
+    """`theirs`: the question of the person's file this draft was made from, to begin again from. It used to be ignored, and "do it again, touching nothing else" was answered "done" twice over the same rewritten draft (T04, 2026-12-31)."""
     from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
     from agents.question_bank import commit_progress, derive_question_title
+    before, note = theirs or place.current_xml, ""
     with _at_work_on(bank, place.branch_name), _saying_so("Changing the question…"):
-        result = _written(request, bank, derive_question_title(path), place.current_xml, only_that=True)
+        start, result, note = _tags_put_in(theirs) if theirs else (before, None, "")
+        if not result:
+            asked = f"{request}\n\nSTACK says of it: {check(start, _client())}" if theirs else request
+            result = _written(asked, bank, derive_question_title(path), start, only_that=True)
     if not result.succeeded:
         return _not_written(result)
     # "X instead of Y", and Y still there: put in by code, as in a set (agents/question_set.py), so that "done" is.
     from agents.question_set import _words_put_in
-    result.final_xml = _words_put_in(request, place.current_xml, result.final_xml) or result.final_xml
-    changed = describe_fields_change(fields_text_from_xml(place.current_xml), fields_text_from_xml(result.final_xml))
+    result.final_xml = _words_put_in(request, before, result.final_xml) or result.final_xml
+    changed = describe_fields_change(fields_text_from_xml(before), fields_text_from_xml(result.final_xml))
     if title:
         from agents.question_settings import apply_settings
         result.final_xml = apply_settings(result.final_xml, f"NAME: {title}")
@@ -891,7 +915,8 @@ def _change(request: str, path: str, place, bank, title: str = "") -> str:
     session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
     commit_progress(session, path, result.final_xml, f"Changed from the chat: {request[:120]}")
     _say_what_changed(changed)
-    return _saved(path, session.branch_name, result.final_xml, result, bank, changed)
+    begun_again = "The draft was begun again from the user's file: what follows is how it differs from the file.\n" if theirs else ""
+    return begun_again + note + _saved(path, session.branch_name, result.final_xml, result, bank, changed)
 
 
 def _say_what_changed(changed: str) -> None:
@@ -908,10 +933,11 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
     from agents.question_bank import commit_progress, reserved_new_question_path
     from agents.question_settings import apply_settings
     wanted = save_path_for(category, file_name_for(name, set()))
-    if theirs:
+    start, by_code, note = _tags_put_in(theirs) if theirs else ("", None, "")
+    if theirs and not by_code:
         request += ("\n\nIt is the person's own question, from a file that may not work: keep what it asks and how it marks, and "
-                    "put right everything that stops it (its STACK syntax, what is missing from it).\nSTACK says of it: " + check(theirs, _client()))
-    elif language:
+                    "put right everything that stops it (its STACK syntax, what is missing from it).\nSTACK says of it: " + check(start, _client()))
+    elif language and not theirs:
         request += f"\n\nWrite everything the student reads in the language the request asks for, else in {language}."
     with _saying_so("Putting your question right…" if theirs else "Writing the question…", new=not theirs, name=name):
         if not theirs:
@@ -936,7 +962,7 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
             _show(path, branch, xml, bank)
             emit("concierge", "touching_up", "It works in STACK: you can use it now. I'm taking a second look at some details.",
                  bank_name=bank.name, relative_path=path, branch_name=branch)
-        result = _written(request, bank, name, theirs, usable=None if theirs else usable)
+        result = by_code or _written(request, bank, name, start, usable=None if theirs else usable)
     if early:
         return _touched_up(*early[0], named(result), result, bank)
     if not result.succeeded and (result.stopped_reason == "api_unreachable" or not result.final_xml):
@@ -949,7 +975,7 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
         with contextlib.suppress(Exception):  # a file too broken to be read has no lines to compare
             changed = describe_fields_change(fields_text_from_xml(theirs), fields_text_from_xml(xml))
             _say_what_changed(changed)
-    return _saved(path, branch, xml, result, bank, changed, new=True)
+    return note + _saved(path, branch, xml, result, bank, changed, new=True)
 
 
 def _touched_up(path: str, branch: str, before: str, stored: str, xml: str, result, bank) -> str:

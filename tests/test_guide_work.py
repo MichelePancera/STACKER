@@ -426,3 +426,33 @@ def test_a_second_look_never_writes_over_what_the_person_did_meanwhile(world, mo
         commit_progress(open_session_for_save(place, path, bank_root=world.bank.path, layout="native"), path, QUESTION_XML.replace("1+1", "9+9"), "by hand")
     reply = _in_two_goes(world, monkeypatch, by_hand)()
     assert "9+9" in _draft(world)[1].current_xml and "left as they have it" in reply
+
+
+NO_TAG = QUESTION_XML.replace("[[validation:ans1]]", "")
+
+
+def _their_file(monkeypatch, xml):
+    monkeypatch.setattr("agents.bring_in.one_of", lambda key, number: SimpleNamespace(name="Theirs", xml=xml))
+    monkeypatch.setattr(guide_work, "check", lambda xml, client: "broken")
+
+
+def test_a_file_lacking_only_its_validation_tag_gets_it_with_no_ai(world, monkeypatch):
+    """T04, 2026-12-31: the AI rewrote the numbers, the marking and the solution of a question that lacked one tag."""
+    assert NO_TAG != QUESTION_XML
+    _their_file(monkeypatch, NO_TAG)
+    reply = guide_work.execute("write_now", {"from_file": "k", "request": "make it work", "category": "algebra"}, world.bank)
+    assert not world.asked and reply.startswith("Only [[validation:ans1]] was missing")
+    [xml] = [details["xml"] for event, _, details in world.said if event == "question_preview"]
+    assert "[[input:ans1]] [[validation:ans1]]" in xml and "1+1" in xml
+
+
+def test_doing_it_again_begins_from_the_file_and_not_from_the_draft(world, monkeypatch):
+    """"Do it again, touch nothing else" was answered "done" twice over the same rewritten draft (T04, 2026-12-31)."""
+    _in_the_bank(world)
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
+    world.asked.clear()
+    _their_file(monkeypatch, NO_TAG)
+    reply = guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "from_file": "k", "request": "only what is broken"}, world.bank)
+    [place] = guide_work._places(RELATIVE_PATH, "", world.bank)
+    assert not world.asked and "1+1" in place.current_xml and "[[validation:ans1]]" in place.current_xml
+    assert reply.startswith("The draft was begun again from the user's file")

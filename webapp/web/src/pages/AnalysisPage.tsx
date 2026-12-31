@@ -263,8 +263,8 @@ function verdict(view: AnalysisView): string {
   // "Nothing to fix." over a suggestion, or over an AI that had stopped, read as a contradiction (blind tester, 2026-12-29).
   const halfDone = view.ai && !view.running && view.parts.some((p) => p.state !== "done");
   // Whose word it is: a plot that misses a zero was among the AI's remarks, under "Nothing to fix" (T32, 2026-12-30).
-  if (better && !fixed) return `STACK finds nothing to fix, and the AI has remarks on ${better}${halfDone ? " \u00b7 its part isn't done" : ""}.`;
-  return `${nothing}${better ? `, ${better} could be better` : ""}${halfDone ? " \u00b7 the AI's part isn't done" : ""}.`;
+  if (better && !fixed) return `Nothing is broken: STACK accepts them, and the AI suggests a change to ${better}.${halfDone ? " One of its steps didn't finish." : ""}`;
+  return `${nothing}${better ? `, ${better} could be better` : ""}.${halfDone ? " One of the AI's steps didn't finish." : ""}`;
 }
 
 /* The set in one bar: how many of each, and pressing one shows only those. */

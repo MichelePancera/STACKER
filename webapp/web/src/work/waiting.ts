@@ -23,6 +23,7 @@ import { fallbackTitle } from "../bankData";
 import { isLive } from "../chat/conversation";
 import { useChat } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
+import { useAllAdding } from "./adding";
 import { useDrafts, useRequests } from "./workData";
 
 export type WorkLineKind = "conversation" | "batch" | "draft" | "plan_draft" | "issue" | "quiz_draft";
@@ -264,6 +265,8 @@ export function useWaiting(bank: string): { lines: WorkLine[]; loading: boolean 
   const ownDraft = drafts.data?.drafts.find((d) => d.branch === conversation?.question.branch_name);
   const ownName = ownPath ? ownDraft?.titles[ownPath] || nameFromFile(ownPath) : "";
   const me = drafts.data?.me || requests.data?.me || "";
+  // On its way into the bank, it waits for nobody: "is a draft" stood over a line that said it was being added (T57, 2026-12-31).
+  const going = useAllAdding().filter((a) => !a.problem).map((a) => a.key).join("\n");
   const lines = useMemo(() => {
     const out: WorkLine[] = [];
     if (ready && sittingId) {
@@ -277,12 +280,14 @@ export function useWaiting(bank: string): { lines: WorkLine[]; loading: boolean 
       .flatMap((b) => b.branches ?? []) : []);
     const ownBranch = conversation?.question.branch_name ?? null;
     if (ownBranch) skip.add(ownBranch);
+    const onTheirWay = new Set(going.split("\n"));
+    for (const d of drafts.data?.drafts ?? []) if ([d.branch, d.questions[0]].some((of) => onTheirWay.has(`draft|${bank}|${of}`) || onTheirWay.has(`edit|${bank}|${of}`))) skip.add(d.branch);
     const fromDrafts = drafts.data ? draftLines(bank, drafts.data.drafts, me, skip, batches.bank === bank ? batches.here : {}) : { questions: [], quizzes: [] };
     out.push(...fromDrafts.questions);
     if (requests.data) out.push(...issueLines(bank, requests.data.requests, me));
     out.push(...fromDrafts.quizzes);
     return out;
-  }, [bank, ready, sittingId, batches, drafts.data, requests.data, me, conversation?.question.branch_name, ownName]);
+  }, [bank, ready, sittingId, batches, drafts.data, requests.data, me, conversation?.question.branch_name, ownName, going]);
 
   const loading = !(drafts.data || drafts.error) || !(requests.data || requests.error);
   useEffect(() => { if (!loading) keepLines(bank, lines); }, [bank, lines, loading]);

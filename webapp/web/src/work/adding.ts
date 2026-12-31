@@ -51,6 +51,17 @@ export function useAddedSince(messages: number): string | null {
   return last && last.messages === messages ? last.what : null;
 }
 
+/* Told whenever something is in, whatever page it went from: a list on screen reads itself again (T57, 2026-12-31: old counts). */
+export function useAnyAdded(tell: () => void) {
+  const now = useRef(tell);
+  useEffect(() => { now.current = tell; });
+  useEffect(() => {
+    const l = () => now.current();
+    added.add(l);
+    return () => { added.delete(l); };
+  }, []);
+}
+
 /* Told when `key` is in, however it was started: from here, or from a page left meanwhile. */
 export function useAdded(key: string, tell: (result: unknown) => void) {
   const now = useRef(tell);

@@ -293,7 +293,10 @@ _LINE = re.compile(r"^(ISSUE|OK)\b[ \t]*\|?(.*)$", re.M | re.I)
 
 
 def _positions(cell: str) -> list:
-    """ "3,4" or "3, 4" or "2-4" -> [3, 4] / [2, 3, 4]; "" -> [] (an issue about the whole group)."""
+    """ "3,4" or "3, 4" or "2-4" -> [3, 4] / [2, 3, 4]; "" -> [] (an issue about the whole group). "none: no question asks it"
+    too: what a group never asks has no place, and the study stopped there with this file's own words (T52, 2026-12-31)."""
+    if re.match(r"\W*(none|no|all|whole|every|group|n/?a|any)\b|^\W+$", cell.strip(), re.I):
+        return []
     found = []
     for piece in [p.strip() for p in cell.replace(";", ",").split(",") if p.strip()]:
         ends = [e.strip() for e in piece.split("-")]

@@ -112,3 +112,20 @@ def test_a_group_called_by_its_name_is_that_group():
     text = "\n".join(lines + ["LEARNS | Algebra | Expand | Why", "LEARNS | G2 calculus | Differentiate | Why", "LEARNS | derivatives | One rule | -"])
     study = t.read_study(text, 3, ["G1", "G2"], {"algebra": "G1", "calculus": "G2"})
     assert {g: said["can"] for g, said in study["learns"].items()} == {"G1": "Expand", "G2": "Differentiate"}
+
+
+def test_the_second_time_a_line_that_doesnt_read_is_left_out_and_no_one_reads_the_codes_words(run):
+    """T52, 2026-12-31: "the positions `none: no question uses negative numbers` aren't numbers like `3,4`" was on a teacher's page."""
+    name, home, folder = run
+    bad = REPLY + "\nADVICE | coverage | the last ones | x | y"
+    t.study_brief(name, home=home)
+    _reply(folder, bad)
+    with pytest.raises(a.AnalyzeError, match="aren't numbers|isn't a kind"):
+        t.study_apply(name, home=home)
+    assert "2 pieces of advice" in t.study_in_app(name, ask=lambda *_: bad, home=home)
+    with pytest.raises(a.AnalyzeError, match="couldn't be read, twice"):
+        t.study_in_app(name, ask=lambda *_: "Nice set.", home=home)
+
+
+def test_what_no_question_asks_has_no_place():
+    assert t._numbers("none: no question uses negative numbers", 5) == [] and t._numbers("1, 3-4", 5) == [1, 3, 4]

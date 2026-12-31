@@ -174,6 +174,17 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   An empty bank has the box too. Considered: a new home page with cards; the one there is was good, nobody had seen it. The dialog's button says "Yes, add it": two "Add to bank" were on screen (T57).
 - **The newest macOS too**: 69 of 69 on macOS 26. Speed: 22.6 s and 27.8 s against a limit of 25.8. Starting Maxima takes 30 ms and is not what costs; it now tidies its memory after 200 MB, not 50.
 
+- **Round 65, and a question rewritten for want of a tag** (T04). A file lacked only `[[validation:ans1]]`. The AI put it in, and rewrote the numbers, the marking and the solution on the way; asked twice to do it again and
+  touch nothing else, the chat said "done" twice over the same draft, because a change to a draft never looked at the file. The tag is now put in by code (`validation_tags_put_in`), and when that is all STACK wanted no
+  AI is asked. "Again" with the file begins from the file. Considered: a sterner instruction to the AI; it had one.
+- **"TRUENEXT: 0" for "stop"** (T42): a branch that goes back to its own node, or to the first, can't be right and has one reading, so code stops it there. What is refused all the same names the circle, node by node.
+- **"The positions `none: ...` aren't numbers like `3,4`"** was on a head of department's page, for a whole study thrown away (T52). "None" is no position. The second time round a line that doesn't read is left
+  out and the rest stands; and if it still can't be read, the page says that and no more. Considered: a third call; it costs, and the line was one of forty.
+- **Also from round 65.** A question on its way into the bank isn't among what waits for you, and the list reads itself again when it is in (T57). Download for Moodle is an icon in the editor, not behind the dots (T02);
+  Add to bank stays the one filled button. "Who sees these questions" says of the AI what it says of people, before it is opened (T57, T58). "STACK finds nothing to fix... its part isn't done" is two sentences now.
+- **Why the Mac was slower: 200 empty folders.** At each start Maxima looked for a file of settings nobody has in every folder of its library, 2,484 questions to the disk, and one check starts it 56 times. An empty file
+  where it looks first, and a start goes from 23 to 10 ms: 69 of 69 alike, in 19.3 s where it took 22.4. Considered: one Maxima kept open and copied for each question; more to break, for 5 ms.
+
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 
 Michele, after round 56: do what the suspicious expert (T36) asked; shorter waits if easy, else something that shows the work moving; "trust is important".

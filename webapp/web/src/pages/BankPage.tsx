@@ -43,6 +43,7 @@ import { ImproveButton } from "../work/Improve";
 import { BankHead } from "../work/parts";
 import { BackgroundNotes, DeleteDialog, DeletedDialog, MoveDialog, TagDialog } from "../work/bankDialogs";
 import { useBackground } from "../work/deleting";
+import { useAnyAdded } from "../work/adding";
 import { CheckedCount, CheckedTick, useChecked } from "../work/Checked";
 import { WaitingForYou } from "../work/WaitingForYou";
 import { putFirst } from "../preview/readyQueue";
@@ -81,6 +82,7 @@ function useAiCanStart(): boolean {
 export function BankPage() {
   const bank = useParams().bank ?? "";
   const { listing, error, loading, refreshing, refreshFailed, reread, retry } = useBankQuestions(bank);
+  useAnyAdded(reread);
   // Questions being deleted in the background (work/deleting.ts): greyed in the list, never ticked.
   const background = useBackground(bank, "question");
   const [params, setParams] = useSearchParams();

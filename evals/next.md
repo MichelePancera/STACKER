@@ -19,6 +19,8 @@ the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app d
 
 ## Still stops people (rounds 42 to 53, 2026-12-31)
 
+- **Round 65** (8 visits, 5 cents: 6 done, 2 partly; would use it: 2 yes, 6 maybe; next question in STACKER 7, an AI chat 1, for its speed). Asked for now: who wrote each question
+  and when, in the list; to mark one as looked at; a note on a question; one's own reader to be able to refuse; the Assistants page, too much at once.
 - **Round 64** (8 visits, 4 cents: 6 done, 2 partly; would use it: 1 yes, 7 maybe; next question in STACKER, not Moodle: all 8). Asked for now: to see on the first page where one's 400
   Moodle questions would come in (T58); a list of one's own student answers tried on every variant at once (T32); a plot whose range can
   hide the answer counted among the ideas (T32); several choices at once when writing multiple choice (T57).
