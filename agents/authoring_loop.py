@@ -111,7 +111,7 @@ from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields, whole_again
 from agents.backend import AgentBackend
 from agents.castext_tidy import language_blocks, standard_words_in_every_language
-from agents.fields_tidy import full_marks_within_reach, hints_in_words, no_hint_before_full_marks, random_numbers_worked_out, tidy_fields, value_before_form
+from agents.fields_tidy import full_marks_within_reach, hints_in_words, one_message_each, random_numbers_worked_out, tidy_fields, value_before_form
 from agents.matrix_feedback import quiet_own_lists
 from agents.edit_apply import apply_edits, describe_apply_failures
 from agents.forbidden_names import fix_forbidden_names, single_backslashes
@@ -404,7 +404,7 @@ def check_fields(candidate_fields: str, existing_fields: str, topic: str, existi
     candidate_fields, worked_out = random_numbers_worked_out(candidate_fields)
     candidate_fields, shared_out = full_marks_within_reach(candidate_fields)
     candidate_fields, reordered = value_before_form(candidate_fields, existing_fields)
-    candidate_fields, quieter = no_hint_before_full_marks(candidate_fields, existing_fields)
+    candidate_fields, quieter = one_message_each(candidate_fields, existing_fields)
     tidied = list(tidied) + worked_out + shared_out + reordered + quieter
     if (existing_fields or "").strip():
         candidate_fields, hinted = hints_in_words(candidate_fields, existing_fields)

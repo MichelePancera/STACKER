@@ -179,9 +179,19 @@ EXPECT prt_ans1: NODE1-T
 """
 
 
+def test_a_mistake_with_a_hint_of_its_own_is_told_only_that():
+    """T36, 2026-12-31: the wrong signs got "Not yet, check the next step" and then their own note; every wrong sum too, had the tree been longer."""
+    from agents.fields_tidy import one_message_each
+    node = "NODE {}:\nTEST: AlgEquiv\nSANS: ans1\nTANS: {}\n{}"
+    tree = ("PRT prt_ans1:\n" + node.format(0, "ta1", "TRUESCORE: 1\nFALSESCORE: 0\nFALSENEXT: 1\nFALSEFEEDBACK: <p>Not yet.</p>\n")
+            + node.format(1, "wrong", "TRUESCORE: 0.4\nFALSESCORE: 0\nTRUEFEEDBACK: <p>The signs.</p>\nFALSEFEEDBACK: <p>Two numbers.</p>\n"))
+    text, fixes = one_message_each(tree)
+    assert fixes and "Not yet" not in text and "The signs" in text and "Two numbers" in text
+
+
 def test_the_right_answer_is_not_told_not_yet_on_its_way():
     """T36, 2026-12-31: "Not yet. Look for two numbers..." stood over "Correct"."""
-    from agents.fields_tidy import no_hint_before_full_marks
+    from agents.fields_tidy import one_message_each
     tree = """PRT prt_ans1:
 NODE 0:
 TEST: Expanded
@@ -200,12 +210,12 @@ TRUESCORE: 1
 FALSESCORE: 0
 FALSEFEEDBACK: <p>Look for two numbers.</p>
 """
-    text, fixes = no_hint_before_full_marks(tree)
+    text, fixes = one_message_each(tree)
     assert len(fixes) == 1 and "Not yet" not in text and "As a product" in text and "Look for two numbers" in text
-    assert no_hint_before_full_marks(text) == (text, [])
-    assert no_hint_before_full_marks(tree, tree)[1] == [], "a tree already so is its author's"
+    assert one_message_each(text) == (text, [])
+    assert one_message_each(tree, tree)[1] == [], "a tree already so is its author's"
     alone = tree.replace("FALSEFEEDBACK: <p>Look for two numbers.</p>\n", "")
-    assert no_hint_before_full_marks(alone) == (alone, []), "a wrong answer would be told nothing"
+    assert one_message_each(alone) == (alone, []), "a wrong answer would be told nothing"
 
 
 def test_the_value_is_asked_before_its_form():

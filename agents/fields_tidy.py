@@ -153,11 +153,11 @@ def value_before_form(fields_text: str, existing_fields: str = "") -> tuple:
         [f"PRT {name}: asks whether the value is right before asking its form, which said no to every wrong value" for name in swapped]
 
 
-def no_hint_before_full_marks(fields_text: str, existing_fields: str = "") -> tuple:
+def one_message_each(fields_text: str, existing_fields: str = "") -> tuple:
     """
     (fields text, fixes): "Not yet. Look for two numbers..." said by a node's no on the way to the node that gives full marks: the right answer was told
-    "Not yet" and "Correct" together (T36, 2026-12-31). Those words go, where every other end they lead to has words of its own, so nobody is
-    left with none. A tree that was already so in an edited question is left.
+    "Not yet" and "Correct" together (T36, 2026-12-31); and the sign mistake, worth 0.4, "Not yet" and its own hint. Those words go, where every
+    end they lead to has words of its own or full marks, so nobody is left with none. A tree that was already so in an edited question is left.
     """
     from agents.prt_qtest_format import format_prt_spec_body, parse_prt_spec
     blocks, quiet = _blocks(fields_text or ""), []
@@ -186,7 +186,7 @@ def no_hint_before_full_marks(fields_text: str, existing_fields: str = "") -> tu
         changed = False
         for node in spec.nodes:
             after = ends(node.falsenext) if node.falsenext is not None and node.falsefeedback.strip() else []
-            if any(full for full, _ in after) and all(full or words for full, words in after):
+            if after and all(full or words for full, words in after):
                 node.falsefeedback, changed = "", True
         if changed:
             blocks[at] = (header, format_prt_spec_body(spec) + "\n")
@@ -194,7 +194,7 @@ def no_hint_before_full_marks(fields_text: str, existing_fields: str = "") -> tu
     if not quiet:
         return fields_text, []
     return "\n".join(f"{header}\n{body}" if header else body for header, body in blocks), \
-        [f"PRT {name}: a hint that the right answer was given too, on its way to full marks, taken out" for name in quiet]
+        [f"PRT {name}: words said on the way to a node that has its own, so that two messages came together, taken out" for name in quiet]
 
 
 def full_marks_within_reach(fields_text: str) -> tuple:

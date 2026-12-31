@@ -52,7 +52,11 @@ marks for "factorise x^2+5x+6", under "all marked as expected", since the expect
 - Where a question says factorise, the build types the right value with its last term left out of the brackets, as it already did for the expression shown
   typed back and for a fraction not reduced; with full marks it goes back to the author, told which of STACK's tests is meant. Tried on that session's
   own versions: caught in the first, silent on the two put right.
-- "Not yet. Look for two numbers..." over "Correct": a hint said on the way to full marks goes, where every other end has words of its own.
+- "Not yet. Look for two numbers..." over "Correct": words said on the way to another node go, where every end they lead to has words of its own.
+
+A third time (2 cents, 3.1 minutes): every mark right at the first go, x(x+9)+14 included. The "message that wasn't sent" had been sent, and done: the table of the answers
+they had tried still showed the old marks, so the teacher asked again. The answers tried are now marked again by themselves when the question or the variant changes.
+Considered: emptying the table, which hides what they wanted to compare.
 
 The line about variant 1 is in the Planner's instructions and in what Quick asks of the author, not in the author's own, which are at the length Michele set.
 The lines for the Planner and the author about variant 1 are drafts for Michele.

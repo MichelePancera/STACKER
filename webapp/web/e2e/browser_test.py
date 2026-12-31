@@ -1506,6 +1506,14 @@ def main() -> int:
                 fold.get_by_role("button", name="Mark them all").click()
                 expect(fold.locator("tbody tr")).to_have_count(3)
                 expect(fold.locator("tbody tr td:nth-child(2)").filter(has_text=re.compile(r"of|Not marked"))).to_have_count(3, timeout=20_000)
+                # Another variant on screen: marked again by themselves (T36, 2026-12-31: old marks read as "not corrected").
+                was = page.get_by_label("Variant", exact=True).input_value()
+                page.get_by_role("button", name="New variant").click()
+                expect(page.get_by_text("these are being marked again")).to_be_visible(timeout=10_000)
+                now = page.get_by_label("Variant", exact=True).input_value()
+                assert now != was
+                expect(page.get_by_text("these are being marked again")).to_have_count(0, timeout=20_000)
+                expect(fold.locator("tbody tr td:nth-child(2)").filter(has_text=re.compile(r"of|Not marked"))).to_have_count(3, timeout=20_000)
                 run.shot("question-several-answers")
                 # The preview drawn again elsewhere lost them, and they were typed twice (T31, T55, 2026-12-30).
                 page.get_by_role("link", name="In progress").first.click()
@@ -2392,7 +2400,7 @@ def main() -> int:
                 expect(page.get_by_role("heading", level=1)).to_have_text("Squares")
                 expect(page.locator(".chat-dock textarea")).to_have_count(0)   # one box on the page: the Guide's chat is folded (2026-12-30)
                 rows.nth(0).click()
-                expect(one.get_by_role("heading")).to_have_text("Expand a square")
+                expect(one.get_by_role("heading", level=2)).to_have_text("Expand a square")
                 expect(page.frame_locator(".set-one iframe").locator("input").first).to_be_visible(timeout=30_000)   # large, to be tried
                 run.axe("set")
                 run.shot("set")

@@ -14,6 +14,7 @@ import { severalBefore } from "./previewMemory";
 
 const TOGETHER = 2;   // asked of STACK at the same time: the preview itself must stay quick
 const MOST = 30;
+const SETTLED = 2000;   // ms without a change before they are marked again: the editor's preview follows each word
 
 type Inputs = Record<string, { samplesolution?: Record<string, unknown>; render?: string }>;
 /* One answer tried, as a question test says it: what goes in each box, and how each tree ended. */
@@ -64,16 +65,17 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep, memor
   const before = severalBefore.get(memory);
   const [text, setText] = useState(before?.text ?? "");
   const [rows, setRows] = useState<Row[]>(((before?.rows ?? []) as Row[]).filter((r) => r.mark));
-  const [of, setOf] = useState(before?.of ?? previewId);   // the preview the rows were marked in
+  const shown = `${previewId}|${seed}`;
+  const [of, setOf] = useState(before?.of ?? shown);   // the version and variant the rows were marked on
   useEffect(() => { if (memory && (text || rows.length)) severalBefore.set(memory, { text, rows, of }); }, [memory, text, rows, of]);
   const [running, setRunning] = useState(false);
   const round = useRef(0);
   const tried = rows.flatMap((r) => r.tried ?? []);
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, MOST);
-  const go = async () => {
+  const go = async (lines: string[]) => {
     const mine = ++round.current;
     setRunning(true);
-    setOf(previewId);
+    setOf(shown);
     setRows(lines.map((typed) => ({ typed })));
     const queue = lines.map((typed, i) => ({ typed, i }));
     const next = async (): Promise<void> => {
@@ -103,6 +105,16 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep, memor
     await Promise.all(Array.from({ length: TOGETHER }, next));
     if (mine === round.current) setRunning(false);
   };
+  // Another version or variant on screen: marked again by themselves. The old marks beside the new question said that a
+  // correction hadn't been made, and it was asked for twice (T36, 2026-12-31).
+  const stale = rows.length > 0 && of !== shown;
+  const again = useRef(() => undefined as void);
+  useEffect(() => { again.current = () => void go(rows.map((r) => r.typed)); });
+  useEffect(() => {
+    if (!stale) return;
+    const soon = window.setTimeout(() => again.current(), SETTLED);
+    return () => window.clearTimeout(soon);
+  }, [stale, shown]);
   return (
     <details className="fold fold--boxed" open={rows.length ? true : undefined}>
       <summary>Try several answers at once <span className="fold__sum">an answer a line, and what each one gets</span></summary>
@@ -110,15 +122,15 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep, memor
         <label className="label small" htmlFor={`several-${previewId}`}>Answers, one a line{boxes.length > 1 ? `; ${boxes.length} boxes, separated by ;` : ""}</label>
         <textarea id={`several-${previewId}`} className="textarea" rows={4} aria-label={`Answers, one a line${boxes.length > 1 ? `; ${boxes.length} boxes, separated by ;` : ""}`} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={boxes.length > 1 ? "2; -3\n-3; 2" : "(x+2)*(x+3)\nx^2+5*x+6"} />
-        <div><Button size="sm" onClick={() => void go()} loading={running} loadingLabel="Marking…" disabled={!lines.length} reason={lines.length ? undefined : "Type an answer first"}>Mark them all</Button></div>
-        {rows.length && of !== previewId && !running ? <p className="small" role="status">The question has changed since these were marked. Mark them all again to see what they get now.</p> : null}
+        <div><Button size="sm" onClick={() => void go(lines)} loading={running} loadingLabel="Marking…" disabled={!lines.length} reason={lines.length ? undefined : "Type an answer first"}>Mark them all</Button></div>
+        {stale ? <p className="row-s small" role="status"><span className="pulse pulse--live" aria-hidden="true" />The question on screen has changed: these are being marked again.</p> : null}
         {rows.length ? (
           <table className="marking"><thead><tr><th scope="col">Answer</th><th scope="col">Mark</th><th scope="col">What the student is told</th></tr></thead>
             <tbody>{rows.map((r, i) => (
               <tr key={i}><td><code>{r.typed}</code></td><td>{r.mark ? <span className={r.tone === "warning" ? "small" : `${r.tone} small`}>{r.mark}</span> : <span className="muted small">…</span>}</td>
                 <td className="small"><Told text={r.says ?? ""} /></td></tr>))}</tbody></table>
         ) : null}
-        {onKeep && tried.length && !running ? (
+        {onKeep && tried.length && !running && !stale ? (
           <div><Button size="sm" icon="plus" onClick={() => onKeep(tried)}>{tried.length === 1 ? "Keep it as a question test" : `Keep these ${tried.length} as question tests`}</Button></div>
         ) : null}
         <p className="muted small">Marked by STACK on variant {seed}, the one in the preview.</p>
