@@ -92,7 +92,7 @@ def main() -> int:
 
     app = os.path.join(BUILD, "dist", NAME)
     for name in tools_here():
-        shutil.copytree(os.path.join(tools, name), os.path.join(app, "tools", name), dirs_exist_ok=True)
+        shutil.copytree(os.path.join(tools, name), os.path.join(app, "tools", name), symlinks=True, dirs_exist_ok=True)
     carried = ", ".join(f"{name} {_folder_size_mb(os.path.join(app, 'tools', name)):.0f}" for name in tools_here())
     print(f"\n{app}: {_folder_size_mb(app):.0f} MB ({carried})")
     return 0

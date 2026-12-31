@@ -42,7 +42,7 @@ All of them reach the same pipeline through `agents/pipeline_runner.run_and_repo
 - **Window** (`window.js`, `preload.js`): pages get no Node and run sandboxed; web links open in the system browser. The page sees only `window.stackDesktop` (`pickFolder`, `openFolder`, `openExternal`).
 - **Server executable:** `packaging/entry.py`, built by PyInstaller. It either runs the desktop server, or runs `check-import-safe FILE...` for the bank pre-commit hook, because the installed app has no Python.
 - **Build:** `packaging/build_app.py` runs the whole chain:
-  1. `fetch_tools.py` downloads MinGit and gh, pinned by SHA-256;
+  1. `fetch_tools.py` downloads git (MinGit; on an Apple-chip Mac GitHub Desktop's, used when the Mac has none) and gh, pinned by SHA-256;
   2. the web build;
   3. `build_server.py`;
   4. `check_build.py`;

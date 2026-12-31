@@ -31,7 +31,7 @@ Under the choices, **Add it now** takes a key for one AI provider: **Anthropic (
 ## If something doesn't work
 
 - **"We can't reach GitHub."**: only copying a bank from GitHub needs it. **Try again** when you are connected, or go **Back** and start another way.
-- **"The app couldn't start git…"**: git keeps every version of your questions. Windows has it with the app; on a Mac, the message says what to type once in Terminal.
+- **"The app couldn't start git…"**: git keeps every version of your questions. the app has it on Windows and on a Mac with an Apple chip; on an older Mac, the message says what to type once in Terminal.
 - **No internet**: the example bank opens, and its questions show as they first look. Checking an answer waits for the connection.
 
 Outside the desktop app, Setup says it is part of the desktop app and offers **Go to your questions**.

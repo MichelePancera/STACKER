@@ -13,21 +13,22 @@ STACK_COMMIT=b61f3329002c1370f1fd457af602549c424f29a0 STACK_API=2026062900-2
 export MACOSX_DEPLOYMENT_TARGET=13.0                # what it is built on is newer than what people have
 mkdir -p "$root/bin" "$work/src" "$work/bin"
 
-have_maxima() { [ -x "$work/maxima/bin/maxima" ]; }
+sbcl="$work/bin/sbcl"   # what Maxima runs on: its script names it, so it is kept with it
+have_maxima() { [ -x "$work/maxima/bin/maxima" ] && [ -x "$sbcl/bin/sbcl" ]; }
 if ! have_maxima; then
   brew install --quiet sbcl texinfo
   cd "$work/src"
   curl -fsSL "https://github.com/sbcl/sbcl/archive/refs/tags/sbcl-$SBCL.tar.gz" | tar xz
   cd "sbcl-sbcl-$SBCL"
   echo "\"$SBCL\"" > version.lisp-expr
-  sh make.sh --prefix="$work/sbcl" > "$work/sbcl.log" 2>&1 || { tail -50 "$work/sbcl.log"; exit 1; }
-  INSTALL_ROOT="$work/sbcl" sh install.sh >> "$work/sbcl.log" 2>&1
+  sh make.sh --prefix="$sbcl" > "$work/sbcl.log" 2>&1 || { tail -50 "$work/sbcl.log"; exit 1; }
+  INSTALL_ROOT="$sbcl" sh install.sh >> "$work/sbcl.log" 2>&1
   cd "$work/src"
   curl -fsSL "https://github.com/mathinstitut/maxima-mirror/releases/download/$MAXIMA/maxima-$MAXIMA.tar.gz" | tar xz
   cd "maxima-$MAXIMA"
   # Its list of computers is older than Apple's chip: ours to say what this one is.
   chip=$(uname -m | sed s/arm64/aarch64/)-apple-darwin
-  ./configure --build="$chip" --prefix="$root/maxima" --with-sbcl="$work/sbcl/bin/sbcl" > "$work/maxima.log" 2>&1 || { tail -50 "$work/maxima.log"; exit 1; }
+  ./configure --build="$chip" --prefix="$root/maxima" --with-sbcl="$sbcl/bin/sbcl" > "$work/maxima.log" 2>&1 || { tail -50 "$work/maxima.log"; exit 1; }
   { make && make install; } >> "$work/maxima.log" 2>&1 || { tail -80 "$work/maxima.log"; exit 1; }
   rm -rf "$work/maxima" && cp -R "$root/maxima" "$work/maxima"   # kept between runs (the workflow's cache)
 fi

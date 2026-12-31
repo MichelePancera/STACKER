@@ -37,11 +37,16 @@ TOOLS = {
 }
 
 
-# On a Mac only gh is carried: git is Apple's own (its command line tools, which macOS offers to install the
-# first time git is used), and there is no small portable git to bundle. The digests are the ones gh's release
-# publishes (gh_2.102.0_checksums.txt, read 2026-12-01).
+# A new Mac has no git: only a stand-in that asks to install Apple's command line tools, a download of a gigabyte or more
+# before the first bank. So an Apple-chip app carries one too (2026-12-31): the git GitHub Desktop is made with
+# (desktop/dugite-native), without its sign-in program and git-lfs (`_only_git`: 157 MB become under 20). It is used only on a
+# Mac without its own (webapp/server/desktop.py). An Intel Mac's app carries gh alone. gh's digests are the ones its
+# release publishes (gh_2.102.0_checksums.txt, read 2026-12-01); git's was read from GitHub on 2026-12-31.
 MAC_TOOLS = {
-    "arm64": {"gh": {
+    "arm64": {"git": {
+        "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1-1/dugite-native-v2.56.1-43cd244-macOS-arm64.tar.gz",
+        "sha256": "50d3cc0c2370304a137f52083912607b458fd05b2e1fed323379a8d264b5582a",
+    }, "gh": {
         "url": "https://github.com/cli/cli/releases/download/v2.102.0/gh_2.102.0_macOS_arm64.zip",
         "sha256": "da922c20d1792e5b2cbf375593d7a658acf034c12c84e007e71c76ef959c337e",
     }},
@@ -75,9 +80,33 @@ def tools_here(system: str = sys.platform, machine: str = "") -> dict:
     return TOOLS
 
 
+# What git-core holds that no command of the app's calls: GitHub Desktop's sign-in and git-lfs, mail, CVS and servers.
+_NOT_NEEDED = ("git-lfs", "git-credential-manager", "git-imap-send", "git-http-push", "git-http-backend", "git-daemon", "git-shell",
+               "git-cvs", "git-archimport", "git-send-email", "git-instaweb")
+
+
+def _only_git(target: str) -> None:
+    """Take out of a dugite git what isn't git. The links to git itself go too, but those another git, or git-remote-http, starts by name."""
+    core = os.path.join(target, "libexec", "git-core")
+    if not os.path.isdir(core):
+        return
+    for name in os.listdir(core):
+        path = os.path.join(core, name)
+        if os.path.islink(path):
+            keep = name.startswith(("git-remote-", "git-upload-", "git-receive-"))
+        else:
+            keep = name.startswith("git") and not name.startswith(_NOT_NEEDED)
+        if keep:
+            continue
+        if os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path)
+        else:
+            os.remove(path)
+
+
 def _unpack(archive: str, target: str) -> None:
     """Unpack, with the folder the release wraps everything in (gh on a Mac or Linux) taken off, and its programs runnable."""
-    if archive.endswith(".tar.gz"):   # gh on Linux
+    if archive.endswith(".tar.gz"):   # gh on Linux, git on a Mac
         with tarfile.open(archive) as tf:
             tf.extractall(target, filter="data")
     else:
@@ -93,6 +122,7 @@ def _unpack(archive: str, target: str) -> None:
     if os.path.isdir(programs):   # zipfile forgets that a file could be run
         for name in os.listdir(programs):
             os.chmod(os.path.join(programs, name), 0o755)
+    _only_git(target)
 
 
 def _sha256(path: str) -> str:
