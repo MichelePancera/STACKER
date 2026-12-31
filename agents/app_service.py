@@ -838,6 +838,30 @@ class BankBrowser:
                         self._open_sessions, self._reviews, self._marks_of):
             listing.clear()
 
+    def merged(self, bank_name: str, branch: str) -> None:
+        """
+        `branch` just went into the bank from this computer. This copy has the new main already (the push that merged it left
+        it here), so what was listed is dropped and nothing is downloaded or asked of GitHub again: the page that opens on the
+        question waited on both, seconds in which it still showed the question as it was (tester T58, 2026-12-31). When this copy
+        doesn't show main moved on, everything is forgotten, as before.
+        """
+        with self._download:
+            try:
+                heads = remote_heads(bank_root=resolve_bank(bank_name).path)
+            except (RuntimeError, OSError, ValueError):
+                heads = None
+            here = heads is not None and bank_name in self._heads and heads != self._heads[bank_name]
+            if here:
+                self._heads[bank_name] = heads
+                for listing in (self._questions, self._identities, self._details, self._histories, self._reviews, self._marks_of):
+                    listing.pop(bank_name, None)
+                kept = self._open_sessions.get(bank_name)
+                if kept is not None:
+                    left = {path: [b for b in branches if b != branch] for path, branches in kept.items()}
+                    self._open_sessions[bank_name] = {path: branches for path, branches in left.items() if branches}
+        if not here:
+            self.forget()
+
     def forget_open_sessions(self, bank_name: str) -> None:
         """A branch was just made (or pushed to) in this bank: list its open sessions again, from the local copy."""
         self._open_sessions.pop(bank_name, None)

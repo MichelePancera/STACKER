@@ -153,6 +153,10 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
   const news = questions.filter((q) => picked.has(q.number) && (copies || !q.here)).length;   // they need a place; the others have theirs
   const over = picked.size - news;
   const untried = come > TRIED_HERE ? [] : questions.filter((q) => !q.problem && (copies || !q.here?.same) && !checked[q.number]?.tried).map((q) => q.number);
+  const placeOf = (q: FileQuestion) => !picked.has(q.number) ? ""
+    : q.here && !copies ? `Stays in ${q.here.category || "the top of the bank"}, where your bank has it`
+      : choice === FROM_FILE ? `Goes in ${q.category || "the top of the bank"}, as in the file` : "";
+  const apart = new Set(questions.map(placeOf).filter(Boolean)).size > 1;   // all in one place: the box below says it
   const tryAgain = () => { if (file) { setProblem(""); tryEach(file.xml, untried).catch((e: unknown) => { if (live.current) setProblem(words(e)); }); } };
   const can = picked.size > 0 && (!news || choice !== NEW || !!typed.trim());
   const copyAll = (on: boolean) => {
@@ -198,11 +202,17 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
                       <span className="bring-in__name">{q.name}</span>
                       {q.here && !copies ? <Badge tone={q.here.same ? "" : "accent"}>{q.here.same ? "Already here" : "New version"}</Badge> : null}
                       {q.here && !q.here.same && !copies && q.here.what.length ? <span className="muted small">{q.here.what.slice(0, 3).join(", ")}</span> : null}
+                      {/* A teacher with one question on a picture couldn't tell whether it had come (T28, twice, 2026-12-31). */}
+                      {q.problem || (q.here?.same && !copies) || !q.pictures ? null
+                        : q.pictures.missing.length ? <Badge tone="warning">{`The file doesn't have its picture ${q.pictures.missing[0]}`}</Badge>
+                          : q.pictures.come ? <span className="muted small">{`with ${plural(q.pictures.come, "picture")}`}</span> : null}
                       {q.problem ? <span className="muted small">{q.problem}</span>
                         : q.here?.same && !copies ? null
                         : result?.tried ? <Badge tone={result.works ? "success" : "warning"}>{result.works ? "Works" : "Has a problem"}</Badge>
                           : trying || come > TRIED_HERE ? null : <span className="muted small">Not tried</span>}
                     </label>
+                    {/* Three questions of one file ended in three places, and nothing said why. */}
+                    {apart && placeOf(q) ? <p className="bring-in__problem muted small">{placeOf(q)}</p> : null}
                     {q.here && !q.here.same && !copies && q.here.parts.length ? (
                       <details className="bring-in__problem small"><summary>What changes in your bank’s one</summary>
                         <Different parts={q.here.parts} />

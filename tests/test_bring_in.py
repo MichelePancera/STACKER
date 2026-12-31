@@ -45,6 +45,15 @@ def test_a_bare_ampersand_an_ai_chat_leaves_is_put_right_and_cdata_is_left_alone
     assert found[0].name == "R&D and x < 2" and "<![CDATA[<p>a & b&nbsp;</p>]]>" in found[0].xml
 
 
+def test_a_picture_that_came_is_counted_and_one_the_file_lacks_is_named():
+    """T28, twice, 2026-12-31: a question on a picture came in, and nothing said whether the picture had."""
+    shown = '<img src="@@PLUGINFILE@@/my%20sketch.png">'
+    whole = f'<question type="stack"><questiontext><text><![CDATA[{shown}]]></text><file name="my sketch.png" path="/" encoding="base64">AA==</file></questiontext></question>'
+    assert bring_in.pictures_of(whole) == {"come": 1, "missing": []}
+    assert bring_in.pictures_of(whole.replace('name="my sketch.png"', 'name="other.png"')) == {"come": 1, "missing": ["my sketch.png"]}
+    assert bring_in.pictures_of(INNER) == {"come": 0, "missing": []}
+
+
 def test_the_chats_file_is_held_here_and_the_message_only_names_it():
     line = bring_in.keep("export.xml", EXPORT)
     assert "3 questions: 1. Sum of two; 2. Sum of two; 3. Pick one (not a STACK question" in line and "<question" not in line

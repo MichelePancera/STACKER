@@ -750,7 +750,7 @@ def test_a_draft_is_checked_while_it_is_looked_at_and_not_again_when_added(stand
     path, branch = _draft_on_sum_of_two_integers(client, text="Work out the sum")
     checked_already.forget()
     monkeypatch.setattr(editor_store, "StackApiClient", counting)
-    assert client.post(f"{BANK}/drafts/ready", json={"branch": branch}).json() == {"checked": 1, "unreachable": False, "failing": 0}
+    assert {**client.post(f"{BANK}/drafts/ready", json={"branch": branch}).json(), "tests": None} == {"checked": 1, "unreachable": False, "failing": 0, "tests": None}
     assert len(checks) == 1
     assert [d["branch"] for d in client.get(f"{BANK}/drafts").json()["drafts"]] == [branch], "still a draft"
     assert client.post(f"{BANK}/drafts/merge", json={"branch": branch}).status_code == 200

@@ -32,6 +32,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import unquote
 
 MOST_QUESTIONS = 2000   # a whole course: the first thing a newcomer does is bring in the bank they have (2026-12-29)
 MOST_BYTES = 60_000_000
@@ -54,6 +55,13 @@ class Found:
 def _text(element, path: str) -> str:
     found = element.find(path)
     return " ".join("".join(found.itertext()).split()) if found is not None else ""
+
+
+def pictures_of(xml: str) -> dict:
+    """{"come": how many files the question carries, "missing": [the names its texts show and the file doesn't carry]}."""
+    carried = {html.unescape(name) for name in re.findall(r'<file\b[^>]*\bname="([^"]+)"', xml)}
+    shown = {unquote(html.unescape(name)) for name in re.findall(r"@@PLUGINFILE@@/([^\"'\s<>?]+)", xml)}
+    return {"come": len(carried), "missing": sorted(name for name in shown if name.rpartition("/")[2] not in carried)}
 
 
 def _category(text: str) -> str:

@@ -825,7 +825,7 @@ export const api = {
     call<{ added: boolean; seq: number }>("POST", `/api/sittings/${sitting}/edits/add`, { seq, sections, choice, anyway }),
   /* Add to bank's check of the edit, made ahead of the press: nothing is written (agents/checked_already.py). */
   readyToAdd: (sitting: string, seq: number, sections: Section[]) =>
-    call<{ passed: boolean; unreachable: boolean; messages: string[]; failing_tests: string[] }>("POST", `/api/sittings/${sitting}/edits/ready`, { seq, sections }),
+    call<{ passed: boolean; unreachable: boolean; messages: string[]; failing_tests: string[]; tests?: [number, number] }>("POST", `/api/sittings/${sitting}/edits/ready`, { seq, sections }),
   /* Download for Moodle: the edit, saved or not, in the full import-safe form. Answers the file's name. */
   exportFile: (sitting: string, seq: number, sections: Section[]) => download(`/api/sittings/${sitting}/edits/export`, { seq, sections }),
 
@@ -1187,7 +1187,7 @@ export const workApi = {
     call<{ merged: boolean; questions: string[]; holds?: DraftHolds[] }>("POST", `${bankPath(bank)}/drafts/merge`, { branch, anyway }),
   /* Add to bank's check of a draft's questions, ahead of the press; `failing`: how many wouldn't go in as they are. */
   draftReady: (bank: string, branch: string) =>
-    call<{ checked: number; unreachable: boolean; failing: number }>("POST", `${bankPath(bank)}/drafts/ready`, { branch }),
+    call<{ checked: number; unreachable: boolean; failing: number; tests?: [number, number] }>("POST", `${bankPath(bank)}/drafts/ready`, { branch }),
   /* Carry on with the AI: a Planner sitting on a draft (its plan, its question), with no issue.
      `conversationId`: the chat conversation the sitting joins (issue #6). */
   continueDraft: (bank: string, branch: string, path: string, conversationId: string | null = null) =>
@@ -1217,7 +1217,9 @@ export const moodleApi = {
 export interface FileQuestion {
   number: number; name: string; kind: string; category: string; problem: string;
   /* The question of the bank it is, and what the file has otherwise; null when the bank has none like it. */
-  here: { path: string; same: boolean; what: string[]; parts: VersionChanges["parts"]; others: string[] } | null;
+  here: { path: string; category?: string; same: boolean; what: string[]; parts: VersionChanges["parts"]; others: string[] } | null;
+  /* The files it carries (pictures), and the ones its texts show that the file doesn't have. */
+  pictures?: { come: number; missing: string[] };
 }
 export const bringInApi = {
   read: (bank: string, xml: string) => call<{ questions: FileQuestion[] }>("POST", `${bankPath(bank)}/bring-in/read`, { xml }),

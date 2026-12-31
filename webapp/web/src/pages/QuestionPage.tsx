@@ -34,7 +34,7 @@ import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type DescriptionCheckAsk, type Prepared, type Version, workApi } from "../api";
-import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions,
+import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions, beingReadAgain,
   shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Badge, Button, ErrorCard, Icon, MenuButton, Road, Tags, type RoadEnd, useToast } from "../components/ui";
@@ -234,8 +234,8 @@ export function QuestionPage() {
     );
   };
   // Add to bank's check, made while the draft is being read.
-  const ready = useReadyToAdd(view === "draft" && draftBranch && shown && prepared.prepared && !addWaits(atWork) ? `${bank}|${draftBranch}|${shown.commit}` : "",
-    () => workApi.draftReady(bank, draftBranch!).then((r) => (r.unreachable || !r.checked ? null : !r.failing)), 1200);
+  const [ready, readyTests] = useReadyToAdd(view === "draft" && draftBranch && shown && prepared.prepared && !addWaits(atWork) ? `${bank}|${draftBranch}|${shown.commit}` : "",
+    () => workApi.draftReady(bank, draftBranch!).then((r) => (r.unreachable || !r.checked ? null : { passed: !r.failing, tests: r.tests })), 1200);
   const steps = added ? (
     <NextSteps page="question" state={addedSet.length ? "added_set" : "added"} vars={{ name: title, count: `${addedSet.length} questions` }} params={{ bank, path }}
       on={{ edit, back_to_origin: (arrived as { added?: number } | null)?.added ? false : undefined,   // Write another is the same page
@@ -287,7 +287,7 @@ export function QuestionPage() {
                 <div className="row-s">
                   {/* Beside a draft on screen, the bank's version is the other one: "In your bank" and "not in your bank yet" stood side by side. */}
                   {count ? <Badge tone={view === "draft" ? "" : "success"}>{view === "draft" ? `Your bank keeps v${count} until you add this` : `In your bank · v${count}`}</Badge> : null}
-                  {view === "draft" ? <ReadyChip ready={ready} failing={set.length ? "STACK's check fails for some of them" : "STACK's check fails: Add to bank says why"} /> : null}
+                  {view === "draft" ? <ReadyChip ready={ready} tests={readyTests} failing={set.length ? "STACK's check fails for some of them" : "STACK's check fails: Add to bank says why"} /> : null}
                   {/* Said as a place, on the same line: under the tags, bare, it read as one more of them (2026-12-30). */}
                   {item ? <span className="muted small">{item.category ? `in ${item.category}` : categoryOf(item)}</span> : null}
                   {/* Whether the bank's current version was reviewed (#28). */}
@@ -376,13 +376,16 @@ export function QuestionPage() {
               actions={<Button onClick={() => setVersionsRound((r) => r + 1)}>Try again</Button>}
               details={`${versionsError.status || "no answer"}: ${versionsError.detail}`}
             />
+          ) : !list && beingReadAgain(bank, path) ? (
+            // The preview kept from before the change stood here with its old mark, as if nothing had gone in (T58, 2026-12-31).
+            <p className="row-s muted" role="status"><span className="spinner" aria-hidden="true" />Reading the question as it is in your bank now…</p>
           ) : view === "reading" || view === "plan_only" || view === "nothing_yet" ? null : (
             // Kept by the shell, so Edit moves this same preview into the editor (shell/Keep.tsx);
             // hidden or in its own window, a line instead (preview/previewPlace.tsx).
             <PreviewPlace title={title}>
               <StudentPreview prepared={prepared.prepared} error={prepared.error} onRetry={prepared.retry}
                 onExpired={prepared.expired} versionKey={previewed ? previewKey(bank, path, previewed.number) : ""}
-                questionKey={questionPreviewKey(bank, path)} showing={showing} />
+                questionKey={questionPreviewKey(bank, path)} typedKey={questionPreviewKey(bank, path)} showing={showing} />
             </PreviewPlace>
           )}
         </div>

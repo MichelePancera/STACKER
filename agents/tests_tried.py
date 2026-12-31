@@ -26,6 +26,12 @@ def _natural(name: str) -> list:
     return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", str(name))]
 
 
+def passing(tried: dict) -> list:
+    """[how many of the question's tests end as expected on every variant tried, how many there are], from tests_tried()."""
+    tests = (tried or {}).get("tests") or []
+    return [sum(all(one["as_expected"] for one in test["on"]) for test in tests), len(tests)]
+
+
 def tests_tried(xml: str, test_response) -> dict:
     """
     {"variants": [seed, ...], "tests": [{"number", "what", "on": [{"seed", "as_expected", "typed": [[input, answer]],

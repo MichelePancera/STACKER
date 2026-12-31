@@ -101,13 +101,17 @@ const versionsKey = (bank: string, path: string) => `${bank}|${path}`;
 export function rememberVersions(bank: string, path: string, list: Version[]): void {
   if (versionsRead.size > 2000) versionsRead.clear();   // a whole bank got ready ahead fits (preview/readyQueue.ts); never a store
   versionsRead.set(versionsKey(bank, path), list);
+  readBefore.delete(versionsKey(bank, path));
 }
 export function recallVersions(bank: string, path: string): Version[] | null {
   return versionsRead.get(versionsKey(bank, path)) ?? null;
 }
 function forgetVersionsOf(bank: string): void {
-  for (const key of [...versionsRead.keys()]) if (key.startsWith(`${bank}|`)) versionsRead.delete(key);
+  for (const key of [...versionsRead.keys()]) if (key.startsWith(`${bank}|`)) { versionsRead.delete(key); readBefore.add(key); }
 }
+/* Read before a change to its bank and not since: what is still on screen of it may be the question as it was. */
+const readBefore = new Set<string>();
+export const beingReadAgain = (bank: string, path: string): boolean => readBefore.has(versionsKey(bank, path));
 
 export interface BankQuestions {
   /* The list on screen: the latest read, else the one remembered from before. */

@@ -649,7 +649,9 @@ def test_add_to_bank_does_not_check_again_what_was_just_checked(standin, monkeyp
     sitting_id, seq = _open(client, path)
     ready = client.post(f"/api/sittings/{sitting_id}/edits/ready",
                         json={"seq": seq, "sections": _text_edit(client, sitting_id, seq, "Expand", "Multiply out")})
-    assert ready.json() == {"passed": True, "unreachable": False, "messages": [], "failing_tests": []}
+    told = ready.json()
+    right, tests = told.pop("tests")
+    assert told == {"passed": True, "unreachable": False, "messages": [], "failing_tests": []} and right == tests
     assert len(checks) == 1
     assert "Multiply out" not in _git(["show", f"main:questions/{path}"], standin.origin), "nothing is written by it"
 

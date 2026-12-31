@@ -103,7 +103,7 @@ from agents.app_service import (
 from agents.display_projection import project_event
 from agents.editor_store import built_edit, edited_xml, new_editor, preview_edit
 from agents.event_stream import ERROR, FINISHED
-from agents.tests_tried import tests_tried
+from agents.tests_tried import passing, tests_tried
 from agents.human_edit import EditableSection, based_on_current, fields_text_from_xml, sections_for_new_tags
 from agents.moodle_export import import_safe_file
 from agents.interface_decision import DECISION_MARKER
@@ -1528,7 +1528,7 @@ def create_app(
             check = _check_to_add(edited_xml(_edited(request, sitting_id, body)))
         except ValueError as exc:
             raise HTTPException(422, f"Can't build this edit: {exc}") from exc
-        return {k: check[k] for k in ("passed", "unreachable", "messages", "failing_tests")}
+        return {**{k: check[k] for k in ("passed", "unreachable", "messages", "failing_tests")}, "tests": passing(check.get("tried"))}
 
     @app.post("/api/sittings/{sitting_id}/edits/save")
     def save(sitting_id: str, body: SaveBody, request: Request,

@@ -62,7 +62,7 @@ import type { ShortFormData } from "../api";
 import { EMPTY_FORM, hasWords, ShortForm, type ShortFormState } from "../editor/ShortForm";
 import { formWords, hasQuestionText, undefinedAnswers } from "../editor/words";
 import { MoodleDownload, useMoodleDownload } from "../moodle/MoodleDownload";
-import { handedOverPreview, previewKey } from "../preview/previewMemory";
+import { handedOverPreview, previewKey, questionPreviewKey } from "../preview/previewMemory";
 import type { TriedAnswer } from "../preview/SeveralAnswers";
 import { notAnswering, StudentPreview, type Drawn } from "../preview/StudentPreview";
 import { stepsBackTo, useCameFrom } from "../shell/backTrail";
@@ -306,6 +306,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // The question page's preview of this version, shown until the edit's own is ready (see handOverPreview).
   // Its key is the question page's, so the preview it moves in keeps its variant (shell/Keep.tsx).
   const versionKey = previewKey(bank, path, search.get("v") ?? "");
+  const typedKey = questionPreviewKey(bank, path);
   const handed = useMemo(() => blank ? null : handedOverPreview(versionKey), [blank, versionKey]);
   const preview = useEditPreview(sitting.id, record?.seq ?? null, sections, key, addSections, handed);
   const [drawn, setDrawn] = useState<Drawn>(null);
@@ -540,8 +541,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const settledNow = preview.for === key && !!preview.prepared && !preview.buildError && !preview.prepareError && (!previewDrawn || drawn === true);
   const mayBeAdded = !!record && !!sitting.id && settledNow && !busy && !justAdded && !secondLook.looking && !(short && shortWaits)
     && (dirty ? !edinburgh : onDraft || older) && !(checkNow?.running || checkNow?.result) && hasQuestionText(boxes.find((b) => b.label === "QUESTIONTEXT")?.body ?? "");
-  const addReady = useReadyToAdd(mayBeAdded ? key : "", () => api.readyToAdd(sitting.id!, seqNow.current, sections)
-    .then((r) => (r.unreachable ? null : r.passed && !r.failing_tests.length)), dirty ? 3000 : 1200);
+  const [addReady, readyTests] = useReadyToAdd(mayBeAdded ? key : "", () => api.readyToAdd(sitting.id!, seqNow.current, sections)
+    .then((r) => (r.unreachable ? null : { passed: r.passed && !r.failing_tests.length, tests: r.tests })), dirty ? 3000 : 1200);
 
   if (versionsError || loadError || sitting.error) {
     const e = versionsError ?? loadError ?? sitting.error!;
@@ -692,7 +693,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       : preview.for === key && silent ? <span className="build-chip build-chip--busy"><Icon name="alert" />STACK isn't answering</span>
       : cantShow ? <span className="build-chip build-chip--bad"><Icon name="alert" />STACK can't show it</span>
       : preview.for === key && preview.prepared && !previewDrawn ? <span className="build-chip build-chip--ok"><Icon name="check" />Builds</span>
-      : addReady || checkNow?.result?.passed ? <ReadyChip ready={addReady || "passed"} onSee={runCheck} />
+      : addReady || checkNow?.result?.passed ? <ReadyChip ready={addReady || "passed"} tests={readyTests} onSee={runCheck} />
       : preview.for === key && drawn ? <span className="build-chip build-chip--ok"><Icon name="check" />Runs in STACK</span>
         : <span className="build-chip build-chip--busy">Building…</span>;
 
@@ -926,7 +927,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             ) : (
               <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
                 <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-                  onExpired={preview.retry} versionKey={versionKey} showing={showing} saidAbove proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
+                  onExpired={preview.retry} versionKey={versionKey} typedKey={typedKey} showing={showing} saidAbove proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
               </Keep>
             )}
           </div>
@@ -936,7 +937,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {previewPlace === "window" ? (
         <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
           <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-            onExpired={preview.retry} versionKey={versionKey} showing={showing} saidAbove proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
+            onExpired={preview.retry} versionKey={versionKey} typedKey={typedKey} showing={showing} saidAbove proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
         </Keep>
       ) : null}
 

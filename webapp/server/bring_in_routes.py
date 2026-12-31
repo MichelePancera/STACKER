@@ -2,8 +2,9 @@
 Bringing questions in from a Moodle XML file, the routes (2026-12-28). The work is agents/bring_in.py's.
 
     POST /api/banks/{bank}/bring-in/read    {xml}
-        What the file holds: {"questions": [{number, name, kind, category, problem, here}]}; `here`: the question of the
-        bank it is, {path, same, what: [parts the file has otherwise], parts, others: how}, or null. Changes nothing.
+        What the file holds: {"questions": [{number, name, kind, category, problem, here, pictures}]}; `here`: the question of the
+        bank it is, {path, category, same, what: [parts the file has otherwise], parts, others: how}, or null; `pictures`:
+        {come: files it carries, missing: names its texts show and the file lacks}. Changes nothing.
         422, in words, for a file that can't be read.
     POST /api/banks/{bank}/bring-in/check   {xml, numbers}
         STACK's word on those questions: {"checked": [{number, tried, works, words}]}; `tried` is false
@@ -25,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from agents import bring_in, guide_work
+from agents.app_service import question_category
 from agents.question_banks import resolve_bank
 
 MOST_CHECKED_AT_ONCE = 5
@@ -60,13 +62,15 @@ def bring_in_routes(guard: Callable, browser_of: Callable) -> APIRouter:
 
     @router.post("/api/banks/{bank_name}/bring-in/read")
     def read(bank_name: str, body: FileBody, allowed=Depends(guard("bank.read", "bank"))):
-        found = found_in(body.xml)
+        found, bank = found_in(body.xml), bank_of(bank_name)
+        layout = bank.layout
         try:
-            here = bring_in.already_here(found, bank_of(bank_name))
+            here = bring_in.already_here(found, bank)
         except RuntimeError:   # the bank can't be read now: the file can, and adding says what is wrong
             here = {}
         return {"questions": [{"number": q.number, "name": q.name, "kind": q.kind, "category": q.category, "problem": q.problem,
-                               "here": here.get(q.number)} for q in found]}
+                               "here": {**here[q.number], "category": question_category(here[q.number]["path"], layout)} if q.number in here else None,
+                               "pictures": bring_in.pictures_of(q.xml)} for q in found]}
 
     @router.post("/api/banks/{bank_name}/bring-in/check")
     def check(bank_name: str, body: ChosenBody, allowed=Depends(guard("bank.read", "bank"))):

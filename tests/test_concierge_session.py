@@ -276,6 +276,34 @@ def test_the_handoff_reply_stays_in_the_transcript(monkeypatch):
     }
 
 
+def test_the_guide_remembers_what_it_did_and_not_only_what_it_said(monkeypatch):
+    """T45, 2026-12-31: a turn after starting two questions it saw no call of its own, and told the teacher it had made that up."""
+    from agents import concierge_session
+    from agents.concierge_session import _said_by_person, _what_it_did
+    told = _what_it_did([("survey_bank", {"bank_name": "B"}, "a long list"), ("write_several", {"name": "Exam"}, "Two are\nbeing written.")])
+    assert "write_several" in told and "Two are being written." in told and "survey_bank" not in told
+    assert _what_it_did([("read_quiz", {}, "x")]) == ""
+    assert _said_by_person("make the exam" + told) == "make the exam", "their words, when they are quoted, stay theirs"
+
+    monkeypatch.setattr(concierge_session, "build_tool_executor",
+                        lambda *a, **k: ((lambda name, given: "Saved."), type("O", (), {
+                            "decision": None, "batch": None, "finished": False, "sources": [], "decided": lambda self=None: False})()))
+    seen = []
+
+    def turn(backend, history, message, tool_executor=None, stop_when=None):
+        seen.append([dict(one) for one in history])
+        if len(seen) == 2:
+            raise KeyboardInterrupt
+        tool_executor("save_quiz", {"name": "Exam"})
+        return type("R", (), {"text": "It is made."})()
+    monkeypatch.setattr(concierge_session, "concierge_turn", turn)
+    typed = iter(["make the exam", "is it there?"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(typed))
+    with pytest.raises(KeyboardInterrupt):
+        run_concierge_session(None)
+    assert "save_quiz" in seen[1][0]["content"] and "Saved." in seen[1][0]["content"]
+
+
 # --- coming back afterwards --------------------------------------------------
 
 def test_an_outcome_note_triggers_a_real_opening_turn(monkeypatch):

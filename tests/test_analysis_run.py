@@ -221,6 +221,7 @@ def test_a_file_of_the_run_is_never_read_half_written(tmp_path):
     writers = [threading.Thread(target=write, args=(who,)) for who in range(2)]
     for writer in writers:
         writer.start()
+    began = time.monotonic()
     try:
         for _ in range(150):
             if len(read_json(path)["questions"]) != 3000:
@@ -230,6 +231,7 @@ def test_a_file_of_the_run_is_never_read_half_written(tmp_path):
         for writer in writers:
             writer.join()
     assert not wrong and os.listdir(folder) == ["run.json"], "no temporary left behind"
+    assert time.monotonic() - began < 40, "they take turns: getting in each other's way it took over a minute, and failed (2026-12-31)"
 
 
 def test_a_line_still_being_written_is_left_for_the_next_reading(tmp_path):

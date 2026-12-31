@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from agents import bank_requests, new_question, own_tests, question_bank, several_now, work
 from agents import batch as batches
 from agents.question_banks import resolve_bank
+from agents.tests_tried import passing
 from webapp.server.conversations import check_room_for_new_sitting, joined_by, joining_conversation
 from webapp.server.description_routes import description_checks
 from webapp.server.run_host import WAITING_FOR_USER, assistants_on
@@ -422,7 +423,8 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             raise HTTPException(422, f"The draft couldn't be read: {exc}") from exc
         checks = question_bank.at_once(check_question, texts)
         return {"checked": len(checks), "unreachable": any(c["unreachable"] for c in checks),
-                "failing": sum(1 for c in checks if not c["passed"] or c.get("failing_tests"))}
+                "failing": sum(1 for c in checks if not c["passed"] or c.get("failing_tests")),
+                "tests": [sum(one) for one in zip([0, 0], *(passing(c.get("tried")) for c in checks))]}
 
     @router.post("/api/banks/{bank_name}/drafts/merge")
     def merge_draft(bank_name: str, body: DraftMergeBody, request: Request,
@@ -515,7 +517,7 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, "The draft couldn't be added to your bank (GitHub refused, or it conflicts "
                                      f"with the bank's current version). It is still saved as a draft. ({exc})") from exc
-        browser.forget()
+        browser.merged(bank.name, body.branch)
         return {"merged": True, "questions": paths if "questions" in holds else [], "holds": holds, **checks}
 
     @router.post("/api/banks/{bank_name}/drafts/discard")

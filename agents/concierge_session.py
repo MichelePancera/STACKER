@@ -51,6 +51,7 @@ as agents/planning_session.py — starting this session at all is the
 go-ahead for its own turns.
 """
 
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
@@ -83,8 +84,25 @@ def _say(text: str) -> None:
     emit("concierge", "message", text, console=False)
 
 
+# Only looked at something, or said goodbye: at the next turn that it did is not worth a line.
+_LOOKS = ("read_", "survey_", "view_", "show_", "search_", "list_", "look_", "find_", "finish_session")
+_DID = "\n\n[What you did with your tools to answer this, written by the app: "
+
+
+def _what_it_did(calls: list) -> str:
+    """
+    A turn's calls that did something, for the history: it keeps the words of a conversation and not its tool calls, so a turn
+    later the Guide read its own "the two new questions are being written", saw no call, and told the teacher it had made it up
+    (tester T45, 2026-12-31: it had started them, and they were in the bank). "" when it only looked.
+    """
+    done = [f"{name}({json.dumps(given, ensure_ascii=False, default=str)[:200]}) -> {' '.join(str(result).split())[:200]}"
+            for name, given, result in calls if not name.startswith(_LOOKS)]
+    return f"{_DID}{'; '.join(done[-12:])}]" if done else ""
+
+
 def _said_by_person(message: str) -> str:
     """`message` without what the app put in front of it (what is on their screen, the report of a return)."""
+    message = message.partition(_DID)[0]
     message = re.sub(r"\A\s*\[SYSTEM REPORT.*?\[END OF REPORT\]", "", message, flags=re.S)
     return re.sub(r"\A\s*(?:\[Interface note:.*?\]\s*?(?:\n|\Z)\s*)+", "", message, flags=re.S).strip()
 
@@ -271,8 +289,15 @@ def run_concierge_session(
     def _turn(message: str):
         """One Concierge turn, recorded in the history; ends at a decision (see HANDOFF_ACKNOWLEDGEMENT)."""
         _remember_sources(message)
+        calls = []
+
+        def noted(name: str, given: dict) -> str:
+            result = tool_executor(name, given)
+            calls.append((name, given, result))
+            return result
+
         response = concierge_turn(
-            backend, conversation_history, message, tool_executor=tool_executor, stop_when=outcome.decided,
+            backend, conversation_history, message, tool_executor=noted, stop_when=outcome.decided,
         )
         responses.append(response)
         # response.text already streamed live (see agents/backend.py).
@@ -290,7 +315,7 @@ def run_concierge_session(
             # A small model leaves the request out of the hand-over: the Planner then asked what the question should be
             # about, of somebody who had just said it (T13, T21, 2026-12-29). Their own message is the request.
             outcome.decision.request = _said_lately(conversation_history, message)
-        conversation_history.append({"role": "user", "content": message})
+        conversation_history.append({"role": "user", "content": message + _what_it_did(calls)})
         conversation_history.append({"role": "assistant", "content": reply})
         return response
 
