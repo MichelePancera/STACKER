@@ -38,7 +38,7 @@ from typing import Callable, Optional
 from agents import several_now
 from agents import close_by
 from agents.progress_log import emit
-from agents.qtest_observation import UNREDUCED
+from agents.qtest_observation import PARTLY, UNREDUCED
 
 WRITE_NOW, CHECK_QUESTION = "write_now", "check_question"
 PUT_BACK = "put_back"
@@ -618,7 +618,7 @@ def _how_to_mend(failing: list, loose: list, slips: list) -> str:
         how.append("Put right each test listed. Work out by hand what that answer deserves on every variant: if the marking is "
                    "wrong, change the marking; if the test's answer or expected mark is wrong, change the test (an answer wrong on "
                    "most variants can be right on one: x*(x+a-b)-a*b is expanded where a = b). Never delete a test.")
-    how += [REDUCE_IT if one == UNREDUCED else CLOSE_IT for one in loose]
+    how += [{UNREDUCED: REDUCE_IT, PARTLY: FACTORISE_IT}.get(one, CLOSE_IT) for one in loose]
     if slips:
         how.append("Put right how each expression listed is shown, on every variant.")
     return " ".join(how + ["Change nothing else."])
@@ -656,7 +656,14 @@ REDUCE_IT = ("The question asks for lowest terms: mark the right value not reduc
              "simplification on, a gcd of its num and denom is taken after STACK has reduced it, and catches nothing.")
 
 
+FACTORISE_IT = ("The question asks to factorise: mark the right value written as a sum with a product in it, x*(x+5)+6 for x^2+5x+6, down in a node "
+                "of its own after the value's, with a hint and a question test that types one. STACK's answer test FacForm against the model answer "
+                "says no to it, and yes to the factors in any order.")
+
+
 def _loose_words(loose: str) -> str:
+    if loose == PARTLY:
+        return "The right value factorised only in part, like `x*(x+5)+6`,"
     return "The right value as a fraction not in lowest terms" if loose == UNREDUCED else f"The expression it shows, `{loose}`, typed back unchanged"
 
 
@@ -764,7 +771,7 @@ def _by_the_author(request: str, bank, title: str, old_xml: str = "", instructio
     instruction = instruction or (ONLY_THAT if only_that else MEND if old_xml else
                    "Write the question asked for. There is no plan: settle what is left open as a good teacher would. "
                    "An expression, numbers or wording they give for the student's text is used as given, never randomised, unless they call it an "
-                   "example or ask for random values. Add nothing to the text they didn't ask for (a level, an example, a tip). "
+                   "example or ask for random values (one they want among random ones is variant 1's, which is deployed first: `p: if stack_seed = 1 then 2 else rand(9)`). Add nothing to the text they didn't ask for (a level, an example, a tip). "
                    "A message about the form of an answer (\"not factorised yet\") shows only where its value is right. "
                    "Nobody tries it as a student before the teacher sees it, so mark what the question asks to DO: "
                    "where it asks to simplify, factorise, expand or solve, the expression it gives, typed back, gets no "
@@ -861,6 +868,9 @@ def _change(request: str, path: str, place, bank, title: str = "") -> str:
         result = _written(request, bank, derive_question_title(path), place.current_xml, only_that=True)
     if not result.succeeded:
         return _not_written(result)
+    # "X instead of Y", and Y still there: put in by code, as in a set (agents/question_set.py), so that "done" is.
+    from agents.question_set import _words_put_in
+    result.final_xml = _words_put_in(request, place.current_xml, result.final_xml) or result.final_xml
     changed = describe_fields_change(fields_text_from_xml(place.current_xml), fields_text_from_xml(result.final_xml))
     if title:
         from agents.question_settings import apply_settings
@@ -875,8 +885,10 @@ def _change(request: str, path: str, place, bank, title: str = "") -> str:
 
 
 def _say_what_changed(changed: str) -> None:
-    """The change, line by line, folded in the chat: testers wanted to see it, not to be told (2026-12-28)."""
-    emit("concierge", "guide_changed", "What changed", console=False, changed=changed[:8000])
+    """The change, line by line, folded in the chat: testers wanted to see it, not to be told (2026-12-28). Its parts are named by code, beside whatever the Guide says."""
+    from agents.question_set import _parts_changed
+    parts = _parts_changed([{"changed": changed}])
+    emit("concierge", "guide_changed", f"What changed: {', '.join(parts)}" if parts else "What changed", console=False, changed=changed[:8000])
 
 
 def _new(request: str, name: str, category: str, language: str, bank, theirs: str = "") -> str:
@@ -933,21 +945,24 @@ def _new(request: str, name: str, category: str, language: str, bank, theirs: st
 def _touched_up(path: str, branch: str, before: str, stored: str, xml: str, result, bank) -> str:
     """`stored`: `before` as the draft holds it. The second look at a question already on the person's screen: saved over the first only while nobody has changed it or added it to the bank."""
     from agents.human_edit import describe_fields_change, fields_text_from_xml, open_session_for_save
-    from agents.question_bank import commit_progress
+    from agents.question_bank import commit_progress, writing_draft
     changed = "" if xml == before else describe_fields_change(fields_text_from_xml(before), fields_text_from_xml(xml))
     if not changed:
         return _saved(path, branch, before, result, bank, new=True, moved=False)
-    try:
-        place = _place_to_change(path, {"branch_name": branch}, bank)
-        untouched = place.current_xml == stored
-    except (ValueError, RuntimeError):   # added to the bank or thrown away meanwhile
-        untouched = False
+    # The person's own save waits for this one, or this one finds it and leaves it: never over it.
+    with writing_draft(bank.path, branch):
+        try:
+            place = _place_to_change(path, {"branch_name": branch}, bank)
+            untouched = place.current_xml == stored
+        except (ValueError, RuntimeError):   # added to the bank or thrown away meanwhile
+            untouched = False
+        if untouched:
+            session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
+            commit_progress(session, path, xml, "Touched up after a second look")
     if not untouched:
         emit("concierge", "touched_up", "The second look found something to put right, but you had already changed or added the question, so I left it alone.")
         return (f"Done: '{path}' was written and shown, and the user has changed it, added it to the bank or thrown it away since: it was left as they have it. Say that "
                 "in a line, and offer to make this change (write_now with relative_path), which a second look found worth making:\n" + changed)
-    session = open_session_for_save(place, path, bank_root=bank.path, layout=bank.layout)
-    commit_progress(session, path, xml, "Touched up after a second look")
     emit("concierge", "touched_up", "The second look is done: the details are put right.")
     _say_what_changed(changed)
     return _saved(path, session.branch_name, xml, result, bank, changed, new=True, moved=False)

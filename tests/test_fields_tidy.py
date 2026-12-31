@@ -179,6 +179,35 @@ EXPECT prt_ans1: NODE1-T
 """
 
 
+def test_the_right_answer_is_not_told_not_yet_on_its_way():
+    """T36, 2026-12-31: "Not yet. Look for two numbers..." stood over "Correct"."""
+    from agents.fields_tidy import no_hint_before_full_marks
+    tree = """PRT prt_ans1:
+NODE 0:
+TEST: Expanded
+SANS: ans1
+TANS: ta2
+TRUESCORE: 0
+FALSESCORE: 0
+FALSENEXT: 1
+TRUEFEEDBACK: <p>As a product, please.</p>
+FALSEFEEDBACK: <p>Not yet.</p>
+NODE 1:
+TEST: AlgEquiv
+SANS: ans1
+TANS: ta1
+TRUESCORE: 1
+FALSESCORE: 0
+FALSEFEEDBACK: <p>Look for two numbers.</p>
+"""
+    text, fixes = no_hint_before_full_marks(tree)
+    assert len(fixes) == 1 and "Not yet" not in text and "As a product" in text and "Look for two numbers" in text
+    assert no_hint_before_full_marks(text) == (text, [])
+    assert no_hint_before_full_marks(tree, tree)[1] == [], "a tree already so is its author's"
+    alone = tree.replace("FALSEFEEDBACK: <p>Look for two numbers.</p>\n", "")
+    assert no_hint_before_full_marks(alone) == (alone, []), "a wrong answer would be told nothing"
+
+
 def test_the_value_is_asked_before_its_form():
     """SingleFrac says no to a wrong value too, so every wrong sum was told "one fraction, please" (T41, 2026-12-31)."""
     from agents.fields_tidy import value_before_form

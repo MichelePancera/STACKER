@@ -153,6 +153,50 @@ def value_before_form(fields_text: str, existing_fields: str = "") -> tuple:
         [f"PRT {name}: asks whether the value is right before asking its form, which said no to every wrong value" for name in swapped]
 
 
+def no_hint_before_full_marks(fields_text: str, existing_fields: str = "") -> tuple:
+    """
+    (fields text, fixes): "Not yet. Look for two numbers..." said by a node's no on the way to the node that gives full marks: the right answer was told
+    "Not yet" and "Correct" together (T36, 2026-12-31). Those words go, where every other end they lead to has words of its own, so nobody is
+    left with none. A tree that was already so in an edited question is left.
+    """
+    from agents.prt_qtest_format import format_prt_spec_body, parse_prt_spec
+    blocks, quiet = _blocks(fields_text or ""), []
+    for at, (header, body) in enumerate(blocks):
+        if not header.startswith("PRT ") or body.strip() in (existing_fields or ""):
+            continue
+        name = header.strip()[4:].rstrip(":").strip()
+        try:
+            spec = parse_prt_spec(name, body)
+        except ValueError:
+            continue
+        nodes = {node.name: node for node in spec.nodes}
+
+        def ends(start, seen=()) -> list:
+            """(gives full marks, has words) of each end reached from this node."""
+            node, found = nodes.get(start), []
+            if node is None or start in seen:
+                return []
+            for to, score, words, usual in ((node.truenext, node.truescore, node.truefeedback, "1"), (node.falsenext, node.falsescore, node.falsefeedback, "0")):
+                try:
+                    full = float(score or usual) >= 1
+                except ValueError:   # a score worked out by the tree: not known here
+                    full = False
+                found += [(full, bool(words.strip()))] if to is None else ends(to, (*seen, start))
+            return found
+        changed = False
+        for node in spec.nodes:
+            after = ends(node.falsenext) if node.falsenext is not None and node.falsefeedback.strip() else []
+            if any(full for full, _ in after) and all(full or words for full, words in after):
+                node.falsefeedback, changed = "", True
+        if changed:
+            blocks[at] = (header, format_prt_spec_body(spec) + "\n")
+            quiet.append(name)
+    if not quiet:
+        return fields_text, []
+    return "\n".join(f"{header}\n{body}" if header else body for header, body in blocks), \
+        [f"PRT {name}: a hint that the right answer was given too, on its way to full marks, taken out" for name in quiet]
+
+
 def full_marks_within_reach(fields_text: str) -> tuple:
     """
     (fields text, fixes): a tree whose best answer scores 0.5, because the question's marks were shared out inside the trees,

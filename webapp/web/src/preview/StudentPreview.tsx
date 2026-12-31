@@ -305,7 +305,7 @@ export function StudentPreview({ prepared: given, error, onRetry, onExpired, ver
       </div>
       {previewId && !atOnce && !treesShown && !onDropVariant && shownOnce && !body ? <div className="preview-frame__body preview-frame__after">
         <WhatWasChecked previewId={previewId} variants={seeds.length} atOnce={false} /></div> : null}
-      {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} /></div> : null}
+      {previewId && !treesShown && (shownOnce || body) ? <div className="preview-frame__body preview-frame__after"><HowItIsMarked previewId={previewId} draft={atOnce} /></div> : null}
       {previewId && seedShown !== null && shownOnce && !body && typedBoxes(lastReply.current).length ? <div className="preview-frame__body preview-frame__after">
         <SeveralAnswers key={severalKey} memory={severalKey} previewId={previewId} seed={seedShown} language={languageShown} boxes={typedBoxes(lastReply.current)} onKeep={onKeepAnswers} /></div> : null}
       {previewId && seeds.length > 1 && shownOnce && !body && (!own || own === window) ? <div className="preview-frame__body preview-frame__after">

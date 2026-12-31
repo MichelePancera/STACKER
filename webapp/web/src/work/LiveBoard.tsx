@@ -11,8 +11,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Section } from "../api";
 import { inline } from "../chat/ChatPanel";
-import { useNow, useServerOffset } from "../chat/clock";
-import { clock, wrongInWords } from "../chat/transcript";
+import { wrongInWords } from "../chat/transcript";
 import type { ConversationData } from "../chat/conversation";
 import { Badge, Button, Icon } from "../components/ui";
 import { nameIn, type Box } from "../editor/editState";
@@ -24,6 +23,7 @@ import { WordsForm } from "../editor/WordsForm";
 import { StudentPreview } from "../preview/StudentPreview";
 import { usePreparedRecord } from "../preview/usePreparedRecord";
 import { Guarded } from "../shell/Broken";
+import { HowFar } from "./HowFar";
 import { setHidden, useHidden, type Work } from "./liveWorkState";
 
 interface Item { id: string; name: string; state: "done" | "now" | "todo"; show: ReactNode; hint: string }
@@ -76,7 +76,7 @@ function Thinking({ text }: { text: string }) {
  * goes back to waiting: a second try is part of trying it. (It grew a chip at a time and jumped from "works" to "testing" and
  * "putting it right": "a status that moved backwards", evals T17, 2026-12-29.)
  */
-function stepsOf(work: Work): Item[] {
+function stepsOf(work: Work, reviewed = false): Item[] {
   const items: Item[] = [];
   if (work.cards.length) {
     items.push({ id: "banks", name: `${work.cards.length} like it in the banks`, state: "done", hint: "Questions close to yours, found in your banks and the open ones: the new one may start from the closest",
@@ -98,12 +98,15 @@ function stepsOf(work: Work): Item[] {
         {answers ? <details><summary className="small">{`${work.tried.length} answer${work.tried.length > 1 ? "s" : ""} tried`}</summary>{answers}</details> : null}
         {work.wrong ? <details><summary className="small">What STACK said, word for word</summary><Lines text={work.wrong.split("; variant ")[0].replace(/ Fix the model answer or the grading\.$/, "")} /></details> : null}</>
       : <><p className="muted">{work.testing ? work.onVariants || "STACK draws the question with different values and runs its tests." : "Right answers, other ways to write them and usual mistakes are typed into STACK, to see what marks they get."}</p>{answers}</> });
+  const toCome = (id: string, name: string, hint: string): Item => ({ id, name, state: "todo", hint, show: null });
+  if (reviewed && !work.students && !work.reading) items.push(toCome("students", "Practice students try it", "Two AI students answer it, one with the usual mistakes, one with odd ways to write a right answer"));
   if (work.students) {
     items.push({ id: "students", name: work.students === "trying" ? "Students are trying it" : work.doubts ? `Students: ${work.doubts} doubt${work.doubts > 1 ? "s" : ""}` : "Students found no fault",
       state: work.students === "trying" ? "now" : "done", hint: "Two AI students answer it: one makes the usual mistakes, one tries odd ways to write a right answer",
       show: <><p className="muted">Two AI students answer it: one makes the usual mistakes, one writes right answers in odd ways.</p>
         <ul className="live-work__tried">{work.tries.map((t, i) => <li key={i}><span>{t.answers}</span><span className="muted">{t.who}</span></li>)}</ul></> });
   }
+  if (reviewed && !work.reading) items.push(toCome("reading", "The Planner checks it", "It reads the question against the plan and settles the students' doubts"));
   if (work.reading) {
     items.push({ id: "reading", name: "The Planner is checking it", state: "now", hint: "It reads the question against the plan and settles the students' doubts",
       show: work.judged.length ? <Lines text={work.judged.join("\n")} /> : <><p className="muted">It reads the question against the plan, and settles the students' doubts.</p><Thinking text={work.thinking} /></> });
@@ -113,6 +116,8 @@ function stepsOf(work: Work): Item[] {
 
 /* The line that says what is happening, for the page's head and for a screen reader. */
 export function doingNow(work: Work): string {
+  if (work.wrong) return "Putting right what STACK found";
+  if (work.again && !work.reading && work.students !== "trying") return "Putting right what the Planner found";
   return [...stepsOf(work)].reverse().find((i) => i.state === "now")?.name ?? (work.passed !== null ? "It works in STACK: last touches" : "Checking what was written");
 }
 
@@ -198,9 +203,9 @@ function PreviewSoFar({ sitting, work }: { sitting: ConversationData; work: Work
 }
 
 /* What has happened, in one row; a click shows what there is to see of a step, another closes it. */
-function StepsRow({ work }: { work: Work }) {
+function StepsRow({ work, reviewed }: { work: Work; reviewed?: boolean }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const items = stepsOf(work);
+  const items = stepsOf(work, reviewed);
   // By itself, only while there is nothing else to look at: the thinking before the first words, and what is being put right.
   const byItself = work.passed !== null ? null : work.wrong ? "trying" : !work.parts.length ? (work.thinking || !work.cards.length ? "writing" : "banks") : null;
   const at = items.find((i) => i.id === (picked ?? byItself)) ?? null;
@@ -219,14 +224,6 @@ function StepsRow({ work }: { work: Work }) {
   );
 }
 
-/* How long it has been, and how long it usually is: "nothing to read for over a minute, and no time left" (evals T02, 2026-12-30). */
-function HowLong({ sitting, work }: { sitting: ConversationData; work: Work }) {
-  const passing = useNow(true) + useServerOffset(sitting.state ?? null);
-  const began = work.since ? Date.parse(work.since) : NaN;
-  if (!Number.isFinite(began)) return null;
-  return <span className="muted small"><span className="run-pill__time">{clock((passing - began) / 1000)}</span>{work.passed === null ? " · usually two to six minutes in all; you can leave this page" : ""}</span>;
-}
-
 /* The steps, the form and the preview. `narrow`: one under the other, the question first, as on the conversation's page. */
 export function LiveBoard({ sitting, work, narrow }: { sitting: ConversationData; work: Work; narrow?: boolean }) {
   const isHidden = useHidden();
@@ -234,16 +231,18 @@ export function LiveBoard({ sitting, work, narrow }: { sitting: ConversationData
     return (
       <section className="live-work" aria-label="The work, as it happens">
         <div className="live-work__head">
-          <span className="pulse pulse--live" aria-hidden="true" /><b role="status">{doingNow(work)}</b><HowLong sitting={sitting} work={work} />
+          <span className="pulse pulse--live" aria-hidden="true" /><b role="status">{doingNow(work)}</b>
           <Button size="sm" kind="quiet" icon="eye" expanded={!isHidden} onClick={() => setHidden(!isHidden)}
             title={isHidden ? "Show what is being written, tried and checked" : "Hide this; the work goes on"}>{isHidden ? "Show the work" : "Hide"}</Button>
         </div>
-        {isHidden ? null : <div className="live-work__body"><StepsRow work={work} /><PreviewSoFar sitting={sitting} work={work} /><FormSoFar work={work} /></div>}
+        <HowFar sitting={sitting} work={work} steps={stepsOf(work, true)} reviewed />
+        {isHidden ? null : <div className="live-work__body"><StepsRow work={work} reviewed /><PreviewSoFar sitting={sitting} work={work} /><FormSoFar work={work} /></div>}
       </section>
     );
   }
   return (
     <>
+      <HowFar sitting={sitting} work={work} steps={stepsOf(work)} />
       <StepsRow work={work} />
       <div className="editor">
         <FormSoFar work={work} />

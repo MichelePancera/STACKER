@@ -147,6 +147,15 @@ def with_deployed_seeds(xml: str, seeds: list) -> str:
     return base.replace("</question>", lines + "\n</question>", 1)
 
 
+# "Variant 1 with these values", as STACK's own guide to systematic deployment writes one: [p,q]: if stack_seed = 1 then [2,3] else ...
+_GIVEN_FIRST = re.compile(r"\bstack_seed\s*=\s*1\b(?!\s*\.\d)")
+
+
+def _given_first(xml: str) -> bool:
+    variables = _QUESTION_VARIABLES.search(xml or "")
+    return bool(variables and _GIVEN_FIRST.search(_COMMENT.sub("", variables.group(1))))
+
+
 def deploy_checked_seeds(xml: str, client) -> str:
     """
     The question with the variants its check just tested deployed, for a build that passed (issue #60,
@@ -159,7 +168,9 @@ def deploy_checked_seeds(xml: str, client) -> str:
     has deployed seeds or draws nothing, and when STACK can't show the variants (as before this existed).
     """
     if "<deployedseed>" in (xml or "") or not is_randomised(xml):
-        return xml
+        # Values given for the first variant, by a change to a question that had its variants: seed 1 leads them.
+        seeds = _DEPLOYED_SEED.findall(xml or "")
+        return with_deployed_seeds(xml, ["1", *(s for s in seeds if s != "1")]) if seeds and seeds[0] != "1" and _given_first(xml) else xml
     seeds = [str(seed) for seed in range(1, CHECK_SEEDS + 1)]
     try:
         notes = _notes(explicit_specificfeedback(xml), seeds, client)
@@ -176,7 +187,8 @@ def deploy_checked_seeds(xml: str, client) -> str:
         return xml
     # The page, the preview and the lists show the first one: x^2 - 2 where x^2 + bx + c was asked for read as "not done",
     # three times over (T08, 2026-12-31). So the variant that shows the most terms comes first; the others stay in order.
-    fullest = max(kept, key=lambda seed: notes[seed][2])
+    # Unless the first one's values were given by the teacher (T36, 2026-12-31: promised x^2+5x+6 first, shown x^2+8x+15).
+    fullest = "1" if _given_first(xml) and "1" in kept else max(kept, key=lambda seed: notes[seed][2])
     return with_deployed_seeds(xml, [fullest, *(seed for seed in kept if seed != fullest)])
 
 

@@ -14,7 +14,7 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 - **The road**: Plan → Build → Review → In your bank, with the current step marked. In a bank linked to Moodle it ends at In Moodle.
 - **A line saying where things stand**, from the table below.
 - **The plan card**, "The plan · 5 parts": open while there is no draft yet, then folded. **Edit the plan** opens [the plan](plan.md).
-- **The work, as it happens**: while the question is built, what has been done so far (click a step to see it), what students will read, and each part of the form as it is written. **Hide** folds it.
+- **The work, as it happens**: while the question is built, a line that fills and says which step it is at, the time so far and how long your last ones took; then what has been done so far (click a step to see it), what students will read, and each part of the form as it is written. **Hide** folds it.
 - **The draft**: it appears as soon as it passes STACK's tests, as the student preview ([A question](question.md) describes it), so you can try it while the Planner reviews it.
 - **The review**, at its step: the answers to confirm, what the students found (say whether each is a real problem), and **Add to bank**, **Fix these and build again** (once you have marked a problem), **Ask for changes**, **Keep as a draft** and **Discard this draft**, on the page above the draft. **Fix these and build again** sends what you marked to the Planner at once, with nothing to type. **Ask for changes** puts the same words in the chat's box, for you to change and send.
 - **The chat**, in its own column: your conversation with the Planner and each build as a card ("The build", then "Build 2" if it is built again; its steps and time). Drag its left edge to make it wider or narrower; a double-click puts it back. When the chat on the right is another assistant's (a batch's Coordinator), this conversation has a column and a width of its own.
@@ -22,7 +22,7 @@ On this page a question is written with the AI: the Planner agrees a [plan](../g
 | The page says | What you do |
 |---|---|
 | "The Planner is reading your description…" | Wait. |
-| "Making your question: …" | Wait, or leave: it carries on by itself. It usually takes 3 to 10 minutes. To take it over, write in the chat. |
+| "Making your question: …" | Wait, or leave: it carries on by itself. It usually takes 3 to 10 minutes; the line over the work says how far it is. To take it over, write in the chat. |
 | "Written, and it passes STACK's tests. Practice students are trying it: you can too, below." | Try the draft, or wait. **Don't wait: take it now** stops the review and opens the draft, to edit by hand or add to your bank. |
 | "It works, but the review found something to put right: writing a better version." | Wait, or try the version on the page. |
 | "This version doesn't pass STACK's tests yet: the Planner is looking at why." | Wait. |
@@ -56,7 +56,7 @@ You can also say in the chat exactly what you'd change. Once you have chosen, th
 
 ## The build
 
-The AI author writes the question in STACK from the plan, and STACK checks every attempt. When STACK finds a problem, the build card shows the first lines of what it said; **Show all** shows the rest. While it works, the chat's box sends a note instead of a message. Choose **AI author** (it reads the note at its next step, without stopping) or **Planner** (it reads it with the review), then **Send note**.
+The AI author writes the question in STACK from the plan, and STACK checks every attempt. When STACK finds a problem, the build card shows the first lines of what it said; **Show all** shows the rest. While it works, the chat's box sends a note instead of a message. Choose **AI author** (it reads the note at its next step, without stopping) or **Planner** (it reads it with the review), then **Send note**. A message you send while the Planner is reading goes as soon as it has answered; type on to take it back.
 
 To make the question's tests, the build tries answers along the routes of the marking: the model answer in several forms and the mistakes the marking tests for. Those that get the same mark on every variant it tries become [question tests](../glossary.md#question-tests), and the Planner is told which routes no test reaches. Some imperfections don't stop a build that otherwise passes. The build card then says "Passed, with things to look at", and the Planner tells you what each is and where:
 

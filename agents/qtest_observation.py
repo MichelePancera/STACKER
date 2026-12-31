@@ -588,6 +588,9 @@ _FRACTION = r"\\[dt]?frac\{\s*\{@\s*([^@]+?)\s*@\}\s*\}\s*\{\s*\{@\s*([^@]+?)\s*
 _FRACTIONS = re.compile(rf"{_FRACTION}(?:\s*(?:[-+]|\\cdot|\\times|\\div)\s*{_FRACTION})*")
 _LOWEST_TERMS = re.compile(r"lowest terms|simplest form|fully simplified|minimi termini|irr[eé]ductible|irreducible|gekürzt", re.I)
 UNREDUCED = "a fraction not in lowest terms"
+# x*(x+5)+6 for x^2+5x+6: right, and no product. It got full marks under "all marked as expected" (T36, 2026-12-31).
+_FACTORISE = re.compile(r"(?i)\b(?:factori[sz]e|factor(?! of)\b|fattorizza|scompon|scomponi|factorisez|factoriza|faktorisiere)")
+PARTLY = "an answer factorised only in part"
 
 
 def asks_lowest_terms(xml: str) -> bool:
@@ -649,7 +652,8 @@ def as_shown_with_full_marks(xml: str, client) -> list:
     ["p"] when the expression the question shows, typed back unchanged, gets full marks on some variant although it
     isn't how the model answer is written; [] otherwise, or when nothing can be tried. An "Expand (x+4)(x-2)" put right
     from a person's file gave full marks to (x+4)(x-2), its own tests all passing (blind test, 2026-12-28).
-    UNREDUCED too when it asks for lowest terms and takes the right fraction with top and bottom doubled.
+    UNREDUCED too when it asks for lowest terms and takes the right fraction with top and bottom doubled; PARTLY when it asks to
+    factorise and takes x*(x+5)+6.
     Only questions with one box for a formula or a number: elsewhere what is shown for which box can't be told.
     """
     try:
@@ -662,7 +666,8 @@ def as_shown_with_full_marks(xml: str, client) -> list:
         shown = [e for e in dict.fromkeys(whole + _formulas_shown(text) + [m.split(",")[0] if "simp" in m else m for m in _SHOWN_VALUE.findall(text)])
                  if e != item.tans.strip()][:4]
         lowest = bool(_LOWEST_TERMS.search(text)) and bool(item.tans.strip())
-        if not shown and not lowest:
+        factorise = bool(_FACTORISE.search(re.sub(r"\\\(.*?\\\)|\\\[.*?\\\]|\{@.*?@\}", " ", text))) and bool(item.tans.strip())
+        if not shown and not lowest and not factorise:
             return []
         tried = [Attempt("the model answers", [(item.name, _model_answer_typed(item, variables))], "model")]
         tried += [Attempt(e, [(item.name, e)], "probe") for e in shown]
@@ -670,6 +675,13 @@ def as_shown_with_full_marks(xml: str, client) -> list:
             # Top and bottom worked out one by one: STACK would reduce the whole.
             top, bottom = (f"({{#ev(2*{part}(ev({item.tans.strip()}, simp)), simp)#}})" for part in ("num", "denom"))
             tried.append(Attempt(UNREDUCED, [(item.name, f"CT:{top}/{bottom}")], "probe"))
+        if factorise:
+            # Its last term left out of the brackets; nothing (0, which is wrong) where there is none, or it isn't a polynomial of degree 2 or more.
+            whole, letter = f"ev(expand({item.tans.strip()}), simp)", f"first(append(listofvars({item.tans.strip()}), [x]))"
+            last = f"ev(subst(0, {letter}, {whole}), simp)"
+            real = f"polynomialp({whole}, listofvars({whole})) and is(hipow({whole}, {letter}) > 1) and not is({last} = 0)"
+            tried.append(Attempt(PARTLY, [(item.name, f"CT:({{#if {real} then ev({letter}*expand(({whole}-{last})/{letter}), simp) else 0#}})"
+                                                      f"+({{#if {real} then {last} else 0#}})")], "probe"))
         reply, error = client.test(_observation_xml(xml, tried, [prt.name for prt in model.prts], display_variables(variables),
                                                     _as_written(model)))
         if error is not None or not reply or reply.get("isupgradeerror"):
@@ -682,7 +694,7 @@ def as_shown_with_full_marks(xml: str, client) -> list:
             for number, attempt in enumerate(tried[1:], start=_FIRST_CASE + 1):
                 typed, prts = _outcome(_as_dict(cases.get(str(number))))
                 if typed and prts and typed != right and all(got and got[0] >= 1 for got in prts.values()):
-                    found.setdefault(UNREDUCED if attempt.label == UNREDUCED else "shown", attempt.label)
+                    found.setdefault(attempt.label if attempt.label in (UNREDUCED, PARTLY) else "shown", attempt.label)
         return list(found.values())
     except Exception:  # noqa: BLE001 - one more look, never what stops a question
         return []

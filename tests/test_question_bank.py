@@ -664,6 +664,20 @@ def test_main_is_untouched_by_work_on_a_session_branch(bank):
     assert read_question_file("algebra/roots/roots.xml", bank_root=bank) == QUESTION
 
 
+def test_two_saves_of_one_draft_in_the_same_moment_both_go_in(bank):
+    """2026-12-31: Save draft pressed as the author's second look was being saved was refused by git."""
+    import subprocess
+    from concurrent.futures import ThreadPoolExecutor
+    write_question(bank, "algebra/roots/roots.xml", QUESTION)
+    session = started_session(bank, "algebra/roots/roots.xml")
+    commit_progress(session, "algebra/roots/roots.xml", "<quiz>0</quiz>", "first")
+    with ThreadPoolExecutor(4) as several:
+        for saved in [several.submit(commit_progress, session, "algebra/roots/roots.xml", f"<quiz>{n}</quiz>", f"save {n}") for n in range(1, 5)]:
+            saved.result()   # none refused
+    said = subprocess.run(["git", "log", "--format=%s", session.branch_name], cwd=bank, capture_output=True, text=True).stdout
+    assert all(f"save {n}" in said for n in range(1, 5))
+
+
 def test_reading_session_files_tolerates_a_question_with_no_metadata_yet(bank):
     """An old question predating the metadata feature is a normal state, not a failure."""
     write_question(bank, "algebra/roots/roots.xml", QUESTION)

@@ -742,7 +742,7 @@ def _run(args: list, cwd: str) -> str:
         stderr = result.stderr.strip()
         if attempt == _GIT_RETRY_MAX_ATTEMPTS or not (_is_transient_git_error(stderr)
                                                       or _was_cut_short(args, result.returncode, stderr)):
-            raise RuntimeError(f"Command failed: {' '.join(args)}\n{stderr or f'(no message, exit code {result.returncode})'}")
+            raise RuntimeError(f"Command failed: {' '.join(args)}\n{stderr or f'{result.stdout.strip()[-600:]} (no message, exit code {result.returncode})'.strip()}")
         delay = min(_GIT_RETRY_MAX_DELAY_SECONDS, _GIT_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1)))
         time.sleep(delay)
 
@@ -2692,9 +2692,31 @@ def stored_form(content: str, bank_root: Optional[str]) -> str:
     return content.rstrip("\n") + "\n" if content.strip() else content
 
 
+_draft_locks_guard = threading.Lock()
+_draft_locks = {}   # (bank, branch) -> its lock
+
+
+def writing_draft(bank_root: str, branch_name: str) -> threading.RLock:
+    """
+    One writer at a time on a draft: `with writing_draft(...)`. An author's second look and the person's Save draft reached
+    git in the same second, and the save was refused with "Command failed: git ... commit" (2026-12-31). Whoever reads the
+    draft to decide whether to write holds it over both.
+    """
+    with _draft_locks_guard:
+        return _draft_locks.setdefault((os.path.normcase(os.path.abspath(bank_root)), branch_name), threading.RLock())
+
+
 def commit_progress(session: EditingSession, relative_path: str, content: str, message: str,
                     metadata_content: Optional[str] = None, plan_content: Optional[str] = None,
                     bank_root: Optional[str] = None, push: bool = True) -> None:
+    """_commit_progress, one writer at a time on the draft (writing_draft)."""
+    with writing_draft(session.bank_root, session.branch_name):
+        _commit_progress(session, relative_path, content, message, metadata_content, plan_content, bank_root, push)
+
+
+def _commit_progress(session: EditingSession, relative_path: str, content: str, message: str,
+                     metadata_content: Optional[str], plan_content: Optional[str],
+                     bank_root: Optional[str], push: bool) -> None:
     """
     Write `content` to `relative_path` (under the session's own bank's
     root folder — see BankLayout, resolved from `session.layout`) and

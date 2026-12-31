@@ -50,6 +50,7 @@ import { BackLink, Badge, Button, ErrorCard, Road, type RoadEnd } from "../compo
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { SharingToggle } from "../work/sharing";
 import { usePreparedRecord } from "../preview/usePreparedRecord";
+import { useBuildTimes } from "../work/HowFar";
 import { LiveBoard } from "../work/LiveBoard";
 import { useLiveWorkShown, useWork } from "../work/liveWorkState";
 import { Guarded } from "../shell/Broken";
@@ -236,6 +237,7 @@ export function ConversationPage() {
   useScreen({ page: "ai", bank_name: bank, relative_path: path || undefined, title: name || undefined });
   // Builds take minutes: the tab itself says when it waits for the person (T31, 2026-12-30: no sign from another tab).
   const yourTurn = state?.state === "waiting_for_user" && !added;
+  useBuildTimes(ours?.events);
   useEffect(() => { document.title = `${yourTurn ? "● Your turn: " : ""}${heading} · ${APP_NAME}`; }, [heading, yourTurn]);
   // Added: the server lists the bank again (it reads it once, then locally), and so does this page.
   useEffect(() => {
@@ -269,8 +271,11 @@ export function ConversationPage() {
     <NextSteps page="conversation" state="plan_ready" on={{ build_it: ours ? <BuildItButton send={ours.send} asIsFrom={conv?.as_is_from || undefined} /> : false }} />
   ) : null;
 
+  // While it is built, the work is what there is to follow, and the plan stands folded under it (2026-12-31: how far it was
+  // could only be seen by scrolling past the plan).
+  const planFirst = draftSeq === null && lookSeq === null && !(inChat && work);
   const planCard = planShown ? (
-            <PlanCard bank={bank} path={path} branch={branch!} open={draftSeq === null || !!buildIt} next={buildIt}
+            <PlanCard bank={bank} path={path} branch={branch!} open={(draftSeq === null && !work) || !!buildIt} next={buildIt}
               saves={(events ?? []).filter((e) => e.event === "plan_saved").length} untilSaved={origin.how === "change"} />
           ) : null;
 
@@ -330,7 +335,7 @@ export function ConversationPage() {
           ) : null}
 
           {/* The plan leads while it is what there is to read; once the question is there, the question does. */}
-          {draftSeq === null && lookSeq === null ? planCard : null}
+          {planFirst ? planCard : null}
 
           {/* The review's answers to confirm, the students' findings and the decision, here rather than in the chat. */}
           {ours ? <ReviewOnPage conversation={ours} /> : null}
@@ -358,7 +363,7 @@ export function ConversationPage() {
                     : { text: "Draft · not in your bank yet", draft: true }} />
             </PreviewPlace>
           )}
-          {draftSeq === null && lookSeq === null ? null : planCard}
+          {planFirst ? null : planCard}
         </div>
         {inChat ? <HostedChat buildOnPage={!!buildIt} reviewOnPage />
           : ours && chat.ready ? (

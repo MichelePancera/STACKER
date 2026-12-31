@@ -1,7 +1,9 @@
 /*
- * "How it is marked", folded under a question's preview: each response tree as a table, a row a node: what it compares,
+ * "How it is marked", under a question's preview: its variables as written, then each response tree as a table, a row a node: what it compares,
  * and what a yes and a no give (marks, the next node, the words the student gets). Read from the question itself by
  * agents/marking_table.py, when it is opened; the way to read a tree without opening the editor (2026-12-30).
+ * On a draft it is open from the start: whoever is about to accept a question reads its marking first (T36, 2026-12-31).
+ * Folded there by hand, it stays folded on the next ones.
  */
 import { useEffect, useState } from "react";
 import { api, type ApiError, type MarkingTree } from "../api";
@@ -43,24 +45,33 @@ function Tree({ tree }: { tree: MarkingTree }) {
   );
 }
 
-export function HowItIsMarked({ previewId }: { previewId: string }) {
-  const [open, setOpen] = useState(false);
-  const [found, setFound] = useState<{ id: string; trees: MarkingTree[]; problem: string } | null>(null);
+const FOLDED_KEY = "stack-authoring.marking-folded";
+const folded = () => { try { return localStorage.getItem(FOLDED_KEY) === "1"; } catch { return false; } };
+
+export function HowItIsMarked({ previewId, draft }: { previewId: string; draft?: boolean }) {
+  const [open, setOpen] = useState(() => !!draft && !folded());
+  const turn = (next: boolean) => {
+    setOpen(next);
+    if (draft && next !== open) try { localStorage.setItem(FOLDED_KEY, next ? "0" : "1"); } catch { /* fine: this time only */ }
+  };
+  const [found, setFound] = useState<{ id: string; trees: MarkingTree[]; variables: string; problem: string } | null>(null);
   useEffect(() => {
     if (!open) return;
     let live = true;
-    api.marking(previewId).then((r) => { if (live) setFound({ id: previewId, trees: r.trees, problem: "" }); },
-      (e: ApiError) => { if (live) setFound({ id: previewId, trees: [], problem: e.detail }); });
+    api.marking(previewId).then((r) => { if (live) setFound({ id: previewId, trees: r.trees, variables: r.variables, problem: "" }); },
+      (e: ApiError) => { if (live) setFound({ id: previewId, trees: [], variables: "", problem: e.detail }); });
     return () => { live = false; };
   }, [open, previewId]);
   const now = found?.id === previewId ? found : null;
   return (
-    <details className="fold fold--boxed" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>How it is marked <span className="fold__sum">what each answer is compared with, and what it gets</span></summary>
+    <details className="fold fold--boxed" open={open} onToggle={(e) => turn(e.currentTarget.open)}>
+      <summary>How it is marked <span className="fold__sum">the variables, what each answer is compared with, and what it gets</span></summary>
       <div className="fold__body">
         {!open ? null : !now ? <p className="muted small" role="status">Reading the trees…</p>
           : now.problem ? <p className="field-error" role="alert">{now.problem}</p>
-            : now.trees.length ? now.trees.map((t) => <Tree key={t.name} tree={t} />) : <p className="muted">Nothing in it is marked.</p>}
+            : <>
+              {now.variables ? <section className="stack-s"><h3 className="t-h3">Question variables</h3><pre className="marking__vars">{now.variables}</pre></section> : null}
+              {now.trees.length ? now.trees.map((t) => <Tree key={t.name} tree={t} />) : <p className="muted">Nothing in it is marked.</p>}</>}
       </div>
     </details>
   );

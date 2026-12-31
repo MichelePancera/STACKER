@@ -22,6 +22,41 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
+
+Michele, after round 56: do what the suspicious expert (T36) asked; shorter waits if easy, else something that shows the work moving; "trust is important".
+
+- *The variables and the trees are open on a draft*, under the preview, in the review as in the editor. T36 wouldn't trust a question whose tree they had to go
+  and look for. Folded by hand, they stay folded; on a question already in the bank they start folded, as before. Considered: beside the preview (the
+  chat's column leaves no room) and above it (the question itself would leave the screen).
+- *How far a question is*: a line that fills, "Step 2 of 4", the time so far, and how long the last ones took on this computer. The step going on fills
+  its part slower and slower and never ends it by itself; the line never goes back. The steps still to come (the students, the Planner) are listed from the
+  start, and the plan folds under the work while it is built. "Usually two to six minutes" was a guess, and too long: in the logs of the last rounds a Quick
+  question works in STACK after 48 seconds (the middle of 14). Considered: a true percentage, which nobody can know.
+- *The waits themselves*: nothing easy was left. T36's was the lost plan, mended this morning; the half minute T25 waited after "it works" was the computer, busy with
+  eight testers: alone it is one second.
+- *"Variant 1 is x^2+5x+6"* was promised by the Planner and couldn't be done. Now it can: the author writes `if stack_seed = 1 then ...`, as STACK's guide to
+  systematic deployment has it, and code deploys that variant first. Tried on T36's own question. The Planner is told it is the only variant whose values
+  can be promised. Considered: searching the seeds for the values asked for, which needs code to know the author's names for them.
+- *A message to a Planner at work goes when it has answered*, instead of being refused; typing on takes it back. If the author has started again meanwhile, the box
+  says when it will be read, and how to have it read now.
+- *Done, in the chat too*: a sentence asked for in place of another is put in by code when the author left the old one, as in a set, and the line over
+  the changes names the parts that changed, whatever the assistant says.
+- *A draft refused by git.* A browser test met it by chance: Save draft in the same second as the author's second look gave "Command failed: git commit".
+  One writer at a time on a draft now, and the second look reads the draft and writes it without letting go, so it can't land on the person's words.
+
+
+**T36 again** (Haiku, 2 cents): finished in 3.5 minutes instead of 12, and read the tree to judge the question. Still "maybe", for a good reason: x(x+5)+6 got full
+marks for "factorise x^2+5x+6", under "all marked as expected", since the expectation was as wrong as the marking. Two mends in code, for every model:
+
+- Where a question says factorise, the build types the right value with its last term left out of the brackets, as it already did for the expression shown
+  typed back and for a fraction not reduced; with full marks it goes back to the author, told which of STACK's tests is meant. Tried on that session's
+  own versions: caught in the first, silent on the two put right.
+- "Not yet. Look for two numbers..." over "Correct": a hint said on the way to full marks goes, where every other end has words of its own.
+
+The line about variant 1 is in the Planner's instructions and in what Quick asks of the author, not in the author's own, which are at the length Michele set.
+The lines for the Planner and the author about variant 1 are drafts for Michele.
+
 ## 2026-12-31: the marking says what is wrong, and a button does what it says
 
 **Round 52** (eight testers on Haiku, $0.28): seven finished, in 1.4 to 7.2 minutes; the exacting author (T08) in part, 10 minutes. Two would use it, six maybe,

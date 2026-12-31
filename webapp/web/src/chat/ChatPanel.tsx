@@ -1575,6 +1575,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   // While it works: what it does, and Stop. The dock keeps the message box (Send waits for its turn).
   let working: ReactNode = null;
   let sendWhy: string | undefined;
+  let plannerWorks = false;
   // A message typed in the dock that started the Concierge: no draft and no Planner involved (yet).
   const plainChat = !!dock && !!state && !state.conversation.phase;
   if (state && (state.state === "working" || state.state === "created")) {
@@ -1590,12 +1591,13 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
     );
     // While a build runs the box sends notes: the agents can't take a reply then.
     if (building && sitting) {
-      return <>{working}<NoteComposer inputId={inputId} text={text} setText={setText} composerRef={composerRef}
-        send={(note) => { cursorWanted.current = true; run(() => sitting.send(note), () => setText("")); }} busy={busy} problem={problem} setProblem={setProblem} /></>;
+      return <>{working}<NoteComposer inputId={inputId} text={text} setText={(t) => { setText(t); setQueued(false); }} composerRef={composerRef}
+        send={(note) => { cursorWanted.current = true; run(() => sitting.send(note), () => { setText(""); setQueued(false); }); }} waits={queued && !!text.trim()} busy={busy} problem={problem} setProblem={setProblem} /></>;
     }
     // While the Planner plans or reviews, a card beside may already ask the person for an answer
     // (confirm it there): the wait is for the Planner's reply, not theirs (polish B2).
     const plannerTurn = state.conversation.phase === "planning" || state.conversation.phase === "review";
+    plannerWorks = plannerTurn;
     sendWhy = plannerTurn ? "Wait for the Planner's reply" : "Wait for the answer";
     if (!dock) return <>{working}{error}</>;
   } else if (state?.state === "stopping") {
@@ -1639,9 +1641,9 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
   const review = phase === "review";
   const name = NAMES[who];
   const submit = () => {
-    // Enter a moment too early did nothing, and said nothing (2026-12-28): the message goes when it can. Not to a
-    // Planner at work: what it brings back (a draft to review) may change what you want to say.
-    if (sendWhy) { if (who === "concierge" && text.trim()) setQueued(true); else setEarly(true); return; }
+    // Enter a moment too early did nothing, and said nothing (2026-12-28): the message goes when it can. To a Planner at work
+    // too: "STOP: this is the wrong question" had nowhere to go for a minute (T36, 2026-12-31). Typing on takes it back.
+    if (sendWhy) { if ((who === "concierge" || plannerWorks) && text.trim()) setQueued(true); else setEarly(true); return; }
     setEarly(false);
     if (attachments.reading) { setQueued(true); return; }
     setQueued(false);
@@ -1688,7 +1690,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
           onKeyDown={(e) => { if (isSendKey(e)) { e.preventDefault(); submit(); } }} />
       </div>
       {queued ? <WhenReady ready={!sendWhy && !attachments.reading} go={submit}
-        why={attachments.reading ? "It goes as soon as the file is read." : "It goes as soon as the answer is here."} /> : null}
+        why={attachments.reading ? "It goes as soon as the file is read." : plannerWorks ? "It goes as soon as the Planner has answered. Type on to take it back." : "It goes as soon as the answer is here."} /> : null}
       {early && sendWhy && text.trim() ? <p className="small muted" role="status">Not sent yet: {sendWhy[0].toLowerCase() + sendWhy.slice(1)}. Your words stay here.</p> : null}
       {held && text.trim() ? <p className="small muted" role="status">Stopped. This message wasn't sent: send it when you want.</p> : null}
       {error}
@@ -1697,7 +1699,7 @@ function Foot({ sitting, who, reply, dock, bank, inputId, text, setText, compose
           {who === "concierge" ? <ModeSelect /> : null}<span className="small muted">{enterSends() ? "Enter sends" : "Ctrl+Enter sends"}</span></span>
         {/* Never the filled button in a review: that is Add to bank (one obvious step, walk S1 #2). */}
         <Button kind="secondary" size="sm" icon="send" className="composer__send" loading={busy} loadingLabel="Sending…" onClick={submit}
-          disabled={!!sendWhy && !(who === "concierge" && text.trim()) || queued} reason={queued ? "It goes as soon as the answer is here" : sendWhy}>
+          disabled={!!sendWhy && !((who === "concierge" || plannerWorks) && text.trim()) || queued} reason={queued ? "It goes as soon as the answer is here" : sendWhy}>
           {review ? `Send to the ${name}` : "Send"}</Button>
       </div>
     </div>
@@ -1713,9 +1715,10 @@ function WhenReady({ ready, go, why }: { ready: boolean; go: () => void; why: st
 }
 
 /* While a build runs: a note to the AI author (read at its next step) or to the Planner (read with the review). */
-function NoteComposer({ inputId, text, setText, composerRef, send, busy, problem, setProblem }: {
+function NoteComposer({ inputId, text, setText, composerRef, send, waits, busy, problem, setProblem }: {
   inputId: string; text: string; setText: (t: string) => void; composerRef: React.RefObject<HTMLTextAreaElement | null>;
   send: (note: { type: "note"; text: string; agent: "author" | "planner" }) => void;
+  waits: boolean;   // written to the Planner a moment before the author took over: it goes with the review, unless sent now
   busy: boolean; problem: string | null; setProblem: (p: string | null) => void;
 }) {
   const [to, setTo] = useState<"author" | "planner">("author");
@@ -1734,6 +1737,7 @@ function NoteComposer({ inputId, text, setText, composerRef, send, busy, problem
           onChange={(e) => { setText(e.target.value); if (problem) setProblem(null); }}
           onKeyDown={(e) => { if (isSendKey(e)) { e.preventDefault(); submit(); } }} />
       </div>
+      {waits ? <p className="small muted" role="status">The author has started again: your message goes to the Planner after this build. Send it as a note to have it read now.</p> : null}
       {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
       <div className="composer__row">
         <div className="seg" role="group" aria-label="Who the note is for">

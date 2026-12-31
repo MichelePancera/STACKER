@@ -18,7 +18,8 @@ export const useHidden = () => useSyncExternalStore((l) => { listeners.add(l); r
 
 export interface Card { title: string; where: string; asks: string }
 export interface Work {
-  title: string; since: string | null; attempt: number; thinking: string;
+  title: string; since: string | null; worksAt: string | null; attempt: number; thinking: string;
+  again: number;                       // how many times the Planner sent it back to the author
   cards: Card[]; parts: DraftPart[]; looked: string; tried: string[]; trying: boolean; onVariants: string; passed: number | null; testing: boolean;
   wrong: string;                       // what STACK found in the last try, while it is put right
   tries: { who: string; answers: string }[]; doubts: number; students: "" | "trying" | "tried";
@@ -29,7 +30,7 @@ export interface Work {
 export function workOf(events: EventItem[], draft: DraftPart[], live: LiveThinking | null = null): Work | null {
   let from = 0;
   events.forEach((e, i) => { if (e.kind === "waiting" && !e.waiting) from = i; });
-  const work: Work = { title: "", since: null, attempt: 0, thinking: "", cards: [], parts: [], looked: "", tried: [], trying: false, onVariants: "", passed: null, testing: false,
+  const work: Work = { title: "", since: null, worksAt: null, again: 0, attempt: 0, thinking: "", cards: [], parts: [], looked: "", tried: [], trying: false, onVariants: "", passed: null, testing: false,
     wrong: "", tries: [], doubts: 0, students: "", reading: false, judged: [] };
   let atWork = 0;
   for (const e of events.slice(from)) {
@@ -38,7 +39,7 @@ export function workOf(events: EventItem[], draft: DraftPart[], live: LiveThinki
     switch (e.event) {
       case "guide_working": if (d.card) { work.title = String(d.name || e.text || ""); work.since = e.timestamp ?? null; } break;
       case "close_by": work.cards = Array.isArray(d.cards) ? (d.cards as Card[]) : []; break;
-      case "proposing": work.attempt += 1; work.trying = work.testing = false; work.students = ""; work.reading = false; work.since ??= e.timestamp ?? null; break;
+      case "proposing": work.attempt += 1; if (work.reading) work.again += 1; work.trying = work.testing = false; work.students = ""; work.reading = false; work.since ??= e.timestamp ?? null; break;
       case "round_start": if (d.round === 1) work.attempt = 0; break;   // a build again after a review counts its own tries
       case "draft_parts": work.parts = Array.isArray(d.parts) ? (d.parts as DraftPart[]) : []; break;
       case "first_look": work.looked = e.text ?? ""; break;
@@ -48,7 +49,7 @@ export function workOf(events: EventItem[], draft: DraftPart[], live: LiveThinki
         work.onVariants = Number(d.answers) ? `STACK is typing ${d.answers} answers into it, on ${Number(d.variants) === 1 ? "its one variant" : `each of ${d.variants} variants`}.` : ""; break;
       case "check_passed": work.testing = false; break;
       case "check_failed": work.trying = work.testing = false; work.wrong = (e.text ?? "").replace(/^FAILED: /, ""); break;
-      case "passed_draft": work.passed = e.seq; break;
+      case "passed_draft": work.passed = e.seq; work.worksAt ??= e.timestamp ?? null; break;
       case "trying":
         if (work.students !== "trying") { work.tries = []; work.doubts = atWork = 0; }
         work.students = "trying"; atWork += 1; break;

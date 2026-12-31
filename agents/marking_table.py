@@ -40,6 +40,12 @@ def _branch(branch, right: bool) -> dict:
             "next": _number(branch.next_node) if goes_on else None, "feedback": _words(branch.feedback)}
 
 
+def variables(xml: str) -> str:
+    """The question variables as their author wrote them (T36, 2026-12-31: "I'd need to see the tree and the variables up front")."""
+    found = parse_question_xml(xml).question_variables
+    return found.content.strip() if found else ""
+
+
 def marking(xml: str) -> list:
     """[{"name", "value", "variables", "nodes": [{"number", "description", "test", "options", "student", "right", "yes", "no"}]}]"""
     return [{

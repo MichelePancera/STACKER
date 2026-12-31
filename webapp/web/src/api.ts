@@ -796,7 +796,7 @@ export const api = {
   prepareXml: (xml: string) => call<Prepared>("POST", "/api/preview/prepare", { xml }),
   /* The question's response trees, as rows to read (preview/HowItIsMarked.tsx). */
   marking: (previewId: string) =>
-    call<{ trees: MarkingTree[] }>("GET", `/api/preview/marking?preview_id=${encodeURIComponent(previewId)}`),
+    call<{ trees: MarkingTree[]; variables: string }>("GET", `/api/preview/marking?preview_id=${encodeURIComponent(previewId)}`),
   /* What STACK's check of it tried, and what each answer got (preview/WhatWasChecked.tsx). */
   checked: (previewId: string) =>
     call<Omit<CheckResult, "variants" | "alike">>("GET", `/api/preview/checked?preview_id=${encodeURIComponent(previewId)}`),

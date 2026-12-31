@@ -869,6 +869,12 @@ button.set-item:hover { background: var(--sunken); }
 .live-work__head { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--ai-soft); }
 .live-work__head > b { flex: 1; }
 .live-work__body { display: grid; gap: var(--s3); padding: var(--s3); }
+/* How far it is (work/HowFar.tsx): the part done, a light running along what is being done, and in words the step and the time. */
+.how-far { display: grid; gap: 6px; margin-bottom: var(--s3); }
+.live-work .how-far { margin: 0; padding: var(--s2) var(--s3) 0; }
+.how-far__track { height: 8px; border-radius: var(--r-pill); background: var(--sunken); overflow: hidden; }
+.how-far__track > .how-far__done { display: block; height: 100%; border-radius: inherit; transition: width 1s linear; --going: var(--ai-soft); --going-soft: var(--ai); }
+.how-far__track > .is-over { background: var(--success); animation: none; }
 .live-steps { display: grid; gap: var(--s2); }
 .live-work .live-steps { margin-bottom: 0; }
 .live-steps__row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }

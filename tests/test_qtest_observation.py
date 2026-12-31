@@ -1036,3 +1036,25 @@ FALSESCORE: 0
     assert not said("k: 3;\n" + written)                                             # nothing is drawn
     assert not said("k: rand(2);\nta1: [[1, is(k=0), \"Yes\"], [2, is(k=1), \"No\"]];")   # it changes
     assert not said("k: rand(4)+1;\nta1: [[k*x, true], [x^k, false]];")                # its options change
+
+
+def test_a_right_answer_factorised_only_in_part_is_tried_where_the_question_says_factorise():
+    """T36, 2026-12-31: x*(x+5)+6 got full marks, and the check said all was as expected."""
+    from agents.qtest_observation import PARTLY, as_shown_with_full_marks
+    xml = """<quiz><question type="stack"><name><text>F</text></name>
+<questiontext format="html"><text><![CDATA[<p>VERB \\(x^2+5x+6\\). [[input:ans1]] [[validation:ans1]]</p>]]></text></questiontext>
+<questionvariables><text>ta1:(x+2)*(x+3);</text></questionvariables>
+<input><name>ans1</name><type>algebraic</type><tans>ta1</tans></input>
+<prt><name>prt1</name><value>1</value><node><name>0</name><answertest>AlgEquiv</answertest><sans>ans1</sans><tans>ta1</tans></node></prt>
+</question></quiz>"""
+    sent = []
+
+    class Engine:
+        def test(self, asked):
+            sent.append(asked)
+            def case(typed):
+                return {"inputs": {"ans1": {"inputentered": typed, "inputstatus": "score"}}, "outcomes": {"prt1": {"score": 1, "penalty": 0}}}
+            return {"results": {"1": {"outcomes": {"9301": case("(x+2)*(x+3)"), str(9300 + asked.count("<qtest>")): case("(x*(x+5))+(6)")}}}}, None
+    assert as_shown_with_full_marks(xml.replace("VERB", "Factorise"), Engine()) == [PARTLY] and "hipow" in sent[0]
+    for other in ("Expand", "Write a factor of"):
+        assert PARTLY not in as_shown_with_full_marks(xml.replace("VERB", other), Engine())

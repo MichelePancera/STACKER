@@ -1895,6 +1895,8 @@ def main() -> int:
                     chat.click()
                 in_chat.click()
                 expect(page).to_have_url(conversation, timeout=15_000)   # where the question is seen being written
+                expect(page.get_by_text(re.compile(r"^Step \d of 4"))).to_be_visible(timeout=30_000)   # how far it is (work/HowFar.tsx)
+                run.shot("planned-how-far")
                 # A review that says what it would do is two lines long; its reasons are a press away.
                 expect(page.get_by_text("Answers to confirm (1 left)")).to_be_visible(timeout=60_000)
                 # What was checked, said without a press on a draft; opened, answer by answer.
@@ -1902,6 +1904,10 @@ def main() -> int:
                 expect(checked.get_by_role("status").first).to_contain_text("all marked as expected", timeout=30_000)
                 checked.locator("summary").first.click()
                 expect(checked.get_by_text("not that its mathematics is right")).to_be_visible()
+                # The variables and the trees, open on a draft: read before it is added (T36, 2026-12-31). Folded once, it stays folded.
+                marked = page.locator("details", has=page.get_by_text("How it is marked"))
+                expect(marked.get_by_role("heading", name="Question variables")).to_be_visible(timeout=15_000)
+                expect(marked.locator("tbody tr").first).to_be_visible()
                 run.shot("what-was-checked")
                 box = page.locator(".assistant .composer textarea")
                 box.fill("The form matters: the answer must be factorised.")
@@ -2246,6 +2252,13 @@ def main() -> int:
                         page.locator(".chat-rail").click()
                     page.locator(".chat-dock textarea").fill(f"write: {name}")
                     page.keyboard.press("Enter")
+                    # How far it is, moving on from step to step (work/HowFar.tsx; Michele, 2026-12-31).
+                    line = page.get_by_role("progressbar", name="How far it is")
+                    expect(page.get_by_text(re.compile(r"^Step 1 of 2"))).to_contain_text("You can leave this page", timeout=15_000)
+                    at_first = int(line.get_attribute("aria-valuenow"))
+                    expect(page.get_by_text(re.compile(r"^Step 2 of 2"))).to_be_visible(timeout=15_000)
+                    assert int(line.get_attribute("aria-valuenow")) > at_first, "the line didn't move on"
+                    run.shot("quick-how-far")
                     expect(page).to_have_url(re.compile(r"/edit/"), timeout=30_000)
                     expect(page.get_by_text("A second look is going on")).to_be_visible(timeout=15_000)
                     return page.locator(".editor__form textarea").filter(has_text=re.compile("After the")).first

@@ -600,10 +600,11 @@ def preview_routes(guard: Callable, require: Callable, question_record: Callable
 
     @router.get("/marking")
     def how_it_is_marked(preview_id: str, request: Request, allowed=Depends(guard("preview.use", "workspace"))):
-        """The question's response trees as rows to read: {"trees"} (agents/marking_table.py)."""
-        from agents.marking_table import marking
+        """The question's response trees as rows to read, and its variables as written: {"trees", "variables"} (agents/marking_table.py)."""
+        from agents.marking_table import marking, variables
         try:
-            return {"trees": marking(_kept_question(_memory(request, allowed.workspace.id), preview_id))}
+            xml = _kept_question(_memory(request, allowed.workspace.id), preview_id)
+            return {"trees": marking(xml), "variables": variables(xml)}
         except ValueError as exc:
             raise HTTPException(422, f"The trees can't be read: {exc}") from exc
 

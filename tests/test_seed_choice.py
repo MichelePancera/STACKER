@@ -384,6 +384,22 @@ def test_the_variant_that_shows_every_term_comes_first():
     assert _DEPLOYED_SEED.findall(deploy_checked_seeds(QUESTION, Showing()))[:4] == ["2", "1", "3", "4"]
 
 
+def test_values_given_for_the_first_variant_keep_it_first():
+    """T36, 2026-12-31: "variant 1 is x^2+5x+6" was promised by the Planner, and the preview opened on another."""
+    from agents.seed_choice import deploy_checked_seeds
+    given = QUESTION.replace("rand_with_prohib(-5,5,[0])", "if stack_seed = 1 then 2 else rand_with_prohib(-5,5,[0])")
+    assert given != QUESTION
+
+    class Showing(FakeStack):
+        def render(self, xml):
+            data, error = super().render(xml)
+            seed = int(_DEPLOYED_SEED.findall(xml)[0])
+            return {**data, "questionrender": r"<p>\(x^2-8\cdot x+3\)</p>" if seed == 2 else r"<p>\(x^2\)</p>"}, error
+    assert _DEPLOYED_SEED.findall(deploy_checked_seeds(given, Showing()))[:3] == ["1", "2", "3"]
+    had = given.replace("</question>", "<deployedseed>4</deployedseed><deployedseed>7</deployedseed></question>")
+    assert _DEPLOYED_SEED.findall(deploy_checked_seeds(had, Showing())) == ["1", "4", "7"], "a change that gives them brings seed 1 in"
+
+
 def test_the_variants_a_question_deploys_and_the_ones_that_come_out_alike(monkeypatch):
     """Two seeds that draw the same values give two students one question; the person who typed the seeds is told (tester T27, 2026-12-29)."""
     from agents import seed_choice

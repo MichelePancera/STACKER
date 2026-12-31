@@ -652,10 +652,13 @@ def standin_conversation():
             from types import SimpleNamespace
             from agents import guide_work
             from agents.question_banks import resolve_bank
-            goes = iter([("the first go", ["Variant 1: a coefficient of one"], 1), ("the second look", [], 6)])
+            goes = iter([("the first go", ["Variant 1: a coefficient of one"], 2), ("the second look", [], 3)])
 
             def by_the_author(request, bank, title, *_, **__):
                 words, warnings, wait = next(goes)
+                emit("author", "proposing", "proposing a change...", console=False)
+                time.sleep(wait)
+                emit("stack_api", "observing", "trying the model answers, other forms and the named mistakes...", console=False)
                 time.sleep(wait)
                 return SimpleNamespace(succeeded=True, final_xml=_SUM_VERSIONS[-1][1].replace("<p>", f"<p>After {words}: ", 1), warnings=warnings, observations=[],
                                        as_shown=[], stopped_reason="", last_feedback="")

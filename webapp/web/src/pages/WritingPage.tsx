@@ -5,8 +5,6 @@
  */
 import { useEffect } from "react";
 import { useParams } from "react-router";
-import { useNow, useServerOffset } from "../chat/clock";
-import { clock } from "../chat/transcript";
 import { useChat, useScreen } from "../chat/useChat";
 import { BackLink, Badge, Button, EmptyState } from "../components/ui";
 import { APP_NAME } from "../shell/appName";
@@ -19,8 +17,6 @@ export function WritingPage() {
   const { sitting, ready } = useChat();
   const work = useWork(sitting);
   const busy = sitting?.state?.state === "working" || !ready || (!!sitting && !sitting.state);
-  const passing = useNow(!!work) + useServerOffset(sitting?.state ?? null);
-  const began = work?.since ? Date.parse(work.since) : NaN;
   useScreen({ page: "editor", bank_name: bank });
   useEffect(() => { document.title = `Writing a question · ${APP_NAME}`; }, []);
   if (!work || !sitting) {
@@ -42,8 +38,7 @@ export function WritingPage() {
             <h1 className="t-h2">{work.title.replace(/…$/, "") || "Writing the question"}</h1>
             <Badge tone={work.passed !== null ? "success" : "draft"}>{work.passed !== null ? "It works in STACK" : "Being written"}</Badge>
           </div>
-          <span className="muted small"><span role="status">{doingNow(work)}</span>
-            {Number.isFinite(began) ? <> · <span className="run-pill__time">{clock((passing - began) / 1000)}</span>{work.passed === null ? ", usually two to four minutes" : ". Add to bank and Download for Moodle are here as soon as they're done"}</> : null}</span>
+          <span className="muted small"><span role="status">{doingNow(work)}</span>{work.passed === null ? "" : ". Add to bank and Download for Moodle are here as soon as they're done"}</span>
         </div>
       </div>
       <LiveBoard sitting={sitting} work={work} />

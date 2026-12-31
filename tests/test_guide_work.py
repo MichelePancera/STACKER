@@ -56,6 +56,16 @@ def test_a_change_is_saved_as_a_draft_shown_and_never_in_the_bank(world):
     assert ("page", {"page": "question", "bank_name": "Bank", "relative_path": RELATIVE_PATH, "draft": True}, {}) in world.said
 
 
+def test_done_means_the_words_are_in_and_the_chat_names_the_parts(world, monkeypatch):
+    """2026-12-31: as in a set, a sentence asked for in place of another is there when the chat says so, whatever the author did."""
+    _in_the_bank(world)
+    guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": 'Write "Work out" instead of "What is"'}, world.bank)
+    xml = guide_work._places(RELATIVE_PATH, "", world.bank)[0].current_xml
+    assert "Work out" in xml and "What is" not in xml
+    told = [text for event, text, _ in world.said if event == "guide_changed"]
+    assert told and told[0].startswith("What changed: ") and "the text" in told[0]
+
+
 def test_the_next_change_goes_on_the_same_draft(world):
     _in_the_bank(world)
     guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)

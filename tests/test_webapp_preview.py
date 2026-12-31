@@ -133,7 +133,9 @@ def test_how_it_is_marked_reads_the_question_s_own_trees(tmp_path):
     """A STACK expert reads the trees where the question is, not in the editor (2026-12-30)."""
     client = _client(tmp_path)
     preview_id = _prepare(client, QUESTION_XML)["preview_id"]
-    trees = client.get("/api/preview/marking", params={"preview_id": preview_id}).json()["trees"]
+    answer = client.get("/api/preview/marking", params={"preview_id": preview_id}).json()
+    trees = answer["trees"]
+    assert answer["variables"] and answer["variables"] in QUESTION_XML.replace("&gt;", ">"), "the variables stand with the trees, as written"
     assert [t["name"] for t in trees] and all(t["nodes"] for t in trees)
     first = trees[0]["nodes"][0]
     assert first["number"] == "1" and first["test"] and first["yes"]["marks"] == "1" and first["no"]["marks"] == "0"

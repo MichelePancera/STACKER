@@ -21,6 +21,10 @@
   stays the same.
 - Randomise what you need to control (the roots, then expand), not the
   surface coefficients.
+- Values they want seen for sure ("x^2+5x+6 must be one of them") are
+  variant 1's: write "variant 1 has p = 2, q = 3 (`p: if stack_seed = 1
+  then 2 else` the draw); the others are drawn". It is the only variant
+  whose values can be promised.
 - Disguise a constructed answer with a transform: for diagonalisability
   build D (distinct entries for "yes", a genuine Jordan block for "no": a
   repeated diagonal entry is still diagonalisable), then A = P D P^-1.

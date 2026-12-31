@@ -155,6 +155,7 @@
     "Improve": "Looks for what could be better in it. You choose what is changed.",
     "Improve it": "The AI changes only what is ticked, on a draft.",
     "What changed": "The lines that are different, before and after.",
+    "What changed: *": "The lines that are different, before and after.",
     "All it thought so far": "Everything the author has thought since it began.",
     "What STACK said, word for word": "The checks' own message, for whoever knows STACK.",
     "Put right what is ticked": "The AI changes only what is ticked, and STACK checks it again.",
