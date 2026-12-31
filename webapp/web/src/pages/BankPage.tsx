@@ -43,6 +43,7 @@ import { ImproveButton } from "../work/Improve";
 import { BankHead } from "../work/parts";
 import { BackgroundNotes, DeleteDialog, DeletedDialog, MoveDialog, TagDialog } from "../work/bankDialogs";
 import { useBackground } from "../work/deleting";
+import { CheckedCount, CheckedTick, useChecked } from "../work/Checked";
 import { WaitingForYou } from "../work/WaitingForYou";
 import { putFirst } from "../preview/readyQueue";
 import { useChat, useScreen } from "../chat/useChat";
@@ -277,6 +278,7 @@ function CategoryTick({ all, some, onChange, label }: { all: boolean; some: bool
 function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick, deleting }:
   { bank: string; questions: QuestionItem[]; isOpen: (cat: string) => boolean; canFold: boolean; onFold: (cat: string) => void;
     picked: Set<string>; onPick: (paths: string[], on: boolean) => void; deleting: Set<string> }) {
+  const checked = useChecked(bank);
   const showDates = questions.some((q) => q.changed);
   // The list's columns: only those this bank has something to show in.
   const lg = ["minmax(0, 1fr)", "160px", "150px", ...(showDates ? ["110px"] : [])].join(" ");
@@ -285,6 +287,8 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
   const cats = [...new Set(questions.map(categoryOf))].sort();
   const added = justAddedTo(bank);
   return (
+    <>
+    <CheckedCount questions={questions} checked={checked} bar />
     <div className="qlist" role="table" aria-label={`Questions in ${bank}`}
       style={{ "--qcols": lg, "--qcols-md": md } as React.CSSProperties}>
       <div role="rowgroup">
@@ -314,6 +318,7 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                 <button type="button" aria-expanded={!isFolded} disabled={!canFold} onClick={() => onFold(cat)}>
                   <Icon name={isFolded ? "chev-right" : "chev-down"} />
                   <span>{cat}</span><span className="muted">· {plural(rows.length, "question")}</span>
+                  <CheckedCount questions={rows} checked={checked} />
                   {/* Closed, its rows can't show they are being deleted: the head says it. */}
                   {isFolded && rows.length > tickable.length
                     ? <span className="row-s small muted"><span className="spinner" aria-hidden="true" />Deleting {rows.length - tickable.length}…</span> : null}
@@ -342,6 +347,7 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                 {/* The row's status: its review (#28, components/ReviewBadge.tsx), a draft open on it, and how many versions the bank holds. */}
                 <span role="cell" className="col-status qrow__status">
                   {going ? <span className="row-s small"><span className="spinner" aria-hidden="true" />Deleting…</span> : <>
+                  <CheckedTick bank={bank} path={q.path} mark={checked[q.path]} />
                   {added.has(q.path) ? <Badge tone="accent">Just added</Badge> : <ReviewBadge review={q.review} />}
                   {q.open_branches.length ? (
                     <Link className="badge badge--draft qrow__draft" to={draftHref(bank, q.path)}
@@ -360,5 +366,6 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
         );
       })}
     </div>
+    </>
   );
 }

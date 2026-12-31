@@ -83,6 +83,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from agents import stack_turn
 from agents.preview_service import deployed_seeds, prepared_preview_xml, question_languages, question_title, written_in
 from agents.stack_api_client import StackApiClient, stack_words, with_check_seeds
 from webapp.server.foundations import Thing
@@ -134,14 +135,17 @@ class StackApiUpstream:
     def post(self, route: str, body: dict) -> dict:
         """POST one route ("render", "validate", "grade"); its JSON reply. StackUnreachable or StackFailed otherwise."""
         try:
-            response = requests.post(f"{self.base_url}/{route}", json=body, timeout=self.timeout_seconds,
-                                     headers={"Accept-Language": STACK_LANGUAGE})
+            # Shorter in the queue than a check: somebody is looking at the page.
+            response = stack_turn.post(f"{self.base_url}/{route}", patience=20, json=body, timeout=self.timeout_seconds,
+                                       headers={"Accept-Language": STACK_LANGUAGE})
         except requests.exceptions.RequestException as exc:
             raise StackUnreachable(str(exc)) from exc
         try:
             reply = response.json()
         except ValueError:
             reply = None
+        if response.status_code in stack_turn.FULL:
+            raise StackUnreachable("Too many people are using the STACK server now.")
         if response.status_code >= 400:
             message = reply.get("message") if isinstance(reply, dict) else None
             raise StackFailed(stack_words(message or "") or f"STACK answered with an error (status {response.status_code}).")

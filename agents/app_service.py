@@ -47,7 +47,7 @@ import traceback
 import uuid
 from typing import Callable, Optional
 
-from agents import backend_router, pipeline_runner
+from agents import backend_router, checked_marks, pipeline_runner
 from agents.agent_notes import NoteBox, listening_for_notes
 from agents.event_stream import ERROR, FINISHED
 from agents.human_edit import (
@@ -573,6 +573,7 @@ class BankBrowser:
         self._histories: dict = {}
         self._open_sessions: dict = {}
         self._reviews: dict = {}  # bank name -> {question path: its review status} (#28)
+        self._marks_of: dict = {}  # bank name -> {question path: what its check's mark is kept under} (agents/checked_marks.py)
 
     def bank_names(self) -> list:
         """The configured banks' names. RuntimeError when none is configured."""
@@ -614,7 +615,7 @@ class BankBrowser:
                 self._heads[bank_name] = heads
             if changed and last is not None:
                 for listing in (self._questions, self._identities, self._details, self._histories, self._open_sessions,
-                                self._reviews):
+                                self._reviews, self._marks_of):
                     listing.pop(bank_name, None)
 
     def questions(self, bank_name: str) -> list:
@@ -666,7 +667,7 @@ class BankBrowser:
         """Every question's XML read once (two git calls in all), kept as identities, details and reviews. A failed read keeps them empty."""
         self._ensure_fetched(bank_name)
         bank = resolve_bank(bank_name)
-        identities, details, reviews = {}, {}, {}
+        identities, details, reviews, marks_of = {}, {}, {}, {}
         try:
             marks = read_all_review_marks(bank_root=bank.path)
         except (RuntimeError, ValueError, UnicodeDecodeError, OSError):
@@ -676,11 +677,29 @@ class BankBrowser:
                 identities[path] = question_identity(xml)
                 details[path] = {"title": question_title(xml), "category": question_category(path, bank.layout), "variants": variants_of(xml)}
                 reviews[path] = review_status(xml, read_mark(marks.get(path)))
+                marks_of[path] = checked_marks.key(xml)
         except (RuntimeError, ValueError, UnicodeDecodeError):
             pass
         self._identities[bank_name] = identities
         self._details[bank_name] = details
         self._reviews[bank_name] = reviews
+        self._marks_of[bank_name] = marks_of
+
+    def marks_of(self, bank_name: str) -> dict:
+        """{question path: what its check's mark is kept under} (agents/checked_marks.py), read in identities()'s one pass."""
+        self._ensure_fetched(bank_name)
+        if bank_name not in self._marks_of:
+            self._read_bank(bank_name)
+        return self._marks_of[bank_name]
+
+    def checked(self, bank_name: str) -> dict:
+        """
+        {question path: its mark}, for the questions of the bank STACK has checked as they stand (agents/checked_marks.py).
+        The marks are read at each call: they come while the list is on screen.
+        """
+        keys = self.marks_of(bank_name)
+        found = checked_marks.of(keys.values())
+        return {path: found[key] for path, key in keys.items() if key in found}
 
     def histories(self, bank_name: str) -> dict:
         """
@@ -816,7 +835,7 @@ class BankBrowser:
     def forget(self) -> None:
         """Forget everything listed so far: the next read downloads each bank again (the refresh button)."""
         for listing in (self._fetched, self._heads, self._questions, self._identities, self._details, self._histories,
-                        self._open_sessions, self._reviews):
+                        self._open_sessions, self._reviews, self._marks_of):
             listing.clear()
 
     def forget_open_sessions(self, bank_name: str) -> None:

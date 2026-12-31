@@ -50,7 +50,7 @@ from typing import Optional
 from dotenv import load_dotenv
 import requests
 
-from agents import checked_already, moodle_refuses, stack_answers
+from agents import checked_already, checked_marks, moodle_refuses, stack_answers, stack_turn
 from agents.moodle_import_defaults import explicit_specificfeedback
 from agents.display_check import display_problems, split_display_problems
 from agents.syntax_hint_check import hint_problems, hinted_inputs, latex_hint_problems, xml_submitting_hints
@@ -724,7 +724,7 @@ class StackApiClient:
         url = f"{self.base_url}/{route}"
         seconds = max(timeout or 0, self.timeout_seconds)
         try:
-            response = requests.post(url, json=body, timeout=seconds)
+            response = stack_turn.post(url, json=body, timeout=seconds)
         except requests.exceptions.ReadTimeout as e:
             # Connected, but no answer in time. Still "Could not reach" for every
             # caller that counts it as unreachable; check_question tells it apart
@@ -736,8 +736,12 @@ class StackApiClient:
         try:
             data = response.json()
         except ValueError:
+            if response.status_code in stack_turn.FULL:
+                return None, f"Could not reach the STACK API at {url}: too many people are using it now (status {response.status_code})"
             return None, f"STACK API at {url} returned a non-JSON response (status {response.status_code})."
 
+        if response.status_code in stack_turn.FULL:
+            return None, f"Could not reach the STACK API at {url}: too many people are using it now (status {response.status_code})"
         if response.status_code >= 400:
             said = stack_words(data.get("message") or "")
             empty = unanswered_boxes(str(body.get("questionDefinition") or "")) if re.search(r"error occ?urr?ed while processing", said, re.I) else []
@@ -869,6 +873,8 @@ class StackApiClient:
         """_check_question's answer; a question that passes is remembered, so Add to bank needn't check it again."""
         result = self._check_question(xml)
         checked_already.remember(xml, result)
+        if result.passed and not result.connection_error:
+            checked_marks.keep(xml, deep=False)
         return result
 
     def _check_question(self, xml: str) -> StackApiCheckResult:

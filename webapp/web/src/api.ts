@@ -173,6 +173,9 @@ export interface QuestionItem {
   review?: QuestionReview;
 }
 
+/* What STACK made of the question as it stands in the bank (agents/checked_marks.py); `at` in seconds. */
+export interface CheckedMark { state: "some" | "all" | "found"; tried: number; variants: number; at: number; wrong: string[] }
+
 /* "reviewed": the version in the bank is the one approved; "changed": approved once, changed since. */
 export interface QuestionReview { state: "reviewed" | "changed" | "never"; by: ("planner" | "person")[]; when: string | null }
 
@@ -664,6 +667,7 @@ export const api = {
   bankSettings: (bank: string) => call<BankSettingsView>("GET", `/api/banks/${encodeURIComponent(bank)}/settings`),
   saveBankSettings: (bank: string, settings: BankSettings, openedAs: BankSettings) =>
     call<{ settings: BankSettings }>("PUT", `/api/banks/${encodeURIComponent(bank)}/settings`, { settings, opened_as: openedAs }),
+  checkedMarks: (bank: string) => call<{ checked: Record<string, CheckedMark> }>("GET", `/api/banks/${encodeURIComponent(bank)}/checked`),
   questions: (bank: string) => call<{ questions: QuestionItem[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/questions`),
   versionChanges: (bank: string, path: string, index: number) =>
     call<VersionChanges>("GET", `/api/banks/${encodeURIComponent(bank)}/versions/changes?path=${encodeURIComponent(path)}&index=${index}`),
@@ -1367,7 +1371,9 @@ export interface SettingsView {
   github: { login: string | null; problem: string | null; asking?: boolean };   // asking: GitHub hasn't said yet who is signed in
   banks: { name: string; path: string; layout: string; default: boolean; here?: boolean }[];   // here: on this computer only (agents/computer_banks.py)
   banks_problem: string | null;   // the list of banks exists but can't be read: nothing is saved over it
-  stack: { url: string; idems_url: string; is_idems: boolean; edinburgh_url: string; is_edinburgh: boolean };
+  /* `here`: STACK put on this computer by the app (agents/local_stack.py), `is_here`: it is the one in use. */
+  stack: { url: string; idems_url: string; is_idems: boolean; edinburgh_url: string; is_edinburgh: boolean; is_here: boolean; idle_checks: boolean;
+    here: { offered: boolean; installed: boolean; download_mb: number; disk_mb: number } };
   /* The open bank (agents/open_bank.py): the shared questions and plans the Planner and the AI author start
      from. The app copies it from `url` by itself and updates it once a day; `own` when the folder is the
      person's own copy (OPEN_BANK_DIR), which the app only reads. `problem` says what keeps it from being
@@ -1411,7 +1417,7 @@ export interface FolderCheck {
   can_save?: boolean | null;
   name?: string;
 }
-export interface Job { state: "running" | "done" | "failed"; message?: string; taken?: boolean; bank?: FolderCheck & { name: string };
+export interface Job { state: "running" | "done" | "failed"; message?: string; says?: string; share?: number; taken?: boolean; bank?: FolderCheck & { name: string };
   published?: { drafts: number; issues: number; left: string[] } }
 export interface AssistantRow {
   agent: string; name: string; role: string; model: string; effort: string; efforts: string[];
@@ -1469,6 +1475,10 @@ export const settingsApi = {
     call<{ job: string }>("POST", "/api/settings/banks/create", { owner, name, private: isPrivate, folder }),
   job: (id: string) => call<Job>("GET", `/api/settings/jobs/${id}`),
   setStack: (url: string | null) => call<SettingsView["stack"]>("PUT", "/api/settings/stack", { url }),
+  stackHere: () => call<{ job: string }>("POST", "/api/settings/stack/here"),
+  stackNotHere: () => call<SettingsView["stack"]>("DELETE", "/api/settings/stack/here"),
+  setIdleChecks: (on: boolean) => call<SettingsView["stack"]>("PUT", "/api/settings/stack/idle-checks", { on }),
+  here: () => call<void>("POST", "/api/here"),
   /* The open bank's address (blank: IDEMS's), and copying or updating it now: both answer its view. */
   openBank: () => call<OpenBankView>("GET", "/api/settings/open-bank"),
   setOpenBank: (url: string | null) => call<OpenBankView>("PUT", "/api/settings/open-bank", { url }),

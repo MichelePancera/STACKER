@@ -59,19 +59,21 @@ import threading
 from typing import Callable, Optional
 
 from dotenv import dotenv_values
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from agents import assistant_switch, computer_banks, local_github, moodle_export, question_banks
+from agents import analysis_run, assistant_switch, computer_banks, idle_checks, local_github, local_stack, moodle_export, question_banks
 from agents.app_name import APP_NAME
+from agents.question_bank import read_all_question_files
+from agents.stack_api_client import StackApiClient
 from webapp.server import foundations
 from webapp.server.app import create_app, guard
 from webapp.server.log_folder import use_log_folder
-from webapp.server.run_host import InProcessRunHost
-from webapp.server.settings import (DesktopSettings, Gh, KeyStore, WindowsKeyStore, apply_assistants, check_key,
+from webapp.server.run_host import CREATED, ENDED_STATES, WAITING_FOR_USER, InProcessRunHost
+from webapp.server.settings import (EDINBURGH_STACK_API_URL, DesktopSettings, Gh, KeyStore, WindowsKeyStore, apply_assistants, check_key,
                                     save_enabled, settings_routes)
 
 APP_FOLDER_NAME = "STACK Authoring"
@@ -365,11 +367,43 @@ def create_desktop_app(data_dir: str, key: str, port: int, pages_dir: str = DEFA
 
     app.include_router(settings_routes(guard, settings))
     app.state.desktop_settings = settings
+    app.state.idle_checks = _idle_checks(app, settings)
+
+    @app.post("/api/here", status_code=204)
+    def somebody_is_here(allowed=Depends(guard("bank.read", "workspace"))):
+        """A key or a click in the app: the checks it runs by itself stop (agents/idle_checks.py)."""
+        app.state.idle_checks.person_is_here()
+
     settings.ask_github()   # now, in the background: the first page doesn't wait for GitHub's answer
     # An agent's switch_assistant, at the person's request, saves the choice where Settings keeps it.
     assistant_switch.use_saver(lambda agent, on: save_enabled(settings, agent, on))
     _serve_pages(app, pages_dir)
     return app
+
+
+def _idle_checks(app: FastAPI, settings: DesktopSettings) -> idle_checks.IdleChecks:
+    """The checks run while nobody uses the app (agents/idle_checks.py), on this app's banks and its STACK. main() starts them."""
+    def browser():
+        browsers = app.state.browsers
+        if foundations.LOCAL_WORKSPACE_ID not in browsers:
+            browsers[foundations.LOCAL_WORKSPACE_ID] = app.state.new_browser()
+        return browsers[foundations.LOCAL_WORKSPACE_ID]
+
+    def read(bank_name: str) -> tuple:
+        bank = question_banks.resolve_bank(bank_name)
+        return read_all_question_files(bank_root=bank.path, layout=bank.layout), bank.path
+
+    def client():
+        address = (os.environ.get("STACK_API_URL") or settings.idems_stack_url).rstrip("/")
+        return None if address in (settings.idems_stack_url.rstrip("/"), EDINBURGH_STACK_API_URL) else StackApiClient()
+
+    def busy() -> bool:
+        return analysis_run.any_alive() or any(
+            s["state"] not in ENDED_STATES + (CREATED, WAITING_FOR_USER) for s in app.state.host.list(foundations.LOCAL_WORKSPACE_ID))
+
+    return idle_checks.IdleChecks(
+        banks=lambda: browser().bank_names(), keys=lambda bank: browser().marks_of(bank), read=read,
+        changed=lambda bank: {path: when for path, (_, when) in browser().histories(bank).items()}, client=client, busy=busy)
 
 
 _ONLY_FROM_THE_APP = f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>{APP_NAME}</title>
@@ -514,6 +548,9 @@ def main(argv: Optional[list] = None) -> None:
     port = sock.getsockname()[1]
     app = create_desktop_app(data_dir, key, port, pages_dir=args.pages, key_store=key_store)
 
+    app.state.idle_checks.start()
+    local_stack.start_if_used()
+
     server_log = _open_server_log(data_dir)
     handler = logging.StreamHandler(server_log)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
@@ -539,7 +576,10 @@ def main(argv: Optional[list] = None) -> None:
                                              timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS))
     if args.watch_stdin:
         threading.Thread(target=exit_when_stream_closes, args=(server, detach_standard_input()), daemon=True).start()
-    server.run(sockets=[sock])
+    try:
+        server.run(sockets=[sock])
+    finally:
+        local_stack.stop()
 
 
 if __name__ == "__main__":

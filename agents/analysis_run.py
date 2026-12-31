@@ -71,6 +71,10 @@ def alive(run: str) -> bool:
     return bool(thread and thread.is_alive())
 
 
+def any_alive() -> bool:
+    return any(thread.is_alive() for thread in list(_threads.values()))
+
+
 # --- running it --------------------------------------------------------------------------------------------------
 
 def begin(bank: str, only: Optional[list] = None, ai: bool = False, outline: str = "", given: Optional[list] = None,

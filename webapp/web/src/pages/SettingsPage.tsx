@@ -21,6 +21,7 @@ import {
   BankAdder, BanksProblem, Field, KeyForm, Mono, OpenBankState, OpenFolder, PutOnGitHub, WithGitHub, aKey, reloadSettings,
   useDesktopSettings, useId,
 } from "../settings/parts";
+import { HERE_SAYS, SHARED_SAYS, StackHereProgress, putStackHere, stackIsAnother, useStackHere } from "../settings/stackHere";
 import { TEXT_SIZES, THEME_KEY, applyTheme, chooseTextSize, currentTextSize, currentTheme, type Theme } from "../settings/theme";
 import { useScreen } from "../chat/useChat";
 import { chooseForm, opensInAllFields } from "../editor/whichForm";
@@ -364,8 +365,10 @@ function Stack({ view }: { view: SettingsView }) {
   const toast = useToast();
   const urlId = useId("stack-url");
   // Which server: IDEMS's (the default), Edinburgh's, or one the person types.
-  type Choice = "idems" | "edinburgh" | "own";
-  const [choice, setChoice] = useState<Choice>(view.stack.is_idems ? "idems" : view.stack.is_edinburgh ? "edinburgh" : "own");
+  type Choice = "here" | "idems" | "edinburgh" | "own";
+  const job = useStackHere();
+  const { here } = view.stack;
+  const [choice, setChoice] = useState<Choice>(view.stack.is_here ? "here" : view.stack.is_idems ? "idems" : view.stack.is_edinburgh ? "edinburgh" : "own");
   const [url, setUrl] = useState(choice === "own" ? view.stack.url : "http://localhost:3080");
   const [check, setCheck] = useState<{ answered: boolean; seconds: number; problem: string } | "checking" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -377,13 +380,29 @@ function Stack({ view }: { view: SettingsView }) {
     settingsApi.setStack(address(c)).then(() => { forgetKeptRenders(); stackServerChanged(); reloadSettings(); toast("Saved. Checks use it from now on.", true); setCheck(null); },
       (e) => setProblem((e as ApiError).detail));
   };
-  const pick = (c: Choice) => { setChoice(c); if (c !== "own") save(c); };
-  const test = () => { setCheck("checking"); settingsApi.testStack(address(choice) ?? view.stack.idems_url).then(setCheck, () => setCheck(null)); };
+  const pick = (c: Choice) => {
+    if (c === "here") { putStackHere(); return; }
+    setChoice(c);
+    if (c !== "own") save(c);
+  };
+  // It ended while this page was open: that is the choice now.
+  const [wasHere, setWasHere] = useState(view.stack.is_here);
+  if (wasHere !== view.stack.is_here) { setWasHere(view.stack.is_here); if (view.stack.is_here) setChoice("here"); }
+  const takeOff = () => { settingsApi.stackNotHere().then(() => { stackIsAnother(); setChoice("idems"); toast("STACK was taken off this computer. IDEMS's server is used.", true); }, (e) => setProblem((e as ApiError).detail)); };
+  const idle = (on: boolean) => { settingsApi.setIdleChecks(on).then(() => reloadSettings(), (e) => setProblem((e as ApiError).detail)); };
+  const test = () => { setCheck("checking"); settingsApi.testStack(choice === "here" ? undefined : address(choice) ?? view.stack.idems_url).then(setCheck, () => setCheck(null)); };
   return (
     <>
       <fieldset className="card stack-s" style={{ margin: 0 }}><legend className="label">Check questions with</legend>
+        {here.offered || view.stack.is_here ? (
+          <>
+            <label className="check"><input type="radio" name="stack" checked={choice === "here"} disabled={job.state === "running"} onChange={() => pick("here")} />
+              <span><b>STACK on this computer</b> <span className="muted small">{here.installed ? "it is here already" : `${here.download_mb} MB to download, ${here.disk_mb} MB on disk`}</span><br /><span className="small">{HERE_SAYS}</span></span></label>
+            <StackHereProgress />
+          </>
+        ) : null}
         <label className="check"><input type="radio" name="stack" checked={choice === "idems"} onChange={() => pick("idems")} />
-          <span><b>IDEMS's STACK server</b> <span className="muted small">recommended: nothing to install</span><br /><Mono>{view.stack.idems_url}</Mono></span></label>
+          <span><b>IDEMS's STACK server</b> <span className="muted small">{SHARED_SAYS}</span><br /><Mono>{view.stack.idems_url}</Mono></span></label>
         <label className="check"><input type="radio" name="stack" checked={choice === "edinburgh"} onChange={() => pick("edinburgh")} />
           <span><b>Edinburgh's STACK server</b> <span className="muted small">the University of Edinburgh's demo server, small on purpose: for trying things out, not to rely on</span><br /><Mono>{view.stack.edinburgh_url}</Mono></span></label>
         <label className="check"><input type="radio" name="stack" checked={choice === "own"} onChange={() => pick("own")} />
@@ -398,7 +417,12 @@ function Stack({ view }: { view: SettingsView }) {
       {check === "checking" ? <p className="row-s small" role="status"><span className="spinner" aria-hidden="true" />Asking STACK…</p>
         : check?.answered ? <p className="row-s small" role="status"><span className="ok"><Icon name="check" /></span>Answered in {check.seconds} s.{check.seconds > 5 ? " It may have been asleep; the next checks are usually quicker." : ""}</p>
         : check ? <ErrorCard title="The STACK server isn't answering." safe="Checking with STACK, the student preview and builds wait until it's back; writing and editing by hand work." details={check.problem} /> : null}
-      <div><Button size="sm" onClick={test}>Check it answers</Button></div>
+      <div className="row-s"><Button size="sm" onClick={test}>Check it answers</Button>
+        {here.installed && job.state !== "running" ? <Button size="sm" kind="quiet" onClick={takeOff}>Take STACK off this computer</Button> : null}</div>
+      {/* On the two shared servers it never runs, whatever this says (agents/idle_checks.py). */}
+      <label className="check"><input type="checkbox" checked={view.stack.idle_checks && choice !== "idems" && choice !== "edinburgh"} disabled={choice === "idems" || choice === "edinburgh"} onChange={(e) => idle(e.target.checked)} />
+        <span><b>Check my banks while I'm away</b><br /><span className="muted small">{choice === "idems" || choice === "edinburgh" ? "Not on a server shared with others: it needs STACK on this computer, or your university's."
+          : "After three minutes without you, one question at a time, never on battery. Nothing in your banks changes; the list shows a tick beside each question checked."}</span></span></label>
       <p className="muted small">What goes to the STACK server: the question and test answers, never student data.</p>
     </>
   );

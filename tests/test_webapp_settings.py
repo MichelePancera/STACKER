@@ -636,8 +636,8 @@ def test_starting_a_new_bank(client, gh, tmp_path):
 
 def test_the_stack_server_can_be_your_own_and_back_to_idems(client, tmp_path):
     own = client.put("/api/settings/stack", json={"url": "http://localhost:3080/"}).json()
-    assert own == {"url": "http://localhost:3080", "idems_url": desktop.IDEMS_STACK_API_URL, "is_idems": False,
-                   "edinburgh_url": settings_module.EDINBURGH_STACK_API_URL, "is_edinburgh": False}
+    assert own.items() >= {"url": "http://localhost:3080", "idems_url": desktop.IDEMS_STACK_API_URL, "is_idems": False,
+                           "edinburgh_url": settings_module.EDINBURGH_STACK_API_URL, "is_edinburgh": False, "is_here": False}.items()
     assert client.app.state.stack_api.base_url == "http://localhost:3080"   # the preview uses it at once
     assert "STACK_API_URL=http://localhost:3080" in (tmp_path / "data" / "settings.env").read_text(encoding="utf-8")
 
@@ -652,6 +652,35 @@ def test_the_stack_server_can_be_your_own_and_back_to_idems(client, tmp_path):
     # (review) only the start was checked: a line break added a line of its own to settings.env
     assert client.put("/api/settings/stack", json={"url": "http://x\nXAI_BASE_URL=http://elsewhere"}).status_code == 422
     assert client.put("/api/settings/moodle", json={"import_url": "https://m.example/import.php\nX=1"}).status_code == 422
+
+
+def test_stack_on_this_computer_is_used_once_it_is_there_and_leaves_to_idems(client, monkeypatch):
+    from agents import local_stack
+    done = []
+    monkeypatch.setattr(local_stack, "install", lambda home, say: done.append("in") or say("Setting STACK up", 0.9))
+    monkeypatch.setattr(local_stack, "remove", lambda: done.append("out"))
+    assert _wait_job(client, client.post("/api/settings/stack/here").json()["job"])["state"] == "done"
+    assert client.get("/api/settings").json()["stack"]["is_here"] and client.app.state.stack_api.base_url == local_stack.ADDRESS
+    assert client.delete("/api/settings/stack/here").json()["is_idems"] and done == ["in", "out"]
+
+    def fails(home, say):
+        raise local_stack.LocalStackError("The download stopped.")
+    monkeypatch.setattr(local_stack, "install", fails)
+    failed = _wait_job(client, client.post("/api/settings/stack/here").json()["job"])
+    assert (failed["state"], failed["message"]) == ("failed", "The download stopped.")
+    assert client.get("/api/settings").json()["stack"]["is_idems"]   # the server it had stays
+
+
+def test_the_checks_while_nobody_is_there_have_a_switch_and_a_shared_server_is_never_asked(client):
+    client.put("/api/settings/stack", json={"url": None})
+    checks = client.app.state.idle_checks
+    assert checks._client() is None
+    client.put("/api/settings/stack", json={"url": "http://localhost:3080"})
+    assert checks._client() is not None
+    assert client.put("/api/settings/stack/idle-checks", json={"on": False}).json()["idle_checks"] is False
+    assert client.put("/api/settings/stack/idle-checks", json={"on": True}).json()["idle_checks"] is True
+    checks._seen = -10_000
+    assert client.post("/api/here").status_code == 204 and checks._back()
 
 
 def test_the_moodle_import_page(client):

@@ -105,7 +105,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
-from agents import draft_parts, first_look
+from agents import checked_marks, draft_parts, first_look
 from agents.answer_probes import unseen_mark_problems
 from agents.api_check_log import log_check
 from agents.author_fields import parse_author_fields, whole_again
@@ -493,6 +493,8 @@ def check_with_engine(candidate_xml: str, stack_api_client, bank_root: Optional[
     warnings += list(getattr(check_result, "warnings", []) or [])
     if missed_before:
         warnings += dropped_test_warnings(missed_before, candidate_xml)
+    if check_result.passed and not check_result.connection_error:
+        checked_marks.keep(candidate_xml)   # the tick in the bank's list
     return EngineChecked(xml=candidate_xml, observation=observation, check_result=check_result, warnings=warnings)
 
 

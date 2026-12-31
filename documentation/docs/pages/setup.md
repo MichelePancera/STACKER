@@ -17,6 +17,10 @@ What the desktop app shows the first time it opens, and whenever it has no [bank
 
 The first three make a bank **on this computer**: a folder of its own, with every version of every question, and its drafts and issues. Nobody else sees it. To share it, or to have it on another computer, **Put on GitHub** in [Settings › Banks](settings.md#banks) takes it there whole. To show and check a question, the app sends it to a [STACK](../glossary.md#stack) server: IDEMS's, unless you choose another in [Settings › STACK](settings.md#stack).
 
+### Where STACK runs
+
+On Windows, when the app offers it, **Put STACK on this computer** downloads STACK itself (135 MB; 492 MB on disk) while you start working. Checks then take seconds, on every variant, and work without internet. Without it, the app uses IDEMS's server, shared with others: slower, and two variants first. [Settings › STACK](settings.md#stack) changes it any time.
+
 ### An AI key
 
 Under the choices, **Add it now** takes a key for one AI provider: **Anthropic (Claude)**, **xAI (Grok)** or **OpenRouter**. Paste it and **Check and save**: the app checks it, then your computer keeps it safely (Windows' Credential Manager, a Mac's Keychain). The page shows which model the Planner, the AI author and the Guide get, and which the Reference picker gets. It can wait: only the AI assistants need a key, and [Settings › AI keys](settings.md#ai-keys) takes one any time (an OpenAI key too).

@@ -48,6 +48,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
+from agents import checked_marks
 from agents.whole_files import read_json, write_json, write_text
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -732,6 +733,9 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
                     record["first_look"] = True
             elif q["path"] in done:
                 record["all_variants"] = True
+            if not watcher.cut and not watcher.lost:
+                with open(q["xml"], encoding="utf-8") as f:
+                    checked_marks.from_analysis(f.read(), record, variants)   # the tick in the bank's list
             record["asked"] = len(watcher.asked)   # how much of its time was STACK's: the rest was known already
         finally:
             following.reset(token)

@@ -18,6 +18,7 @@ import { settingsApi, type ApiError, type SettingsView } from "../api";
 import { AlphaTag, BrandMark, Button, EmptyState, ErrorCard, Icon } from "../components/ui";
 import { nextState, verbOf } from "../components/nextActions";
 import { BankAdder, BanksProblem, ChoiceCards, KeyForm, reloadSettings, useDesktopSettings } from "../settings/parts";
+import { WhereStackRuns } from "../settings/stackHere";
 import { useScreen } from "../chat/useChat";
 import { markOverviewSeen } from "../shell/Overview";
 import { hrefFor } from "../shell/pages";
@@ -126,6 +127,7 @@ function Start({ view, go, enter }: { view: SettingsView; go: (to: Step) => void
             e.target.value = "";
             if (chosen) start("bring_in_questions", async () => { setBringing({ bank: await mine(), file: chosen }); });
           }} />
+        <WhereStackRuns view={view} />
         <p className="small muted start__foot">
           {keys.length ? <><span className="ok"><Icon name="check" /></span> Your {keys.join(" and ")} key is saved: the AI assistants are ready. </>
             : <>Have a key for an AI provider? <button type="button" className="linklike" onClick={() => go("ai")}>Add it now</button>. It can wait: nothing here needs one.</>}

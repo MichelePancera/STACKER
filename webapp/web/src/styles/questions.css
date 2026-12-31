@@ -40,3 +40,13 @@
 .details-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s3); margin: 0; }
 .details-list dt { color: var(--muted); }
 .details-list dd { margin: 0; overflow-wrap: anywhere; }
+
+/* STACK's ticks (work/Checked.tsx): hollow, some variants; full, all of them. */
+.tick { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid var(--success); color: var(--success); }
+.tick .icon { width: 12px; height: 12px; stroke-width: 3; }
+.tick--all { background: var(--success); color: var(--surface); }
+.tick-found { border: 0; font: inherit; font-size: var(--fs-small, .8125rem); cursor: pointer; }
+.tick-found:hover { text-decoration: underline; }
+.checked-bar { display: flex; align-items: center; gap: var(--s2); color: var(--muted); }
+.checked-bar__track { display: block; width: 160px; max-width: 100%; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.checked-bar__track > span { display: block; height: 100%; background: var(--success); transition: width .6s ease; }

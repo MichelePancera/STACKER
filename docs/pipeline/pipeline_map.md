@@ -195,7 +195,7 @@ For each round:
 
 ### STACK-API (`stack_api_client.py`, `STACK_API_URL`, default `localhost:3080`)
 
-What STACK answered about one variant is kept a week on this computer, `/test` and `/render` (`stack_answers.py`, `STACK_ANSWERS_FILE`): the same request is asked once.
+What STACK answered about one variant is kept a week on this computer, `/test` and `/render` (`stack_answers.py`, `STACK_ANSWERS_FILE`): the same request is asked once. What each check made of a question is kept too (`checked_marks.py`: the ticks in a bank's list). Every request goes through `stack_turn.py`, which waits at a full server (429, 503) and wakes the STACK on this computer (`local_stack.py`, built by `stack-local/`). `idle_checks.py` checks the banks while nobody uses the desktop app.
 
 - **`POST /render`:**
   - `check_question` on one seed;

@@ -286,6 +286,7 @@ def no_real_question_banks_config(monkeypatch, tmp_path):
     monkeypatch.setenv("STACKER_RELEASES_URL", "")
     # Nor the makers' lists of models and prices (agents/live_prices.py), and no check of a question is remembered from another test.
     monkeypatch.setenv("STACKER_MODEL_LISTS", "off")
+    monkeypatch.setenv("CHECKED_MARKS_FILE", "off")   # nor a tick in this computer's list: tests/test_checked_marks.py has its own
     monkeypatch.setenv("STACK_ANSWERS_FILE", "off")   # a test that counts what STACK is asked; its own: tests/test_stack_answers.py
     from agents import checked_already, pricing
     checked_already.forget()

@@ -59,7 +59,7 @@ from pydantic import BaseModel
 
 from agents import (agent_registry, agent_settings, batch, community_banks, computer_banks, local_github, model_registry,
                     moodle_sites, open_bank, pipelines, question_banks, reporting, web_access)
-from agents import live_prices
+from agents import idle_checks, live_prices, local_stack
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
 from agents.pipeline_usage_log import spent_by_day
@@ -602,6 +602,10 @@ class PublishBody(BaseModel):
     private: bool = True
 
 
+class SwitchBody(BaseModel):
+    on: bool
+
+
 class StackBody(BaseModel):
     url: Optional[str] = None   # None: IDEMS's STACK server
 
@@ -743,7 +747,9 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
             "stack": {"url": stack_url, "idems_url": settings.idems_stack_url,
                       "is_idems": stack_url.rstrip("/") == settings.idems_stack_url.rstrip("/"),
                       "edinburgh_url": EDINBURGH_STACK_API_URL,
-                      "is_edinburgh": stack_url.rstrip("/") == EDINBURGH_STACK_API_URL},
+                      "is_edinburgh": stack_url.rstrip("/") == EDINBURGH_STACK_API_URL,
+                      "is_here": stack_url.rstrip("/") == local_stack.ADDRESS, "here": local_stack.view(),
+                      "idle_checks": idle_checks.wanted()},   # agents/idle_checks.py; never on the two shared servers
             # The shared bank of questions and plans the Planner and the AI author start from
             # (agents/open_bank.py): its address and folder, whether it is being copied or updated, when it
             # last was, and what is missing when it can't be read.
@@ -1034,10 +1040,53 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         request.app.state.stack_api.base_url = os.environ["STACK_API_URL"].rstrip("/")
         return summary(request)["stack"]
 
+    @router.post("/stack/here")
+    def stack_here(request: Request, allowed=Depends(write)):
+        """
+        STACK put on this computer and used from now on (agents/local_stack.py), as a job: `says` and `share` while it goes.
+        Until it answers the app keeps the server it had.
+        """
+        def work():
+            def say(words: str, share: float) -> None:
+                settings.jobs[started["job"]] = {"state": "running", "says": words, "share": round(share, 3)}
+            local_stack.install(settings.data_dir, say)
+            settings.write_setting("STACK_API_URL", local_stack.ADDRESS)
+            request.app.state.stack_api.base_url = local_stack.ADDRESS
+            return {}
+
+        started: dict = {}
+        ready = threading.Event()
+
+        def when_named():
+            ready.wait(5)
+            return work()
+
+        started["job"] = settings.start_job(when_named)
+        ready.set()
+        return started
+
+    @router.delete("/stack/here")
+    def stack_not_here(request: Request, allowed=Depends(write)):
+        """Taken off this computer; the app goes back to IDEMS's server if it was in use."""
+        used = local_stack.in_use()
+        local_stack.remove()
+        if used:
+            settings.write_setting("STACK_API_URL", None)
+            os.environ["STACK_API_URL"] = settings.idems_stack_url
+            request.app.state.stack_api.base_url = os.environ["STACK_API_URL"].rstrip("/")
+        return summary(request)["stack"]
+
+    @router.put("/stack/idle-checks")
+    def set_idle_checks(body: SwitchBody, request: Request, allowed=Depends(write)):
+        settings.write_setting(idle_checks.SETTING, None if body.on else "off")
+        return summary(request)["stack"]
+
     @router.post("/stack/test")
     def test_stack(body: Optional[StackBody] = None, allowed=Depends(read)):
         url = ((body.url if body else None) or os.environ.get("STACK_API_URL") or settings.idems_stack_url).rstrip("/")
         started = time.monotonic()
+        if url == local_stack.ADDRESS:
+            local_stack.again()
         try:
             requests.get(url, timeout=30, allow_redirects=False)
         except requests.RequestException as problem:

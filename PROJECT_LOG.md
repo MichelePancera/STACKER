@@ -89,6 +89,15 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   not asking, but Michele wants it asked); "It isn't in the bank yet" stayed in the chat after it was (said so that it holds before and after); an Improve failed over a doubled [[feedback:prt1]] the author couldn't
   see (the code takes the second out) and said so in words meant for the Guide (a page has its own now); three asked whether it makes multiple-choice questions (an example under the box does).
   Not yet: all six were lost on the Assistants page, a diagram of a dozen boxes; and what an Improve costs isn't said before it starts.
+- *"100 lecturers together"* and *"with the installation we could give two options"*. Checks are what a shared server is slow at, and a hundred people's checks need no server at all if each has STACK
+  at home. So the app can put STACK on the computer (`stack-local/`, `agents/local_stack.py`): our own small Linux with STACK's API and Maxima, run by Windows' WSL. Against the same STACK in Docker: 28 questions
+  of 28 with the same answers, 7.5 s and 6.9 s; set up and started in 6.6 s once downloaded. One installer, and the choice at the first start and in Settings; the download goes on while the person works. Considered:
+  Docker for everybody (an installer of its own, a licence, an account); STACK inside our installer (135 MB for who doesn't want it, twice as big an update); Maxima for Windows without STACK's Linux (another program
+  than the one Moodle runs, so other answers). It isn't offered yet: the file must be published first, which waits for Michele, and turning WSL on was never tried on a clean Windows. A full shared server is waited for, not called broken.
+- *"When the app is idle, couldn't some checks run?"* They do, after three minutes without anybody, one question at a time (`agents/idle_checks.py`): 12 questions, on two variants and then on all, in 33 s. Never on the two shared
+  servers: a hundred apps checking whole banks at night would leave none for who is working. Considered: the computer's idleness instead of the app's (somebody writing in Word is not away, but one question at a time doesn't slow them).
+- *"A green tick that little by little covers the whole bank"* (`agents/checked_marks.py`). Hollow for some variants, full for all, "Look at this" where STACK found something. A mark is of the exact question, so any change clears it, and every check leaves
+  one. Kept on this computer, not in the bank: there each check would be a commit. Considered: one tick for both (two variants aren't all, and the tick would say they are).
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

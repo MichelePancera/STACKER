@@ -58,6 +58,7 @@ const noop = () => undefined;
 import { OverviewDialog, useOverview } from "./Overview";
 import { WordHints } from "./WordHints";
 import { ModelAndCost } from "./ModelAndCost";
+import { StackHereEnds } from "../settings/stackHere";
 import { NewVersion } from "./NewVersion";
 import { useRecordBackTrail } from "./backTrail";
 import { useScrollToTopOnNewPage } from "./scrollReset";
@@ -146,6 +147,7 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
       <ModelAndCost />
       {/* A newer version is out (#57): told, never installed; desktop only. */}
       <NewVersion enabled={desktop === true} />
+      <StackHereEnds />
       <IconButton icon="help" label={ABOUT_WORDS.title} onClick={onHelp} />
       {/* On every server, not only the desktop app: Assistants is in its menu (2026-11-11). A developer's
           server shows the menu and says its settings come from .env. */}

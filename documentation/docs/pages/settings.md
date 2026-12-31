@@ -78,7 +78,14 @@ Opens the [Assistants page](pipeline.md): every assistant as a box, its model an
 
 ### STACK
 
-**Check questions with**: **IDEMS's STACK server** (recommended, nothing to install), **Edinburgh's STACK server** (the University of Edinburgh's demo server, small on purpose: for trying things out, not to rely on), or **My own STACK server**, with its **Address** and **Use it**. **Check it answers** says how fast it answered. Only the question and test answers go to the STACK server, never student data. While it doesn't answer, checking, the student preview and builds wait; writing and editing by hand still work.
+**Check questions with**:
+
+- **STACK on this computer** (Windows, where the app offers it): one press downloads STACK (135 MB; 492 MB on disk) and sets it up while you go on working. Checks then take seconds, on every variant, and run by themselves while you are away; no other server is used, and without internet everything works except the AI. Windows runs it with its own Linux (WSL): if that is off, Windows asks for your permission and may want the computer restarted once. **Take STACK off this computer** removes it; there is nothing of yours in it.
+- **IDEMS's STACK server** (nothing to download; shared with others, so slower, and it needs internet), **Edinburgh's STACK server** (the University of Edinburgh's demo server, small on purpose: for trying things out, not to rely on), or **My own STACK server**, with its **Address** and **Use it**.
+
+**Check my banks while I'm away**: after three minutes without a key or a click, the app checks your banks' questions with STACK, one at a time, the most recently changed first; your first move stops it. It never runs on battery, uses no AI and changes nothing in your banks: the [list](questions.md) shows a tick beside each question checked. It needs STACK on this computer or a server of your own: on the two shared ones it stays off.
+
+When a shared server is full, the app waits for its turn, up to a minute. **Check it answers** says how fast it answered. Only the question and test answers go to the STACK server, never student data. While it doesn't answer, checking, the student preview and builds wait; writing and editing by hand still work.
 
 ### Internet
 

@@ -1,6 +1,8 @@
 {
   "_about": "What each control is and does, one short line, shown when the pointer rests on it (shell/explain.ts). By its name on screen, any case; * stands for anything. A section by page id (shell/pages.json) wins over 'everywhere'. 'links': what a page is for, for a link with no line of its own.",
   "everywhere": {
+    "Put STACK on this computer": "Downloads STACK while you work. Checks then take seconds.",
+    "Look at this": "STACK found something wrong here: shows what, and how to put it right.",
     "Choose a file": "Opens a file of your computer.",
     "Make copies of those already here": "Brings them in as second questions, beside the ones you have.",
     "Why": "The reasoning behind this remark.",
@@ -686,7 +688,9 @@
     "Moodle": "Where your questions are imported.",
     "Question defaults": "What a new question starts with.",
     "Reports": "What is sent to the project when something breaks.",
-    "STACK": "The program that checks and marks questions on this computer.",
+    "STACK": "Where questions are checked and marked: on this computer, or on a server.",
+    "Check my banks while I'm away*": "Your questions are checked with STACK while nobody uses the app.",
+    "Take STACK off this computer": "Frees its space. Your questions stay, and IDEMS's server checks them.",
     "This computer": "Where your files are, and the space they take."
   },
   "design": {

@@ -1699,6 +1699,17 @@ def create_app(
                            "review": reviews.get(path, {"state": "never", "by": [], "when": None})})
         return {"questions": listed}
 
+    @app.get("/api/banks/{bank_name}/checked")
+    def checked(bank_name: str, request: Request, allowed: Allowed = Depends(guard("bank.read", "bank"))):
+        """
+        The questions STACK has checked as they stand in the bank, and what it made of each (agents/checked_marks.py). Apart
+        from /questions: the page asks again while checks go on, and this reads a file only.
+        """
+        try:
+            return {"checked": _browser(request, allowed.workspace).checked(bank_name)}
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(502, f"Couldn't read the bank: {exc}") from exc
+
     @app.get("/api/banks/{bank_name}/versions")
     def versions(bank_name: str, path: str, request: Request, allowed: Allowed = Depends(guard("bank.read", "bank"))):
         """

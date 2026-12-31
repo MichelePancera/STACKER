@@ -16,6 +16,7 @@
  *   /                    -> the last bank you opened (the first run, until done: Setup)
  *   /settings/assistants -> /pipeline (an assistant's on/off, model and effort are set there)
  */
+import { tellWhenHere } from "./shell/here";
 import { useEffect, type ReactElement } from "react";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useSearchParams, type RouteObject } from "react-router";
 import { Button, EmptyState, ErrorCard, ToastProvider } from "./components/ui";
@@ -135,6 +136,7 @@ for (const page of PAGES) {
 
 /* The frame every page sits in, with what all of them share. */
 function Shell() {
+  useEffect(tellWhenHere, []);
   return (
     <SittingProvider>
       <ChatProvider>
