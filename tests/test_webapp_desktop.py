@@ -446,7 +446,12 @@ def test_a_real_launch_as_the_desktop_shell_will_do_it(tmp_path, pages):
     server error (review, 2026-10-08).
     """
     data = tmp_path / "data"
-    path = os.pathsep.join([os.path.dirname(shutil.which("git")), os.path.dirname(sys.executable),
+    git = os.path.dirname(shutil.which("git"))
+    if os.name != "nt":   # Homebrew keeps git and gh in one folder: git alone, in one of its own
+        (tmp_path / "git").mkdir()
+        os.symlink(shutil.which("git"), tmp_path / "git" / "git")
+        git = str(tmp_path / "git")
+    path = os.pathsep.join([git, os.path.dirname(sys.executable), *([] if os.name == "nt" else ["/usr/bin", "/bin"]),
                             os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")])
     assert shutil.which("gh", path=path) is None, "gh sits next to git here: this test would reach GitHub"
     process = subprocess.Popen(

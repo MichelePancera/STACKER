@@ -25,6 +25,8 @@ jobs:
           key: stack-mac-programs-${{ hashFiles('stack-local/mac/build.sh') }}
           restore-keys: stack-mac-programs-
       - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # what builds PHP looks for its sources on GitHub, which soon refuses who doesn't say who they are
         run: bash stack-local/mac/build.sh "$HOME/work-stack"
       # Kept even when a later step fails: they take a quarter of an hour to build.
       - if: always() && steps.kept.outputs.cache-hit != 'true'

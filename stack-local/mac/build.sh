@@ -44,6 +44,7 @@ if [ ! -x "$work/bin/gnuplot" ]; then
 fi
 
 if [ ! -x "$work/bin/php" ]; then
+  brew install --quiet pkgconf autoconf automake libtool cmake re2c bison   # else it fetches some itself, and that failed
   mkdir -p "$work/src/php" && cd "$work/src/php"
   curl -fsSL -o spc "https://dl.static-php.dev/v3/spc-bin/$SPC/spc-macos-aarch64" && chmod +x spc
   cat > craft.yml <<YML
@@ -52,7 +53,7 @@ extensions: "ctype,curl,dom,fileinfo,filter,iconv,mbstring,mbregex,opcache,opens
 sapi:
   - cli
 YML
-  { ./spc doctor --auto-fix && ./spc craft; } > "$work/php.log" 2>&1 || { tail -80 "$work/php.log"; exit 1; }
+  { ./spc doctor --auto-fix -vv && ./spc craft -vv; } > "$work/php.log" 2>&1 || { tail -80 "$work/php.log"; exit 1; }
   cp buildroot/bin/php "$work/bin/"
 fi
 cp "$work/bin/php" "$work/bin/gnuplot" "$root/bin/"
