@@ -49,6 +49,12 @@ import { NameAndPlace, nameFrom } from "../editor/NameAndPlace";
 import { rememberRoad } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
 import { useAllFields } from "../editor/whichForm";
+import { WhichFields } from "../editor/WhichFields";
+import { FormPlace, openFormWindow, useFormWindow } from "../editor/formWindow";
+import { OwnWindowButton, OwnWindowTip } from "../shell/OwnWindow";
+import { ImproveButton } from "../work/Improve";
+import { ReadyChip, useReadyToAdd } from "../work/readyToAdd";
+import { useDesktopSettings } from "../settings/parts";
 import { inline } from "../chat/ChatPanel";
 import { TestsTried } from "../work/TestsTried";
 import { WordsForm } from "../editor/WordsForm";
@@ -480,6 +486,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       .finally(() => setBusy(null));
   };
 
+  const nameOnRecord = record?.fields.settings.name || item?.title || fallbackTitle(path);
+  const formWindow = useFormWindow(nameOnRecord);
   // Ctrl+S saves the draft; leaving the page with unsaved changes asks the browser to check first.
   const saveRef = useRef(save);
   const dirtyNow = useRef(dirty);
@@ -490,15 +498,16 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       e.preventDefault();
       if (busy) return;
       // A box keeps its words until it is left, and the hand is still in it: left and entered again, so they are saved too.
-      const at = document.activeElement;
-      if (at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) { at.blur(); at.focus(); }
+      const at = (e.view?.document ?? document).activeElement as HTMLElement | null;
+      if (at?.matches("input, textarea")) { at.blur(); at.focus(); }
       formChangesSettled().then(() => window.setTimeout(() => { if (dirtyNow.current || boxesNow.current.some(isChanged)) saveRef.current(); }));
     };
     const onLeave = (e: BeforeUnloadEvent) => { if (changes || shortNow.current) e.preventDefault(); };
     window.addEventListener("keydown", onKey);
+    formWindow?.addEventListener("keydown", onKey);
     window.addEventListener("beforeunload", onLeave);
-    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onLeave); };
-  }, [dirty, changes, busy]);
+    return () => { window.removeEventListener("keydown", onKey); formWindow?.removeEventListener("keydown", onKey); window.removeEventListener("beforeunload", onLeave); };
+  }, [dirty, changes, busy, formWindow]);
 
   // The header's height, so the preview column sits below it (--ed-head-h).
   const head = useRef<HTMLDivElement>(null);
@@ -523,6 +532,15 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   useEffect(() => { document.title = `Editing: ${title} · ${APP_NAME}`; }, [title]);
   useScreen({ page: "editor", bank_name: bank, relative_path: path || undefined, title,
     version: blank ? undefined : versionWords(opened), unsaved: dirty });
+
+  // Add to bank's check, made as soon as the question can be drawn and the hand has rested: later on a form being written, and only
+  // on the saved draft where STACK is Edinburgh's demonstration server, which many share.
+  const edinburgh = !!useDesktopSettings().view?.stack.is_edinburgh;
+  const settledNow = preview.for === key && !!preview.prepared && !preview.buildError && !preview.prepareError && (!previewDrawn || drawn === true);
+  const mayBeAdded = !!record && !!sitting.id && settledNow && !busy && !justAdded && !secondLook.looking && !(short && shortWaits)
+    && (dirty ? !edinburgh : onDraft || older) && !(checkNow?.running || checkNow?.result) && hasQuestionText(boxes.find((b) => b.label === "QUESTIONTEXT")?.body ?? "");
+  const addReady = useReadyToAdd(mayBeAdded ? key : "", () => api.readyToAdd(sitting.id!, seqNow.current, sections)
+    .then((r) => (r.unreachable ? null : r.passed && !r.failing_tests.length)), dirty ? 3000 : 1200);
 
   if (versionsError || loadError || sitting.error) {
     const e = versionsError ?? loadError ?? sitting.error!;
@@ -625,7 +643,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   // It went into the bank as "New question", and nothing had said so (T53, 2026-12-30).
   const unnamed = !short && (title.trim() === "New question" || namingNow);
   const steps = (
-    <NextSteps page="editor" state={state}
+    <NextSteps page="editor" state={state} primaryLast={!ended}
       vars={{ reason: buildWhy, name: undefinedNames[0], number: addedNumber || inBank }}
       params={{ bank, path }}
       on={{
@@ -647,6 +665,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <Button kind="primary" icon="chat" loading={sending} loadingLabel="Sending…" disabled={!!sendReason}
             reason={sendReason} onClick={sendToPlanner}>{verbLabel("send_to_planner")}</Button>
         ),
+        // What is only on this page is saved first: Improve reads the draft.
+        improve: blank ? false : <ImproveButton bank={bank} paths={[path]} before={dirty ? (then) => { void save(undefined, () => { guard.letGo(); then(); }); } : undefined}
+          wait={busy ? "One moment: the draft is being saved" : secondLook.looking ? "Its author is still taking a second look at it" : dirty && buildFails ? "Fix what doesn't build first" : dirty ? saveWait : undefined} />,
         download_for_moodle: <MoodleDownload target={target({ sections: ready })} />,
         see_changes: newest >= 0 && inBank > 1 ? () => setComparing(true) : false,
         back_to_origin: backStep,
@@ -670,7 +691,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       : preview.for === key && silent ? <span className="build-chip build-chip--busy"><Icon name="alert" />STACK isn't answering</span>
       : cantShow ? <span className="build-chip build-chip--bad"><Icon name="alert" />STACK can't show it</span>
       : preview.for === key && preview.prepared && !previewDrawn ? <span className="build-chip build-chip--ok"><Icon name="check" />Builds</span>
-      : preview.for === key && drawn ? <span className="build-chip build-chip--ok"><Icon name="check" />STACK accepts it</span>
+      : addReady || checkNow?.result?.passed ? <ReadyChip ready={addReady || "passed"} onSee={runCheck} />
+      : preview.for === key && drawn ? <span className="build-chip build-chip--ok"><Icon name="check" />Runs in STACK</span>
         : <span className="build-chip build-chip--busy">Building…</span>;
 
   const known = new Set(["QUESTIONVARIABLES", "QUESTIONTEXT", "GENERALFEEDBACK", "QUESTIONNOTE", "PENALTY", "SETTINGS", "IDNUMBER", "DESCRIPTION", "SPECIFICFEEDBACK", "TAGS", "DEPLOYED"]);
@@ -760,20 +782,21 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
           <div className="btn-group">
             {previewPlace === "hidden" ? <Button size="sm" icon="eye" onClick={() => setPreviewHidden(false)}>Show preview</Button> : null}
             {previewPlace === "window" ? <Button size="sm" icon="eye" onClick={() => keptWindows?.bringBack(PREVIEW_ID)}>Bring the preview back</Button> : null}
-            {short || state === "words" ? null : <Button size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>}
-            {state === "words" && !dirty ? null : <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
+            {short || state === "words" ? null : <Button kind="quiet" size="sm" loading={checkNow?.running} loadingLabel="Checking…" onClick={runCheck} disabled={buildFails}>Check with STACK</Button>}
+            {!dirty && busy !== "save" ? null : <Button size="sm" loading={busy === "save"} loadingLabel="Saving…" disabled={!dirty || !!saveWait || (short && !!shortWaits)}
               reason={dirty ? saveWait : undefined} onClick={() => save()}>Save draft</Button>}
             {atWork.sitting ? <Button kind="quiet" size="sm" to={hrefFor("conversation", { bank, sitting: atWork.sitting })}>Open its conversation</Button> : null}
           </div>
-          {ended ? null : steps}
-          {state === "short_ready" || state === "words" ? (
+          {/* The rest waits behind the dots, so that Add to bank stands out (Michele, 2026-12-31). */}
+          {["short_ready", "words", "editing", "draft", "answer_undefined"].includes(state) ? (
             <MenuButton id="short-more" right items={[
-              { text: "Check with STACK, without adding it", icon: "check", onSelect: runCheck },
+              ...(state === "short_ready" || state === "words" ? [{ text: "Check with STACK, without adding it", icon: "check", onSelect: runCheck }] : []),
               { text: verbLabel("download_for_moodle"), icon: "download", onSelect: () => moodleFile.start(target({ sections: ready })) },
             ]} button={(open, toggle) => (
               <button type="button" className="icon-btn" aria-label="More for this question" title="More" aria-haspopup="menu" aria-expanded={open} onClick={toggle}><Icon name="more" /></button>
             )} />
           ) : null}
+          {ended ? null : steps}
           {moodleFile.shown}
         </div>
         {showRoad ? <div className="road-row"><Road current={roadAt} passed={roadAt === "check"} made="hand" end={end} /></div> : null}
@@ -791,8 +814,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         {checkNow && !checkNow.running ? <CheckBanner check={checkNow} tests={tests.filter((t) => t.body.trim()).length} /> : null}
       </div>
 
-      <div className={previewShown ? "editor" : "editor editor--solo"}>
-        <div className="editor__form">
+      {short ? null : <OwnWindowTip />}
+      <div className={previewShown && !formWindow ? "editor" : "editor editor--solo"}>
+        <FormPlace><div className="editor__form">
           {blank && !copying ? (
             <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
               <button type="button" className="mode" role="radio" aria-checked={short} disabled={!short && key !== filled.current && dirty}
@@ -805,11 +829,11 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
                 onClick={() => rememberRoad("ai")}>Make it with the AI instead</Link>}
             </div>
           ) : null}
-          {blank && !copying ? null : (
-            <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
-              <button type="button" className="mode" role="radio" aria-checked={!allFields} onClick={() => showFields(false)}>Just the words</button>
-              <button type="button" className="mode" role="radio" aria-checked={allFields} onClick={() => showFields(true)}>All the fields</button>
-              <span className="muted small">{allFields ? "As in Moodle's own form." : "The text, the right answer, what each answer is told, the worked solution."}</span>
+          {blank && !copying && short ? null : (
+            <div className="editor__bar">
+              {blank && !copying ? null : <WhichFields all={allFields} show={showFields} />}
+              <span className="grow" />
+              {formWindow ? null : <OwnWindowButton what="form" onOpen={openFormWindow} />}
             </div>
           )}
           {copying ? nameAndPlace : null}
@@ -889,11 +913,10 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
               <CodeBox value={b.body} onType={typeInto(b.label)} onLeave={leave(b.label)} label={b.label} />, [b.label]))}
           </div>}
           {copying ? null : nameAndPlace}
-        </div>
+        </div></FormPlace>
         {previewShown ? (
           <div className="editor__side">
-            <ResizeHandle panel={PREVIEW_WIDTH} />
-            <span className="eyebrow">Preview · follows your edits</span>
+            {formWindow ? null : <ResizeHandle panel={PREVIEW_WIDTH} />}
             {buildFails && preview.prepared ? (
               <p className="preview-note preview-note--bad" role="status">Showing your last edit that built. {buildWhy}</p>
             ) : null}
@@ -902,7 +925,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             ) : (
               <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
                 <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-                  onExpired={preview.retry} versionKey={versionKey} showing={showing} proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
+                  onExpired={preview.retry} versionKey={versionKey} showing={showing} saidAbove proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
               </Keep>
             )}
           </div>
@@ -912,7 +935,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
       {previewPlace === "window" ? (
         <Keep id={PREVIEW_ID} title={`Preview: ${title}`}>
           <StudentPreview prepared={preview.prepared} error={preview.prepareError} onRetry={preview.retry}
-            onExpired={preview.retry} versionKey={versionKey} showing={showing} proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
+            onExpired={preview.retry} versionKey={versionKey} showing={showing} saidAbove proof={onDraft && !dirty} treesShown={!short && !words} onDrawn={setDrawn} onKeepAnswers={short ? undefined : keepAnswers} onDropVariant={short ? undefined : dropVariant} />
         </Keep>
       ) : null}
 

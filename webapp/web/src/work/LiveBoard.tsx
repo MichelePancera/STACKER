@@ -19,6 +19,7 @@ import { CodeBox } from "../editor/fields";
 import { InputSection, QuestionTests } from "../editor/KeyedSection";
 import { PrtSection } from "../editor/PrtSection";
 import { useAllFields } from "../editor/whichForm";
+import { WhichFields } from "../editor/WhichFields";
 import { WordsForm } from "../editor/WordsForm";
 import { StudentPreview } from "../preview/StudentPreview";
 import { usePreparedRecord } from "../preview/usePreparedRecord";
@@ -150,10 +151,9 @@ function FormSoFar({ work }: { work: Work }) {
   );
   return (
     <div className="editor__form">
-      <div className="row-s short-form__which" role="radiogroup" aria-label="Which form">
-        <button type="button" className="mode" role="radio" aria-checked={!allFields} onClick={() => showFields(false)} title="The text, the right answer, what each answer is told, the worked solution">Just the words</button>
-        <button type="button" className="mode" role="radio" aria-checked={allFields} onClick={() => showFields(true)} title="Every field, as in Moodle's own form">All the fields</button>
+      <div className="spread">
         <span className="muted small">You can change it as soon as it's written. It goes on if you leave this page.</span>
+        <WhichFields all={allFields} show={showFields} />
       </div>
       {!parts.length ? (
         <div className="ed-sections live-waiting" aria-hidden="true">{["Question text", "Question variables", "The right answer and its marking", "Worked solution"].map((name) => (

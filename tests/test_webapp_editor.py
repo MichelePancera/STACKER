@@ -632,3 +632,31 @@ def test_a_copy_starts_as_the_question_it_copies_with_its_own_name_and_no_id_num
     assert now != first, "a copy of the version on screen"
     gone = client.post(f"/api/sittings/{sitting}/blank", json={"bank_name": "Stand-in bank", "name": "X", "copy_path": "nowhere/x.xml"})
     assert gone.status_code == 422
+
+
+def test_add_to_bank_does_not_check_again_what_was_just_checked(standin, monkeypatch):
+    """Michele, 2026-12-31: the page already said STACK had accepted the question, and Add to bank checked it once more.
+    The check now runs while the question is read (edits/ready), and Add to bank uses it; a changed question is checked."""
+    from agents import checked_already
+    checked_already.forget()
+    real, checks = editor_store.StackApiClient, []
+
+    def counting():
+        return SimpleNamespace(check_question=lambda xml: checks.append(xml) or real().check_question(xml))
+    monkeypatch.setattr(editor_store, "StackApiClient", counting)
+    client = standin.client
+    path = _expand_path(client)
+    sitting_id, seq = _open(client, path)
+    ready = client.post(f"/api/sittings/{sitting_id}/edits/ready",
+                        json={"seq": seq, "sections": _text_edit(client, sitting_id, seq, "Expand", "Multiply out")})
+    assert ready.json() == {"passed": True, "unreachable": False, "messages": [], "failing_tests": []}
+    assert len(checks) == 1
+    assert "Multiply out" not in _git(["show", f"main:questions/{path}"], standin.origin), "nothing is written by it"
+
+    changed = _text_edit(client, sitting_id, seq, "Expand", "Work out")
+    assert client.post(f"/api/sittings/{sitting_id}/edits/ready", json={"seq": seq, "sections": changed}).json()["passed"]
+    assert len(checks) == 2, "another text is another question"
+    added = client.post(f"/api/sittings/{sitting_id}/edits/add", json={"seq": seq, "sections": changed})
+    assert added.status_code == 200, added.text
+    assert len(checks) == 2, "Add to bank found the check done"
+    assert "Work out" in _git(["show", f"main:questions/{path}"], standin.origin)

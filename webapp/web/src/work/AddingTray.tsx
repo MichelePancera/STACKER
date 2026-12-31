@@ -24,7 +24,7 @@ export function AddingTray() {
                 </span>
               </>
             ) : (
-              <><span className="small muted">STACK checks it, then it goes in. You can go on working.</span><span className="bar-going" aria-hidden="true" /></>
+              <><span className="small muted">What changed since its last check goes through STACK first. You can go on working.</span><span className="bar-going" aria-hidden="true" /></>
             )}
           </div>
           {a.problem ? <IconButton icon="x" label="Close" onClick={() => forgetAdding(a.key)} /> : null}

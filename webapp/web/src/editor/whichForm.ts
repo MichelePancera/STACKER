@@ -1,7 +1,8 @@
 /*
- * "All the fields" or "Just the words": the form a question opens in, in the editor and while it is being written. All the
- * fields unless Settings › Display says otherwise (Michele, 2026-12-30). The two buttons on the form change it for this
- * visit of the app only: a look at the other form is no change of habit.
+ * The form a question opens in, in the editor and while it is being written: every STACK field, or only the text, the right
+ * answer and what each answer is told. Asked once, the first time the app opens ("Have you written STACK questions before?",
+ * shell/Overview.tsx), and changed in Settings › Display (Michele, 2026-12-31: the two buttons on the form, "Just the words"
+ * and "All the fields", confused). From the short one, "Show all the fields" shows them for this visit of the app only.
  */
 import { useState } from "react";
 
@@ -10,6 +11,10 @@ const NOW_KEY = "stack-authoring.editor-form-now";
 
 export function opensInAllFields(): boolean {
   try { return localStorage.getItem(DEFAULT_KEY) !== "words"; } catch { return true; }
+}
+/* Whether the person ever said. */
+export function formChosen(): boolean {
+  try { return localStorage.getItem(DEFAULT_KEY) !== null; } catch { return true; }
 }
 export function chooseForm(all: boolean): void {
   try { localStorage.setItem(DEFAULT_KEY, all ? "fields" : "words"); sessionStorage.removeItem(NOW_KEY); } catch { /* as it was */ }

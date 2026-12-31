@@ -635,10 +635,10 @@ function Display() {
           ))}
         </div>
       </div>
-      <div className="set-row"><div><b>A question opens in</b><br /><span className="muted small">When you edit it by hand. The other form is one click away on the page.</span></div>
+      <div className="set-row"><div><b>A question opens in</b><br /><span className="muted small">When you edit it by hand. From the text and answers, every field is one click away.</span></div>
         <div className="seg" role="group" aria-label="A question opens in">
-          <button type="button" aria-pressed={fields} onClick={() => pickForm(true)}>All the fields</button>
-          <button type="button" aria-pressed={!fields} onClick={() => pickForm(false)}>Just the words</button>
+          <button type="button" aria-pressed={fields} onClick={() => pickForm(true)}>Every STACK field</button>
+          <button type="button" aria-pressed={!fields} onClick={() => pickForm(false)}>Text and answers</button>
         </div>
       </div>
       <div className="set-row"><div><b>Enter in the chat</b><br /><span className="muted small">Ctrl+Enter always sends.</span></div>

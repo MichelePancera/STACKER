@@ -49,9 +49,13 @@ Your notes and files, which the assistants can read when they write questions.
 
 Runs the question on STACK: several variants, and every question test.
 
-### STACK accepts it
+### Runs in STACK
 
-STACK accepts the question as it stands. Whether it marks answers right is what Check with STACK and the question tests tell you.
+STACK can show the question as it stands. Its question tests are tried next, or when you press Check with STACK.
+
+### Checked, ready to add
+
+STACK ran several variants and every question test, and all went as expected. Add to bank won't check it again unless you change it.
 
 ### STACK can't show it
 

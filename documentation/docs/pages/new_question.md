@@ -18,6 +18,7 @@ This page starts a question, or several together, with the AI or by hand. **+ Ne
     - **Careful**: a plan, practice students who try it, a review. 3 to 10 minutes.
     - **Small steps**: like Careful, for small, cheap models: they fill in one short form, and code writes the question from it.
     - **More…**: Finest (the best question the app can make, slower and dearer), Ben Davies's way, and [pipelines](pipeline.md) of your own.
+- **About what a question costs**, with the AI models that make it, under the ways to work. **Change** offers three choices, and every model behind them ([Costs and AI keys](../concepts/costs-and-keys.md#models-and-thinking-effort)).
 - **Show me the plan first, and wait for me** (Careful and Small steps): ticked, the Planner asks what is unclear and shows you its [plan](../glossary.md#plan), and nothing is written until you press **Build it**. Unticked, it goes on by itself to the finished question.
 - **From a document**: a file dropped in, or one of your materials. **What should it make?** is empty for the exercises in it, or says what you want instead; **Pages** says which, for a long one.
 - **A line about the chat**, when something is going on in it: "Starting here ends your chat with the Guide." or "Your other question goes on in its own chat (it's in the top bar); this one starts in a new chat."

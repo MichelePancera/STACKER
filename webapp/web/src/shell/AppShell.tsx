@@ -41,6 +41,7 @@ import { useBanks } from "../bankData";
 import { useChat } from "../chat/useChat";
 import { ROADS } from "../components/NewRoads";
 import { ChatDock, ChatRail } from "../chat/ChatDock";
+import { useAskBoxShown } from "../chat/askBoxShown";
 import { isLive } from "../chat/conversation";
 import { api, ApiError, chatApi, type ChatConversationItem, type SittingState } from "../api";
 import { ChatAwayLine, CHAT_ID, useChatWindow, useCompose } from "../chat/chatWindow";
@@ -54,7 +55,7 @@ import { PREVIEW_ID } from "../preview/previewPlace";
 import { StudentPreview } from "../preview/StudentPreview";
 
 const noop = () => undefined;
-import { OverviewDialog, useOverview } from "./Overview";
+import { KnowsStack, OverviewDialog, useOverview } from "./Overview";
 import { WordHints } from "./WordHints";
 import { ModelAndCost } from "./ModelAndCost";
 import { NewVersion } from "./NewVersion";
@@ -140,7 +141,6 @@ function TopBar({ onHelp }: { onHelp: () => void }) {
       <span className="topbar__spacer" />
       <RunPill />
       <AlsoAtWork />
-      <ChatToggle />
       {current ? <NewButton bank={current} /> : null}
       <span className="topbar__sep" aria-hidden="true" />
       <ModelAndCost />
@@ -222,7 +222,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {bare ? null : <DockSlot />}
         </div>
       </KeepProvider>
-      {overview.shown && !bare ? <OverviewDialog first={overview.shown === "first"} onClose={overview.close} onAbout={overview.open} /> : null}
+      {overview.shown && !bare ? (overview.shown === "stack" ? <KnowsStack onAnswer={overview.answer} /> : <OverviewDialog first={overview.shown === "first"} onClose={overview.close} onAbout={overview.open} />) : null}
       <AddingTray />
       {bare ? null : <WordHints />}
     </div>
@@ -442,35 +442,9 @@ function atWorkWords(now: NonNullable<ChatConversationItem["now"]>): string {
 /* Show the chat and put the cursor in its message box (on the AI author's page it is already
    there; in its own window, that window comes to the front). */
 
-/* Chat: open or hide the panel; in its own window, go to it; folded to the rail, open it.
-   A dot while the agents wait for you and the panel isn't shown in full. */
-function ChatToggle() {
-  const chat = useChat();
-  const chatWindow = useChatWindow();
-  const compose = useCompose();
-  const state = chat.sitting?.state ?? null;
-  const railed = chat.panelOpen && chat.railed;
-  const shown = (chat.panelOpen && !chat.railed) || chat.hostedByPage || !!chatWindow;
-  const waits = !shown && isLive(state) && state!.state === "waiting_for_user";
-  const toggle = () => {
-    if (chatWindow || chat.hostedByPage || railed) { compose("its conversation"); return; }
-    chat.setPanelOpen(!chat.panelOpen);
-    if (!chat.panelOpen && chat.railHere) chat.setRailed(false); // asked for: in full, not the rail
-  };
-  return (
-    <button type="button" className={shown ? "btn btn--sm chat-toggle is-on" : "btn btn--sm chat-toggle"} aria-pressed={shown}
-      title={chatWindow ? "The chat is in its own window: go to it" : chat.hostedByPage ? "The chat is on this page" : shown ? "Hide the chat" : "Show the chat"}
-      onClick={toggle}>
-      <Icon name="chat" /><span>Chat</span>
-      {waits ? <span className="chat-toggle__dot" aria-hidden="true" /> : null}
-      {waits ? <span className="sr-only"> (waiting for you)</span> : null}
-    </button>
-  );
-}
-
 /*
  * Where the chat shows on every page: on the right, while it is open and no page shows it in
- * its own column. In its own window, the page takes the whole width and a line floats in the
+ * its own column; folded to its rail otherwise. In its own window, the page takes the whole width and a line floats in the
  * corner; the slot stays (hidden), so the chat follows the page and comes back here. On the
  * pages but the AI page, a plan and a batch it starts as a narrow rail (chat/ChatDock.tsx ChatRail): the chat itself waits
  * off screen meanwhile, still alive, with what was typed in it.
@@ -480,8 +454,9 @@ function DockSlot() {
   const away = !!useChatWindow();
   const { pathname } = useLocation();
   const bank = pageAt(pathname)?.params.bank ?? null;
-  if (chat.hostedByPage || (!chat.panelOpen && !away)) return null;
-  if (chat.railed && !away) return <div className="chat-dock chat-dock--rail"><ChatRail /></div>;
+  const boxInstead = useAskBoxShown();
+  if (chat.hostedByPage) return null;
+  if ((!chat.panelOpen || chat.railed) && !away) return boxInstead && !chat.live ? null : <div className="chat-dock chat-dock--rail"><ChatRail /></div>;
   return (
     <div className={away ? "chat-dock is-away" : "chat-dock"}>
       {away ? <ChatAwayLine floating /> : <ResizeHandle panel={CHAT_WIDTH} />}

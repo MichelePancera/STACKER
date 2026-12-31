@@ -819,6 +819,9 @@ export const api = {
       "POST", `/api/sittings/${sitting}/edits/save`, { seq, sections, choice }),
   add: (sitting: string, seq: number, sections: Section[], choice?: SaveChoice, anyway = false) =>
     call<{ added: boolean; seq: number }>("POST", `/api/sittings/${sitting}/edits/add`, { seq, sections, choice, anyway }),
+  /* Add to bank's check of the edit, made ahead of the press: nothing is written (agents/checked_already.py). */
+  readyToAdd: (sitting: string, seq: number, sections: Section[]) =>
+    call<{ passed: boolean; unreachable: boolean; messages: string[]; failing_tests: string[] }>("POST", `/api/sittings/${sitting}/edits/ready`, { seq, sections }),
   /* Download for Moodle: the edit, saved or not, in the full import-safe form. Answers the file's name. */
   exportFile: (sitting: string, seq: number, sections: Section[]) => download(`/api/sittings/${sitting}/edits/export`, { seq, sections }),
 
@@ -1174,6 +1177,9 @@ export const workApi = {
      A quiz draft too, after the quiz's own check; a draft holding only a plan is refused, in words. */
   mergeDraft: (bank: string, branch: string, anyway = false) =>
     call<{ merged: boolean; questions: string[]; holds?: DraftHolds[] }>("POST", `${bankPath(bank)}/drafts/merge`, { branch, anyway }),
+  /* Add to bank's check of a draft's questions, ahead of the press; `failing`: how many wouldn't go in as they are. */
+  draftReady: (bank: string, branch: string) =>
+    call<{ checked: number; unreachable: boolean; failing: number }>("POST", `${bankPath(bank)}/drafts/ready`, { branch }),
   /* Carry on with the AI: a Planner sitting on a draft (its plan, its question), with no issue.
      `conversationId`: the chat conversation the sitting joins (issue #6). */
   continueDraft: (bank: string, branch: string, path: string, conversationId: string | null = null) =>
@@ -1409,9 +1415,13 @@ export interface AssistantRow {
   recommended: { model: string; effort: string };
   can_switch_off: boolean; enabled: boolean; off_means: string;
 }
+export interface TypicalCost { usd: number; models: string[] }
 export interface AssistantsView {
   agents: AssistantRow[];
   models: (ModelChoice & { key: string })[];
+  prices_checked: string;   // the day the providers' lists were last read, "" when never (agents/live_prices.py)
+  typical: Record<string, TypicalCost>;   // way of working -> what one question costs on the models chosen
+  suggested: { id: string; kind: "recommended" | "cheapest" | "strongest"; typical: Record<string, TypicalCost> }[];
   author_enabled: boolean;
   cache_ttl: string;
   cache_ttls: string[];

@@ -53,6 +53,7 @@
    line and its buttons in one box: here the box steps aside, so they sit in the row itself. */
 .editor-head__steps { justify-content: flex-end; }
 .editor-head__steps .next-head { display: contents; }
+.editor-head__steps .next-head .btn-group { order: 9; }
 .editor-head__steps .next-head__say { order: -1; flex: 1 1 320px; min-width: 0; }
 .editor { display: grid; grid-template-columns: minmax(0, 1.25fr) var(--preview-w, minmax(320px, 1fr)); gap: var(--s4); align-items: start; }
 .editor--solo { grid-template-columns: minmax(0, 1fr); }
@@ -152,6 +153,8 @@
 
 /* The short form of a new question (editor/ShortForm.tsx). */
 .short-form__where { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); margin-top: var(--s4); }
+.editor__bar { display: flex; align-items: center; gap: var(--s2); }
+.editor__bar .grow { flex: 1; }
 .short-form__which { margin-bottom: var(--s3); }
 /* Which form, under the four roads: a smaller choice, so it looks like one. */
 .short-form__which + .short-form__which { margin-top: calc(-1 * var(--s3)); }

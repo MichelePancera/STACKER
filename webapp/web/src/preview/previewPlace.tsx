@@ -10,8 +10,9 @@
  * The preview's own bar has the buttons (PreviewBarActions); a page's line has the way back.
  */
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Button } from "../components/ui";
+import { Button, IconButton } from "../components/ui";
 import { Keep, useKeptWindows, useOwnWindow } from "../shell/Keep";
+import { OwnWindowButton } from "../shell/OwnWindow";
 
 /* The id every page keeps the preview under, so it moves from page to page and into its window. */
 export const PREVIEW_ID = "student-preview";
@@ -61,8 +62,8 @@ export function PreviewBarActions() {
   }
   return (
     <div className="row-s">
-      <Button kind="quiet" size="sm" icon="external" onClick={openWindow} label="Open the preview in its own window">Own window</Button>
-      <Button kind="quiet" size="sm" icon="eye" onClick={() => setPreviewHidden(true)} label="Hide the preview">Hide</Button>
+      <OwnWindowButton what="preview" onOpen={openWindow} />
+      <IconButton icon="x" label="Hide the preview" onClick={() => setPreviewHidden(true)} />
     </div>
   );
 }

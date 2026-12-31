@@ -249,6 +249,23 @@ def _build_messages(
     return messages
 
 
+def _charged(usage) -> Optional[float]:
+    """
+    What OpenRouter charged for this call, in dollars (its credits), None when it doesn't say. With the person's own key at the
+    maker behind it (is_byok), `cost` is OpenRouter's fee alone, and the maker's price is in cost_details: both are paid.
+    """
+    cost = getattr(usage, "cost", None)
+    if not isinstance(cost, (int, float)) or isinstance(cost, bool) or cost < 0:
+        return None
+    if getattr(usage, "is_byok", False):
+        details = getattr(usage, "cost_details", None) or {}
+        upstream = details.get("upstream_inference_cost") if isinstance(details, dict) else getattr(details, "upstream_inference_cost", None)
+        if not isinstance(upstream, (int, float)):
+            return None
+        cost += upstream
+    return float(cost)
+
+
 def _map_usage(usage) -> dict:
     """
     Turn one OpenAI/DeepSeek usage object into the four token counts
@@ -523,6 +540,8 @@ class OpenAICompatibleBackend(AgentBackend):
             "cache_creation_input_tokens": 0,
             "cache_read_input_tokens": 0,
         }
+        # What the provider said it charged, a figure for each round (OpenRouter only; see _charged).
+        charged = []
         tool_calls_made = []
         tool_calls_detail_made = []
 
@@ -646,6 +665,8 @@ class OpenAICompatibleBackend(AgentBackend):
                     mapped = _map_usage(final_usage)
                     for key, value in mapped.items():
                         usage_so_far[key] += value
+                if spec.api_key_env == "OPENROUTER_API_KEY":
+                    charged.append(_charged(final_usage) if final_usage is not None else None)
                 partial.clear()  # in usage_so_far now
 
                 full_reasoning = "".join(reasoning_parts)
@@ -699,6 +720,7 @@ class OpenAICompatibleBackend(AgentBackend):
                 cache_creation_input_tokens=usage_so_far["cache_creation_input_tokens"],
                 cache_read_input_tokens=usage_so_far["cache_read_input_tokens"],
                 cache_ttl=cache_ttl,
+                charged_usd=sum(charged) if charged and None not in charged else None,
                 tool_calls=tool_calls_made,
                 tool_calls_detail=tool_calls_detail_made,
                 hit_tool_round_limit=hit_limit,

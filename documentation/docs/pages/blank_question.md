@@ -15,12 +15,12 @@ You reach this page from **+ New question** › **Write it myself**, from **Writ
 
 With **Quick**, on New question or asked for in the chat, this page fills in by itself while the question is written:
 
-- **The form**, locked, in the order the parts are written. **Just the words** and **All the fields** both work meanwhile. The part being written is marked **being written**, the others **written**.
+- **The form**, locked, in the order the parts are written. **Show all the fields** works meanwhile. The part being written is marked **being written**, the others **written**.
 - **The preview**: first the text, then the text with STACK's values, and the question itself as soon as it works in STACK.
 - **The steps**, over them: the questions like it found in the banks, the writing, and the trying in STACK, with the answers tried and the marks they got. Click one to see what is behind it. Teal is under way, green is done, dashed is still to come. If STACK finds something wrong, the step says what, and that the author is putting it right.
-- **How far it is**: a line that fills, which step it is at, the time so far, and how long your last ones took.
+- **How far it is**: a line that fills, which step it is at, the time so far, and how long your last ones took. It is full only when the question is yours to change.
 
-When it is done the page is that question's [editor](editor.md), unlocked: as soon as STACK accepts it, about half a minute for a simple one, it is saved as a draft and yours to try, change or add. If its author still has a detail to put right, **A second look is going on** shows at the top; what it finds comes in by itself, unless you have started changing the question. You can leave meanwhile: the words **Guide working** at the top bring you back, and **Stop** beside them stops it. If it still doesn't pass STACK's tests after three tries, it is kept all the same as a [draft](../glossary.md#draft), and the chat says what is wrong.
+When it is done the page is that question's [editor](editor.md), unlocked: as soon as it works in STACK, about half a minute for a simple one, it is saved as a draft and yours to try, change or add. If its author still has a detail to put right, **A second look is going on** shows at the top; what it finds comes in by itself, unless you have started changing the question. You can leave meanwhile: the words **Guide working** at the top bring you back, and **Stop** beside them stops it. If it still doesn't pass STACK's tests after three tries, it is kept all the same as a [draft](../glossary.md#draft), and the chat says what is wrong.
 
 ## The short form
 
@@ -50,14 +50,14 @@ It starts as a new STACK question in Moodle starts:
 - **Potential response tree: prt1**: one [node](../glossary.md#node) that compares ans1 with `ta1` using AlgEquiv, scoring 1 if true and 0 if false;
 - **Question variables**: empty. This is where you define `ta1`, for example `ta1: 2*x;` ([Question variables](https://docs.stack-assessment.org/en/Authoring/Variables/)).
 
-Nothing is red, and the form doesn't say whether STACK accepts it until your first edit or **Check with STACK**. While `ta1` isn't defined, the page says "ta1 isn't defined yet: define it in Question variables, or write the model answer itself in the answer box and in node 1." A question with no text says "A question needs its text before it goes in your bank: write it in Question text."
+Nothing is red, and the form doesn't say whether it runs in STACK until your first edit or **Check with STACK**. While `ta1` isn't defined, the page says "ta1 isn't defined yet: define it in Question variables, or write the model answer itself in the answer box and in node 1." A question with no text says "A question needs its text before it goes in your bank: write it in Question text."
 
 ## Buttons
 
-On the short form, **Add to bank** is all you need: it checks the question with STACK, then puts it in your bank. **Save draft** keeps it for later. Behind **⋯**: **Check with STACK, without adding it**, and **Download for Moodle**. On **All the fields**, the same buttons as in [the editor](editor.md).
+On the short form, **Add to bank** is all you need. STACK checks the question while you read it over, so it goes straight in. **Save draft** keeps it for later. Behind **⋯**: **Check with STACK, without adding it**, and **Download for Moodle**. On **All the fields**, the same buttons as in [the editor](editor.md).
 
 - **Save draft**: the first save makes the question's [draft](../glossary.md#draft) in your bank, and the page moves to that draft (from the short form, to its page; from All the fields, to its editor). Nothing is saved before it.
-- **Add to bank**: adds the question straight away. STACK checks it first and runs its own [question tests](../glossary.md#question-tests) on every variant the check tries. From the short form you land on [the question's page](question.md), as students see it, with its Next bar; from All the fields, on the question's editor. From then on **Edit** opens all its fields: the short form is only for a new question.
+- **Add to bank**: adds the question straight away. If STACK hasn't finished checking it, with its [question tests](../glossary.md#question-tests) on several variants, it waits for that. From the short form you land on [the question's page](question.md), as students see it, with its Next bar; from All the fields, on the question's editor. From then on **Edit** opens all its fields: the short form is only for a new question.
 
 !!! note "You decide"
     The question goes into your bank only when you press **Add to bank**. Until then you can leave it as a draft with **Save draft** and finish it later from **In progress**.

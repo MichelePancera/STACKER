@@ -456,6 +456,9 @@ class AgentResponse:
     # response_cost_usd prices the two parts separately. 0 for every
     # provider without Anthropic-style breakpoints.
     cache_creation_5m_input_tokens: int = 0
+    # What the provider says it charged for the whole call, in dollars, when it says so (OpenRouter's usage.cost):
+    # agents/pricing.py takes it in place of its own estimate. None when any round of the call didn't say.
+    charged_usd: Optional[float] = None
     # Every reference file the agent asked for along the way, in order,
     # e.g. ["stack-docs/Authoring/Answer_Tests/Cases/AlgEquiv.md"].
     # Empty if it never used the tool.

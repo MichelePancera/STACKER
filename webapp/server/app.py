@@ -79,7 +79,7 @@ from pydantic import BaseModel, Field
 from agents import (agent_registry, agent_settings, attachments, bank_settings, definitions, editor_store, materials, new_question,
                     own_tests, question_banks, reference_files, reporting, rules)
 from agents import batch as batches
-from agents import bring_in, guide_work, modes, work
+from agents import bring_in, checked_already, guide_work, live_prices, modes, work
 from agents import description_keeper
 from agents.api_keys import missing_key_message
 from agents import pipelines
@@ -1019,6 +1019,7 @@ def create_app(
 
     def models_view() -> list:
         """Every model a pipeline of the person's own can give an assistant, and whether its key is here."""
+        live_prices.keep_fresh()
         return [{**m, "ready": not missing_key_message(m["id"])} for m in model_list.choices()]
 
     @app.get("/api/agents")
@@ -1518,6 +1519,16 @@ def create_app(
         checked = _check(xml)
         return {**checked, **(variants_shown(xml, editor_store.StackApiClient()) if checked["passed"] else {"variants": [], "alike": []})}
 
+    @app.post("/api/sittings/{sitting_id}/edits/ready")
+    def ready_to_add(sitting_id: str, body: EditBody, request: Request,
+                     allowed: Allowed = Depends(guard("sitting.edit", "sitting"))):
+        """Add to bank's check of this edit, made while the person is still reading it: nothing is written; Add to bank then uses it."""
+        try:
+            check = _check_to_add(edited_xml(_edited(request, sitting_id, body)))
+        except ValueError as exc:
+            raise HTTPException(422, f"Can't build this edit: {exc}") from exc
+        return {k: check[k] for k in ("passed", "unreachable", "messages", "failing_tests")}
+
     @app.post("/api/sittings/{sitting_id}/edits/save")
     def save(sitting_id: str, body: SaveBody, request: Request,
              allowed: Allowed = Depends(guard("sitting.edit", "sitting"))):
@@ -1584,7 +1595,7 @@ def create_app(
             # The walk of 2026-10-30 put an untouched blank question in the bank: it built and
             # STACK passed it, since answer boxes and a tree are all a question needs to run.
             raise HTTPException(422, "A question needs its text before it goes in your bank. Nothing was changed.")
-        check = _check(xml)
+        check = _check_to_add(xml)
         if check["unreachable"]:
             raise HTTPException(503, "STACK isn't answering, so the question can't be checked before it goes in "
                                      "your bank. Nothing was changed.")
@@ -1970,7 +1981,7 @@ def create_app(
 
     # --- requests and drafts: the bank's GitHub issues and pull requests (webapp/server/requests_routes.py) ---
 
-    app.include_router(requests_routes(guard, _browser, _new_question_path, _check))
+    app.include_router(requests_routes(guard, _browser, _new_question_path, _check_to_add))
 
     # --- Moodle: questions downloaded for import, and the import page (webapp/server/moodle_routes.py) ---
 
@@ -2153,14 +2164,20 @@ def _status(editor: dict) -> dict:
     return {"kind": status[0], "message": status[1]}
 
 
-def _check(xml: str) -> dict:
+def _check_to_add(xml: str) -> dict:
+    """_check, for Add to bank: this very question having just passed, or being checked now, that is the answer (agents/checked_already.py)."""
+    return _check(xml, again=False)
+
+
+def _check(xml: str, again: bool = True) -> dict:
     """
     One STACK-API check of `xml` (agents/stack_api_client.py's
     check_question), in the shape the page shows. The client is looked up
     on agents/editor_store at call time, where tests and the stand-in
     server put theirs.
     """
-    result = editor_store.StackApiClient().check_question(xml)
+    client = editor_store.StackApiClient()
+    result = client.check_question(xml) if again else checked_already.once(xml, lambda: client.check_question(xml))
     if result.connection_error:
         return {"passed": False, "unreachable": True, "messages": [str(result.connection_error)], "observations": [],
                 "failing_tests": [], "tried": tests_tried(xml, None)}

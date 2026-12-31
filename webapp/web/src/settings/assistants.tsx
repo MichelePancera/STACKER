@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { settingsApi, type ApiError, type AssistantRow, type AssistantsView, type SettingsView } from "../api";
 import { Button, Icon, useToast } from "../components/ui";
 import { useChat } from "../chat/useChat";
+import { tellModels, useModels } from "./models";
 import { aKey, reloadSettings, useDesktopSettings, useId } from "./parts";
 
 /* What a save sends: the models and efforts that differ from the recommended, and every switch. */
@@ -39,11 +40,14 @@ export type Assistants = ReturnType<typeof useAssistants>;
 export function useAssistants() {
   const desktop = useDesktopSettings();
   const toast = useToast();
-  const [view, setView] = useState<AssistantsView | null>(null);
+  const [view, show] = useState<AssistantsView | null>(null);
+  const setView = useCallback((v: AssistantsView) => { show(v); tellModels(v); }, []);
+  const shared = useModels();   // changed elsewhere: the dialog under "How should it work?"
+  useEffect(() => { if (shared) show(shared); }, [shared]);
   const [problem, setProblem] = useState<string | null>(null);
   const load = useCallback(() => {
     settingsApi.assistants().then((v) => setView(v), (e: ApiError) => setProblem(e.detail));
-  }, []);
+  }, [setView]);
   useEffect(() => { if (desktop.available) load(); }, [desktop.available, load]);
   const chat = useChat();
   const changedFromChat = chat.sitting?.events.filter((e) => e.event && CHANGED.has(e.event)).length ?? 0;

@@ -25,6 +25,7 @@ import { useTyped } from "../shell/useTyped";
 import { markTerms } from "../shell/WordHints";
 import { api, ApiError, settingsApi, type Finding, type FindingVerdict, type ImageText, type Observation, type SittingState } from "../api";
 import { ModeSelect } from "../components/Modes";
+import { OwnWindowButton } from "../shell/OwnWindow";
 import { Button, Dialog, Icon } from "../components/ui";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { draftHref, editHref, planHref, useBankQuestions } from "../bankData";
@@ -86,7 +87,6 @@ export interface DockParts {
   overlay?: ReactNode;
   onHide?: () => void;
   /* What Hide is called: on the editor it folds the chat to its rail. */
-  hideLabel?: string;
   /* What the conversation is about, when the page beside is about something else (chat/subject.ts): in the head, in place of the role. */
   about?: ReactNode;
   /* On a page: open the chat in a window of its own (chat/chatWindow.tsx). */
@@ -228,17 +228,15 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
       id="assistant" aria-label={dock ? "Chat with the agents" : `Assistant: ${NAMES[who]}`}>
       <div className="assistant__head">
         <span className="assistant__who"><Monogram who={who} />
-          <span className="assistant__name"><b>{NAMES[who]}</b>{dock?.about
+          <span className="assistant__name" title={ROLES[who]}><b>{NAMES[who]}</b>{dock?.about
             ? <span className="assistant__role assistant__about small">{dock.about}</span>
-            : <span className="assistant__role small muted">{ROLES[who]}</span>}</span></span>
+            : null}</span></span>
         <span className="assistant__state small muted">{dock && !isLive(state) ? "" : stateWords(state)}</span>
         {dock ? <span className="assistant__tools">{dock.menu}
-          {dock.onOwnWindow ? (
-            <button type="button" className="icon-btn" aria-label="Open the chat in its own window" title="Open in its own window" onClick={dock.onOwnWindow}><Icon name="external" /></button>
-          ) : null}
+          {dock.onOwnWindow ? <OwnWindowButton what="chat" onOpen={dock.onOwnWindow} /> : null}
           {dock.onBack ? <Button kind="quiet" size="sm" icon="external" onClick={dock.onBack}>Back into the app</Button> : null}
           {dock.onHide ? (
-            <button type="button" className="icon-btn" aria-label={dock.hideLabel ?? "Hide the chat"} title={dock.hideLabel ?? "Hide the chat"}
+            <button type="button" className="icon-btn" aria-label="Narrow the chat" title="Narrow the chat"
               onClick={dock.onHide}><Icon name="x" /></button>
           ) : null}</span> : null}
       </div>

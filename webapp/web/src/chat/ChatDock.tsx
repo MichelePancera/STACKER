@@ -82,10 +82,10 @@ export function ChatDock({ hosted, onEditByHand, buildOnPage, reviewOnPage }: {
   // Beside a page about something else: what the conversation is about, in its head (polish A3).
   const about = subject.path && subject.bank && aboutSomethingElse(pathname, search, subject)
     ? <AboutLine bank={subject.bank} path={subject.path} /> : undefined;
-  // Where it starts as a rail, its X folds it back there, and the rail takes the focus the X had.
-  const onRailPage = chat.railHere && !hosted && !own;
+  // Its X folds it to the rail on every page, never away altogether, and the rail takes the focus the X had. (A button in the top
+  // bar hid it whole: with the Overview's box it made three ways to one chat, and "which is which?", Michele, 2026-12-31.)
   const foldToRail = () => {
-    chat.setRailed(true);
+    if (chat.railHere) chat.setRailed(true); else chat.setPanelOpen(false);
     window.setTimeout(() => document.querySelector<HTMLButtonElement>(".chat-rail")?.focus(), 30);
   };
 
@@ -205,8 +205,7 @@ export function ChatDock({ hosted, onEditByHand, buildOnPage, reviewOnPage }: {
         menu,
         empty,
         overlay,
-        onHide: hosted || own ? undefined : onRailPage ? foldToRail : () => chat.setPanelOpen(false),
-        hideLabel: onRailPage ? "Narrow the chat" : undefined,
+        onHide: hosted || own ? undefined : foldToRail,
         about,
         onOwnWindow: own ? undefined : () => { if (!openWindow()) setProblem("The window didn't open: this browser blocked it."); },
         onBack: own ? bringBack : undefined,
@@ -231,6 +230,8 @@ function AboutLine({ bank, path }: { bank: string; path: string }) {
  * X folds it back here. It still says what matters: who the chat is with, and a dot while an
  * assistant works or waits for you; while one waits for you, "Waiting for you" in words too, so a
  * question asked isn't missed.
+ *
+ * On the Overview, whose box is the same chat (components/AskBox.tsx), it isn't drawn while nobody is at work.
  */
 export function ChatRail() {
   const chat = useChat();
@@ -239,13 +240,14 @@ export function ChatRail() {
   const live = isLive(state);
   const waits = live && state!.state === "waiting_for_user";
   const who = talkingTo(state);
+  const word = live ? NAMES[who] : "Ask the Guide";
   const doing = waits ? `: the ${NAMES[who]} is waiting for you` : live ? `: the ${NAMES[who]} is working` : "";
   return (
     <button type="button" className={waits ? "chat-rail is-waiting" : "chat-rail"} aria-expanded={false}
-      aria-label={`Open the chat${doing}`} title={`Open the chat${doing}`} onClick={() => compose("its conversation")}>
+      aria-label={`${word}: open the chat${doing}`} title={`Open the chat${doing}`} onClick={() => compose("its conversation")}>
       <Monogram who={who} />
       <Icon name="chat" />
-      <span className="chat-rail__word" aria-hidden="true">Chat</span>
+      <span className="chat-rail__word" aria-hidden="true">{word}</span>
       {live ? <span className={waits ? "pulse pulse--wait" : "pulse pulse--live"} aria-hidden="true" /> : null}
       {waits ? <span className="chat-rail__word chat-rail__wait" aria-hidden="true">Waiting for you</span> : null}
     </button>

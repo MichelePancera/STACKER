@@ -75,6 +75,44 @@ function move(box: HTMLElement, into: Movable) {
   into.appendChild(box);
 }
 
+/*
+ * Opens the app's window page as `name` and hands over the place in it, dressed as this page, once it has loaded.
+ * False when no window could be opened.
+ */
+export function openOwnPage(name: string, size: WindowSize, ready: (win: Window, into: HTMLElement) => void): boolean {
+  const win = window.open(KEPT_WINDOW_PAGE, `kept-${name}`, `popup,width=${size.width},height=${size.height}`);
+  if (!win) return false;
+  // The window starts on a blank page, then loads ours: wait for ours, then move in.
+  let settled = false;
+  const settle = () => {
+    if (settled) return;
+    if (win.closed) { settled = true; clearInterval(waiting); return; }
+    const into = win.document.getElementById("kept-window");
+    if (!into || win.document.readyState === "loading") return;
+    settled = true;
+    clearInterval(waiting);
+    dress(win.document);
+    win.document.getElementById("kept-window-empty")?.remove();
+    into.dataset.part = name;   // its styles (app.css)
+    ready(win, into);
+  };
+  const waiting = setInterval(settle, 100);
+  win.addEventListener("load", settle);
+  settle();
+  return true;
+}
+
+/* Keeps these windows dressed as this page (Vite adds and changes stylesheets while developing; the theme), and closes them with it. */
+export function keepDressed(wins: Window[]): () => void {
+  const redress = () => wins.forEach((w) => { if (!w.closed) dress(w.document); });
+  const watch = new MutationObserver(redress);
+  watch.observe(document.head, { childList: true, subtree: true, characterData: true });
+  watch.observe(document.documentElement, { attributes: true });
+  const closeAll = () => wins.forEach((w) => w.close());
+  window.addEventListener("pagehide", closeAll);
+  return () => { watch.disconnect(); window.removeEventListener("pagehide", closeAll); };
+}
+
 export function KeepProvider({ children }: { children: ReactNode }) {
   const [parts, setParts] = useState<Record<string, { part: ReactNode; box: HTMLElement }>>({});
   const [away, setAway] = useState<Record<string, Window>>({});
@@ -142,22 +180,9 @@ export function KeepProvider({ children }: { children: ReactNode }) {
     const open = (id: string, size: WindowSize = PREVIEW_SIZE) => {
       const already = opened.get(id);
       if (already && !already.closed) { already.focus(); return true; }
-      const win = window.open(KEPT_WINDOW_PAGE, `kept-${id}`, `popup,width=${size.width},height=${size.height}`);
-      if (!win) return false;
-      // The window starts on a blank page, then loads ours: wait for ours, then move in.
-      let settled = false;
-      const settle = () => {
-        if (settled) return;
-        if (win.closed) { settled = true; clearInterval(waiting); return; }
-        const into = win.document.getElementById("kept-window");
-        if (!into || win.document.readyState === "loading") return;
-        settled = true;
-        clearInterval(waiting);
-        dress(win.document);
-        win.document.getElementById("kept-window-empty")?.remove();
+      return openOwnPage(id, size, (win, into) => {
         win.document.title = titles.get(id) ?? win.document.title;
-        // Which part the window holds: its styles (app.css) and the name a screen reader reads.
-        into.dataset.part = id;
+        // The name a screen reader reads.
         into.setAttribute("aria-label", win.document.title);
         // The part learns its window before its box moves there: a frame inside it loads again
         // in that window and speaks to it at once (StudentPreview listens there).
@@ -166,27 +191,14 @@ export function KeepProvider({ children }: { children: ReactNode }) {
         move(boxFor(id), into);
         win.addEventListener("pagehide", () => bringBack(id, win));
         const closing = setInterval(() => { if (win.closed || opened.get(id) !== win) { clearInterval(closing); bringBack(id, win); } }, 500);
-      };
-      const waiting = setInterval(settle, 100);
-      win.addEventListener("load", settle);
-      settle();
-      return true;
+      });
     };
     return { keeper, windows: { open, bringBack: (id: string) => bringBack(id) } };
   }, []);
 
-  // The windows dress as this page does: its stylesheets (Vite adds and changes them while
-  // developing) and its theme. They close with it.
   useLayoutEffect(() => {
     const wins = Object.values(away);
-    if (!wins.length) return;
-    const redress = () => wins.forEach((w) => { if (!w.closed) dress(w.document); });
-    const watch = new MutationObserver(redress);
-    watch.observe(document.head, { childList: true, subtree: true, characterData: true });
-    watch.observe(document.documentElement, { attributes: true });
-    const closeAll = () => wins.forEach((w) => w.close());
-    window.addEventListener("pagehide", closeAll);
-    return () => { watch.disconnect(); window.removeEventListener("pagehide", closeAll); };
+    return wins.length ? keepDressed(wins) : undefined;
   }, [away]);
 
   const windowsValue = useMemo<KeptWindows>(() => ({ away, ...windows }), [away, windows]);

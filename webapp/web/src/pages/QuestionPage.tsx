@@ -33,7 +33,7 @@ import { forgetBankWork } from "../work/workData";
 import { ReviewBadge } from "../components/ReviewBadge";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, ApiError, type DescriptionCheckAsk, type Prepared, type Version } from "../api";
+import { api, ApiError, type DescriptionCheckAsk, type Prepared, type Version, workApi } from "../api";
 import { categoryOf, draftHref, editHref, fallbackTitle, planHref, versionWords, questionHref, recallVersions, rememberVersions,
   shortDate, useBankQuestions, useBanks } from "../bankData";
 import { NextSteps } from "../components/NextSteps";
@@ -50,6 +50,7 @@ import { hrefFor, pageById, type RoadMade, nameThisAddress } from "../shell/page
 import { AddToBank } from "../work/AddToBank";
 import { addWaits, useDraftAtWork } from "../work/draftAtWork";
 import { ImproveButton } from "../work/Improve";
+import { ReadyChip, useReadyToAdd } from "../work/readyToAdd";
 import { DescriptionCheck, descriptionChecksOf } from "../work/DescriptionCheck";
 import { VersionChangesDialog } from "../work/VersionChanges";
 import { SharingToggle } from "../work/sharing";
@@ -232,6 +233,9 @@ export function QuestionPage() {
       (e) => toast(e instanceof ApiError ? e.detail : String(e), false),
     );
   };
+  // Add to bank's check, made while the draft is being read.
+  const ready = useReadyToAdd(view === "draft" && draftBranch && shown && prepared.prepared && !addWaits(atWork) ? `${bank}|${draftBranch}|${shown.commit}` : "",
+    () => workApi.draftReady(bank, draftBranch!).then((r) => (r.unreachable || !r.checked ? null : !r.failing)), 1200);
   const steps = added ? (
     <NextSteps page="question" state={addedSet.length ? "added_set" : "added"} vars={{ name: title, count: `${addedSet.length} questions` }} params={{ bank, path }}
       on={{ edit, back_to_origin: (arrived as { added?: number } | null)?.added ? false : undefined,   // Write another is the same page
@@ -283,6 +287,7 @@ export function QuestionPage() {
                 <div className="row-s">
                   {/* Beside a draft on screen, the bank's version is the other one: "In your bank" and "not in your bank yet" stood side by side. */}
                   {count ? <Badge tone={view === "draft" ? "" : "success"}>{view === "draft" ? `Your bank keeps v${count} until you add this` : `In your bank · v${count}`}</Badge> : null}
+                  {view === "draft" ? <ReadyChip ready={ready} failing={set.length ? "STACK's check fails for some of them" : "STACK's check fails: Add to bank says why"} /> : null}
                   {/* Said as a place, on the same line: under the tags, bare, it read as one more of them (2026-12-30). */}
                   {item ? <span className="muted small">{item.category ? `in ${item.category}` : categoryOf(item)}</span> : null}
                   {/* Whether the bank's current version was reviewed (#28). */}

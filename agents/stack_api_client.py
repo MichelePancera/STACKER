@@ -48,7 +48,7 @@ from typing import Optional
 from dotenv import load_dotenv
 import requests
 
-from agents import moodle_refuses
+from agents import checked_already, moodle_refuses
 from agents.moodle_import_defaults import explicit_specificfeedback
 from agents.display_check import display_problems, split_display_problems
 from agents.syntax_hint_check import hint_problems, hinted_inputs, latex_hint_problems, xml_submitting_hints
@@ -825,6 +825,12 @@ class StackApiClient:
         return error is None
 
     def check_question(self, xml: str) -> StackApiCheckResult:
+        """_check_question's answer; a question that passes is remembered, so Add to bank needn't check it again."""
+        result = self._check_question(xml)
+        checked_already.remember(xml, result)
+        return result
+
+    def _check_question(self, xml: str) -> StackApiCheckResult:
         """
         Run both checks on a draft and summarize the result. Stops after
         /render if that already fails — no point running tests against a

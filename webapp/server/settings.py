@@ -59,6 +59,7 @@ from pydantic import BaseModel
 
 from agents import (agent_registry, agent_settings, batch, community_banks, computer_banks, local_github, model_registry,
                     moodle_sites, open_bank, pipelines, question_banks, reporting, web_access)
+from agents import live_prices
 from agents.question_banks import BankInfo
 from agents.app_name import APP_NAME
 from agents.pipeline_usage_log import spent_by_day
@@ -782,6 +783,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
         state, detail = settings.key_checker(body.provider, key)
         if state == "works":
             settings.key_store.save(spec["env"], key)
+            live_prices.key_changed()
         return {"state": state, "detail": detail}
 
     @router.post("/keys/{provider}/test")
@@ -796,6 +798,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
     @router.delete("/keys/{provider}")
     def delete_key(provider: str, allowed=Depends(write)):
         settings.key_store.delete(provider_spec(provider)["env"])
+        live_prices.key_changed()
         return {"deleted": True}
 
     # --- GitHub ---
@@ -1116,6 +1119,7 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
     # --- The assistants ---
 
     def assistants_view() -> dict:
+        live_prices.keep_fresh()
         recommended = agent_settings.recommended_for_keys(os.environ)
         chosen = settings.assistants()
         rows = []
@@ -1131,7 +1135,9 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
                          "off_means": info.off_means,
                          "efforts": list(spec.effort_levels) if spec else [],
                          "recommended": {"model": recommended[agent].model, "effort": recommended[agent].effort}})
-        return {"agents": rows, "models": model_list.choices(), "author_enabled": enabled.get("author", True),
+        return {"agents": rows, "models": model_list.choices(), "prices_checked": live_prices.checked_on(),
+                "typical": model_list.typical({row["agent"]: row["model"] for row in rows}), "suggested": model_list.suggested(os.environ),
+                "author_enabled": enabled.get("author", True),
                 "cache_ttl": chosen.get("cache_ttl") or agent_settings.DEFAULT_CACHE_TTL,
                 "cache_ttls": list(agent_settings.CACHE_TTLS)}
 
@@ -1171,7 +1177,14 @@ def settings_routes(guard: Callable, settings: DesktopSettings) -> APIRouter:
 
     @router.put("/model")
     def one_model(body: ModelBody, request: Request, allowed=Depends(write)):
-        """Every assistant on one model, from its next answer: kept as Settings keeps it, and on the conversations open now."""
+        """Every assistant on one model, or each on the one recommended for it, from its next answer: kept as Settings keeps it,
+        and on the conversations open now."""
+        if body.model == model_list.RECOMMENDED:
+            settings.save_assistants({k: v for k, v in settings.assistants().items() if k != "agents"})
+            for session in request.app.state.host.open_sessions():
+                for name, choice in agent_settings.recommended_for_keys(os.environ).items():
+                    session.settings.set_model(name, choice.model)
+            return assistants_view()
         if body.model not in agent_settings.AVAILABLE_MODELS:
             raise HTTPException(422, f"There's no model called {body.model!r}.")
         levels, before = model_registry.spec(body.model).effort_levels, settings.assistants()

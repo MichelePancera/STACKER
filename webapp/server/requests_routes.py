@@ -403,6 +403,27 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             pass
         return started
 
+    def draft_texts(bank, branch: str, paths: list) -> dict:
+        """{path: XML} of a draft's questions, in one download (it was one for each question)."""
+        question_bank._run(["git", "fetch", "origin", branch], cwd=bank.path)
+        return {path: question_bank.read_question_file_at_commit(f"origin/{branch}", path, bank_root=bank.path, layout=bank.layout)
+                for path in paths}
+
+    @router.post("/api/banks/{bank_name}/drafts/ready")
+    def draft_ready(bank_name: str, body: DraftMergeBody, request: Request, allowed=Depends(guard("bank.write", "bank"))):
+        """Add to bank's check of a draft's questions, made while the person is still looking at it: nothing is written, and Add to
+        bank then finds it done (Michele, 2026-12-31). `failing`: how many wouldn't go in as they are."""
+        bank = resolve_bank(bank_name)
+        paths = sorted(path for path, branches in browser_for(request, allowed.workspace).open_session_branches(bank.name).items()
+                       if body.branch in branches)
+        try:
+            texts = [xml for xml in draft_texts(bank, body.branch, paths).values() if xml.strip() and new_question.has_question_text(xml)]
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(422, f"The draft couldn't be read: {exc}") from exc
+        checks = question_bank.at_once(check_question, texts)
+        return {"checked": len(checks), "unreachable": any(c["unreachable"] for c in checks),
+                "failing": sum(1 for c in checks if not c["passed"] or c.get("failing_tests"))}
+
     @router.post("/api/banks/{bank_name}/drafts/merge")
     def merge_draft(bank_name: str, body: DraftMergeBody, request: Request,
                     allowed=Depends(guard("bank.write", "bank"))):
@@ -448,12 +469,8 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
             raise HTTPException(422, "This draft has no question or quiz written yet; nothing to add yet. "
                                      "Nothing was changed.")
         from agents.preview_service import question_title
-        texts = {}    # one download of the draft, whatever it holds (it was one for each question)
         try:
-            question_bank._run(["git", "fetch", "origin", body.branch], cwd=bank.path)
-            for path in paths if "questions" in holds else []:
-                texts[path] = question_bank.read_question_file_at_commit(f"origin/{body.branch}", path, bank_root=bank.path,
-                                                                         layout=bank.layout)
+            texts = draft_texts(bank, body.branch, paths if "questions" in holds else [])
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(422, f"The draft couldn't be read: {exc} Nothing was changed.") from exc
         # STACK checks them side by side; what it says is read in order below.

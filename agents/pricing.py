@@ -69,7 +69,7 @@ PRICE_PER_MILLION_TOKENS = {
     "claude-haiku-5-5": (0.10, 0.50),   # prompts up to 100K tokens; above, see LONG_PROMPT_PRICES
     "claude-haiku-4-5": (1.00, 5.00),
     "claude-haiku-4-5-20251001": (1.00, 5.00),  # exact dated model ID the API expects/echoes back
-    "deepseek-v4-pro": (1.74, 3.48),    # standard list rate; launch promo ended 2026-05-31
+    "deepseek-v4-pro": (1.32, 3.96),    # its own price page, 2026-12-31, the peak rate; off-peak hours cost half
     "grok-4.7": (2.00, 6.00),           # docs.grok.com, 2026-12-30: 4.6's prices, both tiers
     "grok-4.6": (2.00, 6.00),           # xAI's below-200K rate (see module docstring re the 200K tier)
     "grok-4.20-0309-non-reasoning": (1.25, 2.50),  # docs.x.ai/docs/models, 2026-10-08, below-200K rate
@@ -251,7 +251,7 @@ CACHE_READ_MULTIPLIER_BY_MODEL = {
 # vendor's own: DeepSeek's hit rate is roughly 1/100th of its miss rate
 # (which is why its automatic caching is nearly free), xAI's is 1/4th.
 DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION = {
-    "deepseek-v4-pro": 0.0174,
+    "deepseek-v4-pro": 0.044,   # peak, as its prices above
     "grok-4.7": 0.50,
     "gemini-4-carbon": 0.20,
     "gemini-helium": 0.075,
@@ -279,6 +279,27 @@ DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION = {
     "minimax-m3.1-flash": 0.015,
     "mimo-v2.6-flash": 0.0037,
 }
+
+# Today's prices, read from the makers' public lists (agents/live_prices.py): {model: {"price": [read, written], "cached": a
+# million cached tokens or None, "long": [threshold, [read, written]] or None}}. Empty until read, and in the tests; a model
+# that isn't here costs what the tables above say.
+LIVE: dict = {}
+
+
+def price_of(model: str) -> tuple:
+    """(read, written) in dollars per million tokens: today's when known, else this file's."""
+    live = LIVE.get(model)
+    return tuple(live["price"]) if live else PRICE_PER_MILLION_TOKENS[model]
+
+
+def _long_price(model: str):
+    """(threshold, (read, written)) for a long prompt, or None: today's list when it was read, else this file's."""
+    live = LIVE.get(model)
+    if live and live.get("long"):
+        return live["long"][0], tuple(live["long"][1])
+    if live and tuple(live["price"]) != PRICE_PER_MILLION_TOKENS[model]:
+        return None   # the table's tier belongs to a price that is no longer true
+    return LONG_PROMPT_PRICES.get(model)
 
 
 def estimate_cost_usd(
@@ -321,9 +342,9 @@ def estimate_cost_usd(
             f"Add it to CACHE_STYLE_BY_MODEL in agents/pricing.py."
         )
 
-    input_price, output_price = PRICE_PER_MILLION_TOKENS[model]
-    if model in LONG_PROMPT_PRICES:
-        threshold, long_prices = LONG_PROMPT_PRICES[model]
+    input_price, output_price = price_of(model)
+    if _long_price(model):
+        threshold, long_prices = _long_price(model)
         if input_tokens + cache_creation_input_tokens + cache_read_input_tokens > threshold:
             input_price, output_price = long_prices
     regular_input_price = input_price
@@ -347,7 +368,12 @@ def response_cost_usd(response) -> float:
     2026-10-01 each of five call sites passed the six numbers by hand, and
     one of them (agents/usage_log.py) had quietly never passed cache_ttl, so
     it priced every 1-hour cache write at the 5-minute rate.
+
+    When the provider said what it charged (OpenRouter does), that is the cost: no estimate is better.
     """
+    charged = getattr(response, "charged_usd", None)
+    if charged is not None:
+        return charged
     return estimate_cost_usd(
         response.model, response.input_tokens, response.output_tokens,
         response.cache_creation_input_tokens, response.cache_read_input_tokens,
@@ -413,4 +439,6 @@ def _cache_cost_usd(
             f"Add it to DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION in agents/pricing.py."
         )
     hit_price = DEEPSEEK_CACHE_HIT_PRICE_PER_MILLION[model]
+    if model in LIVE:   # with no cached price in the list, a cached token costs as any other
+        hit_price = LIVE[model]["cached"] if LIVE[model]["cached"] is not None else input_price
     return (cache_read_input_tokens / 1_000_000) * hit_price

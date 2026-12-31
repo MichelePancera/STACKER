@@ -284,6 +284,11 @@ def no_real_question_banks_config(monkeypatch, tmp_path):
     # The newer-version check (webapp/server/update_check.py, #57): "" never asks the Releases page, so no test
     # reaches the network through the top bar or Settings; its own tests pass a fake page.
     monkeypatch.setenv("STACKER_RELEASES_URL", "")
+    # Nor the makers' lists of models and prices (agents/live_prices.py), and no check of a question is remembered from another test.
+    monkeypatch.setenv("STACKER_MODEL_LISTS", "off")
+    from agents import checked_already, pricing
+    checked_already.forget()
+    pricing.LIVE.clear()
 
 
 # Every variable that holds an AI key (agents/model_registry.py's api_key_env names).

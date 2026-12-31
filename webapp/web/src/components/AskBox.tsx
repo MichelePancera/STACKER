@@ -16,10 +16,14 @@ import { Link } from "react-router";
 import type { QuestionItem } from "../api";
 import { AttachButton, AttachmentList, pasteAndDrop, useAttachments } from "../chat/attachments";
 import { EmptyAccount } from "../chat/aiParts";
-import { useCompose } from "../chat/chatWindow";
+import { useThisIsTheAskBox } from "../chat/askBoxShown";
+import { Monogram, NAMES } from "../chat/ChatPanel";
+import { talkingTo, type Who } from "../chat/transcript";
+import { useChatWindow, useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { hrefFor } from "../shell/pages";
 import { ANALYZE, LIGHTNING, ModePicker, PlanFirst, useMode, usePlanFirst } from "./Modes";
+import { ModelLine } from "./ModelChoice";
 import { AnalyzeChoice } from "../work/Analyze";
 import { Button } from "./ui";
 
@@ -30,10 +34,45 @@ const EXAMPLES = [
   ["what is missing here", "What is in this bank, and what is missing?"],
 ];
 
+/*
+ * The box and the chat beside the pages are one conversation with one assistant, the Guide, and now say so: with the chat open the
+ * box steps aside, without it the chat's rail does (Michele, 2026-12-31: "it isn't clear what the difference is between the two").
+ * With another assistant in the chat (a Planner, a batch's Coordinator) the box stays: what is asked in it goes in a new chat.
+ */
 export function AskBox({ bank }: { bank: string }) {
+  const chat = useChat();
+  const away = !!useChatWindow();
+  const compose = useCompose();
+  if (!otherAtWork(chat) && (away || (chat.panelOpen && !chat.railed))) {
+    return (
+      <section className="ask-box ask-box--aside card" aria-label="What would you like to do?">
+        <p className="row-s"><Monogram who="concierge" /><span>{away ? "The Guide is in its own window: say there what you would like to do." : "The Guide is open on the right: say there what you would like to do."}</span></p>
+        <Button kind="primary" size="sm" icon="chat" onClick={() => compose("its conversation")}>Write to the Guide</Button>
+      </section>
+    );
+  }
+  return <AskCard bank={bank} />;
+}
+
+/* The assistant the chat is with, when it is at work and isn't the Guide. */
+function otherAtWork(chat: ReturnType<typeof useChat>): Who | null {
+  const who = chat.live ? talkingTo(chat.sitting?.state ?? null) : "concierge";
+  return who === "concierge" ? null : who;
+}
+
+function AskCard({ bank }: { bank: string }) {
+  useThisIsTheAskBox();
+  const chat = useChat();
+  const compose = useCompose();
+  const other = otherAtWork(chat);
   return (
     <section className="ask-box card" aria-label="What would you like to do?">
-      <h2 className="t-h2">What would you like to do?</h2>
+      <div className="spread">
+        <div className="row-s"><Monogram who="concierge" /><h2 className="t-h2">What would you like to do?</h2></div>
+        {chat.conversation?.sittings.length && !other ? <Button kind="quiet" size="sm" icon="chat" onClick={() => compose("its conversation")}>Your last conversation</Button> : null}
+      </div>
+      <p className="small muted">{other ? `The Guide does it, in a new chat. The ${NAMES[other]} goes on with what it is doing: find it in the bar at the top.`
+        : "The Guide does it, or starts who does. On every other page it is at the right edge: Ask the Guide."}</p>
       <Ask bank={bank} />
     </section>
   );
@@ -75,8 +114,7 @@ function Ask({ bank }: { bank: string }) {
     if ((!said && !attached) || sending || attachments.reading) return;
     // A conversation another assistant is in (a Planner's, a batch's) goes on by itself, in the top
     // bar's list: a new wish typed here is never read as an answer to it.
-    const talkingTo = chat.sitting?.state?.talking_to;
-    if (chat.live && talkingTo && talkingTo !== "concierge") chat.startNew();
+    if (otherAtWork(chat)) chat.startNew();
     setSending(true);
     const refused = await chat.send(plans && planFirst ? `${said}\n\n${PLAN_WORDS}`.trim() : said, attachments.images, attachments.materials);
     setSending(false);
@@ -99,6 +137,7 @@ function Ask({ bank }: { bank: string }) {
         <Button kind="primary" loading={sending} disabled={(!text.trim() && !attached) || attachments.reading} onClick={() => { void ask(); }}>Ask</Button>
       </div>
       <ModePicker without={ANALYZE} />
+      <ModelLine mode={mode} />
       {plans ? <PlanFirst on={planFirst} onChange={setPlanFirst} /> : null}
       <AttachmentList attachments={attachments} />
       <div className="ask-box__examples small">

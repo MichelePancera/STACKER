@@ -64,7 +64,7 @@ Signed in, it shows your GitHub name, and **Sign out on this computer** (git and
 
 ### Display
 
-**Theme**: **System**, **Light** or **Dark**. **Text size**: **Normal**, **Large** or **Larger**, for the whole app. **Enter in the chat**: **Sends** or **New line**; Ctrl+Enter always sends. **A question opens in**: **All the fields** or **Just the words**, when you [edit it by hand](editor.md).
+**Theme**: **System**, **Light** or **Dark**. **Text size**: **Normal**, **Large** or **Larger**, for the whole app. **Enter in the chat**: **Sends** or **New line**; Ctrl+Enter always sends. **A question opens with**: **Every STACK field** or **Text and answers**, when you [edit it by hand](editor.md).
 
 ### Language
 

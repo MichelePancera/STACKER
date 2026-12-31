@@ -51,6 +51,7 @@ import { nameFromPath, talkingTo } from "../chat/transcript";
 import { useCompose } from "../chat/chatWindow";
 import { useChat, useScreen } from "../chat/useChat";
 import { FromDocument } from "../components/FromDocument";
+import { ModelLine } from "../components/ModelChoice";
 import { ANALYZE, LIGHTNING, ModePicker, PlanFirst, useMode, usePlanFirst } from "../components/Modes";
 import { NextSteps } from "../components/NextSteps";
 import { BackLink, Button, ErrorCard } from "../components/ui";
@@ -274,6 +275,7 @@ export function NewQuestionPage() {
           <div className="field">
             <span className="label" aria-hidden="true">How should it work?</span>
             <ModePicker without={ANALYZE} />
+            <ModelLine mode={mode} />
             {atOnce || road === "several" ? null : (
               <PlanFirst on={planFirst} onChange={setPlanFirst} />
             )}

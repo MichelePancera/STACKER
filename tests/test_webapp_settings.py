@@ -1068,6 +1068,12 @@ def test_one_model_for_every_assistant_reaches_the_conversations_open_now(client
     assert {open_now.settings.get(name).model for name in AGENT_NAMES} == {"claude-haiku-5-5"}
     assert "claude-haiku-5-5" in json.dumps(kept)
     assert client.put("/api/settings/model", json={"model": "no-such-model"}).status_code == 422
+    # Back to the recommended ones, each assistant on its own (the dialog's first choice, 2026-12-31).
+    back = client.put("/api/settings/model", json={"model": "recommended"}).json()
+    assert all(row["model"] == row["recommended"]["model"] for row in back["agents"])
+    for row in back["agents"]:
+        assert open_now.settings.get(row["agent"]).model == row["model"]
+    assert back["suggested"][0]["id"] == "recommended" and "typical" in back and "prices_checked" in back
 
 
 def test_the_top_bar_s_spending_reads_only_what_is_new(client, tmp_path, monkeypatch):

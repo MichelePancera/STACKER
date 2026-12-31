@@ -44,6 +44,12 @@
     "sharing": "A question goes to the open bank, STACKER's community bank, only as a community question. You choose that at Add to bank, where Private is picked, or later on the question's page. In a bank set to “Always community”, Add to bank shares without asking. A community question's new versions go there too, unless you make it private. Making a question private again doesn't remove a copy already in the open bank.",
     "docs": "Documentation",
     "report": "Report a problem",
+    "stack": {
+      "title": "Have you written STACK questions before?",
+      "yes": "Yes", "yes_says": "Questions open with every field, as in Moodle: variables, response trees, tests.",
+      "no": "No, or only a little", "no_says": "Questions open with their text, the right answer and the feedback. The rest is one click away.",
+      "later": "You can change this in Settings, under Display."
+    },
     "first": {
       "title": "What do you want to do?",
       "one": "Make a question", "one_says": "Describe it and the AI writes and tests it, or write it yourself.",

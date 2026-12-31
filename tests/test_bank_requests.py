@@ -736,3 +736,23 @@ def test_a_batchs_plan_is_written_edited_and_approved_from_its_page(standin):
     assert standin.client.post(f"{base}/coordination", json={"on": False}).json()["auto_coordinate"] is False
     refused = standin.client.post(f"{base}/sources", json={"materials": ["nowhere.pdf"]})
     assert refused.status_code == 422 and "no material called" in refused.json()["detail"]
+
+
+def test_a_draft_is_checked_while_it_is_looked_at_and_not_again_when_added(standin, monkeypatch):
+    """Michele, 2026-12-31: "why doesn't the check happen before, in the background?" """
+    from agents import checked_already
+    checked_already.forget()
+    real, checks = editor_store.StackApiClient, []
+
+    def counting():
+        return SimpleNamespace(check_question=lambda xml: checks.append(xml) or real().check_question(xml))
+    client = standin.client
+    path, branch = _draft_on_sum_of_two_integers(client, text="Work out the sum")
+    checked_already.forget()
+    monkeypatch.setattr(editor_store, "StackApiClient", counting)
+    assert client.post(f"{BANK}/drafts/ready", json={"branch": branch}).json() == {"checked": 1, "unreachable": False, "failing": 0}
+    assert len(checks) == 1
+    assert [d["branch"] for d in client.get(f"{BANK}/drafts").json()["drafts"]] == [branch], "still a draft"
+    assert client.post(f"{BANK}/drafts/merge", json={"branch": branch}).status_code == 200
+    assert len(checks) == 1
+    assert "Work out the sum" in _git(["show", f"main:questions/{path}"], standin.origin)

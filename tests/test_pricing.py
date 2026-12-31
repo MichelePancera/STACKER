@@ -143,7 +143,7 @@ def test_automatic_caching_has_no_separate_cache_write_cost(model):
 def test_deepseek_output_is_priced_at_its_own_rate():
     """A plain (uncached) DeepSeek call still prices input and output at its list rate."""
     cost = estimate_cost_usd("deepseek-v4-pro", input_tokens=1_000_000, output_tokens=1_000_000)
-    assert cost == pytest.approx(1.74 + 3.48)
+    assert cost == pytest.approx(1.32 + 3.96)
 
 
 def test_grok_rates_match_xais_published_below_200k_pricing():

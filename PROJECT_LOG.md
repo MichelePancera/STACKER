@@ -22,6 +22,33 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-31: the price where it is a price, one chat, and a check done before it is asked for
+
+Michele tried the app as a newcomer would and wrote down what they met. What each point became, and what else was considered:
+
+- *"The first thing I see is a cost, with 3 models beside it."* The top bar says nothing of money until the conversation has cost some ("2¢ so far"). The model
+  stands where a question is started: "About 17¢ a question, with Claude Sonnet 5.6 and Claude Haiku 5.5. Change", then three choices (Recommended, Cheapest,
+  Strongest) with a question's cost on each, and the forty models one click behind. The figures are the medians of the tokens our testers' questions
+  took (52 with Quick, 25 with Careful, 3 with Small steps), at today's prices. Considered: a clearer chip in the same place (still the first thing seen), and the cost only in
+  Settings (then nobody knows what a question costs before they pay for it).
+- *"I want to be sure the models are there and the costs up to date."* A dozen of OpenRouter's prices had moved under our table in two months. Once a day the app now
+  reads the lists the providers publish, for free, calling no model: prices from OpenRouter's (it carries the makers' own unchanged), and from each provider whose key is
+  saved, which models are still there; one that is gone leaves the list. What OpenRouter says an answer cost is the cost we show. The table stays, for a computer with no network.
+  OpenAI's three can't be verified without a key of theirs. Considered: a scheduled job that edits the table, which an installed copy would only get with a new version.
+- *"Two chats, and I don't know which is which."* They were always one, with the Guide. Now they look it: the same name and mark on both, the chat's rail says "Ask the Guide", the rail goes
+  while the Overview's box is there and the box makes room while the chat is open. The top bar's Chat button is gone: a third way to the same place. Considered: no box on the
+  Overview; it is the one thing a newcomer understands at once.
+- *"Just the words confuses."* The two buttons on the form are gone. The first start asks "Have you written STACK questions before?", Settings › Display keeps the answer, and a quiet "Show all the
+  fields" stays on the short form.
+- *Windows of their own.* The form can be moved out too, like the preview and the chat; the three have the same tinted button at the same corner, and a line says so once.
+  What stood around them (a badge that said again what the head says, a role line, Download for Moodle in the row) went away or behind the dots.
+- *"Add to bank is the main thing when a question is ready"*, *"why can't I improve before?"*: it is the big button at the right end, Improve beside it.
+- *"It already said STACK accepts it, and then it checks again."* The first said only that STACK could show the question; the second ran its tests. Two things under one name. Now: "Runs in STACK", then
+  the whole check runs by itself while the person reads, then "Checked, ready to add", and Add to bank uses that check: a question that hasn't changed by a character is never checked twice.
+  Pressed before the end, it waits for that same check. Considered: dropping the second check, which is the one that finds a wrong mark.
+- *A full bar while the work goes on.* The bar is full only when the question can be changed; until then it stays short of the end, moving, and says what is left.
+- The violet is a little softer.
+
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 
 Michele, after round 56: do what the suspicious expert (T36) asked; shorter waits if easy, else something that shows the work moving; "trust is important".

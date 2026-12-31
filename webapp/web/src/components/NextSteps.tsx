@@ -42,6 +42,8 @@ export interface NextStepsProps {
   /* The address parts a link step is built from (bank, path, number, quiz...). */
   params?: Params;
   on?: Partial<Record<string, StepGiven>>;
+  /* The filled step at the end of the row, at the page's right edge (the editor's head). */
+  primaryLast?: boolean;
 }
 
 function btnClass(filled: boolean, small: boolean): string {
@@ -75,7 +77,7 @@ function Inner({ icon, children }: { icon?: string; children: ReactNode }) {
   return <>{icon ? <Icon name={icon} /> : null}<span>{children}</span></>;
 }
 
-export function NextSteps({ page, state, vars = {}, params = {}, on = {} }: NextStepsProps) {
+export function NextSteps({ page, state, vars = {}, params = {}, on = {}, primaryLast }: NextStepsProps) {
   const from = useCameFrom();
   const navigate = useNavigate();
   const found = nextState(page, state);
@@ -123,7 +125,8 @@ export function NextSteps({ page, state, vars = {}, params = {}, on = {} }: Next
     if (isValidElement(given)) {
       // A piece of its own (AddToBank, MoodleDownload): told whether it is the filled one, and its size.
       stepsFor(id, (filled) => (typeof given.type === "string" ? given
-        : cloneElement(given as ReactElement<{ kind?: string; size?: string }>, { kind: filled ? "primary" : "secondary", size: small ? "sm" : undefined })));
+        : cloneElement(given as ReactElement<{ kind?: string; size?: string }>, { kind: filled ? "primary" : "secondary",
+          size: small && !(filled && id === "add_to_bank") ? "sm" : undefined })));
       continue;
     }
     if (typeof given === "string") {
@@ -151,8 +154,9 @@ export function NextSteps({ page, state, vars = {}, params = {}, on = {} }: Next
   }
 
   const say = found.say ? fillWords(found.say, vars) : "";
+  const shown = primaryLast ? [...steps.slice(1), ...steps.slice(0, 1)] : steps;
   const buttons = steps.length
-    ? <div className="btn-group">{steps.map((s, i) => <span className="next-step" key={s.id}>{s.draw(!!found.primary && i === 0)}</span>)}</div>
+    ? <div className="btn-group">{shown.map((s) => <span className="next-step" key={s.id}>{s.draw(!!found.primary && s === steps[0])}</span>)}</div>
     : null;
   if (found.ends) {
     const tone = found.tone ?? "done";

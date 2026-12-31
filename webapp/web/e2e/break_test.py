@@ -94,7 +94,6 @@ def main() -> int:
                     closed.first.click()
                 page.get_by_role("link", name=path, exact=True).click()
                 page.get_by_role("link", name="Edit", exact=True).first.click()
-                page.get_by_role("radio", name="All the fields").click()
                 text = page.get_by_role("textbox", name="Question text", exact=True)
                 expect(text).to_be_visible(timeout=30_000)
                 return page, text
@@ -312,7 +311,7 @@ def main() -> int:
                 page.goto(f"{BANK}/questions")
                 box = page.get_by_role("textbox", name=re.compile("^Message to"))
                 if not box.count():
-                    page.get_by_role("banner").get_by_role("button", name="Chat").click()
+                    page.locator(".chat-rail").click()
                 box.fill("A long wish, half written")
                 page.wait_for_timeout(900)
                 page.reload()

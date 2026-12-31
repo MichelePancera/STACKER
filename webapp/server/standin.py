@@ -912,6 +912,7 @@ def _isolate(folder: str, banks: list):
     sessions.DEFAULT_LOG_PATH = os.path.join(folder, "logs", "progress_log.jsonl")
     moodle_export.EXPORT_DIR = os.path.join(folder, "moodle_exports")
     # Private materials (agents/materials.py) in the stand-in's folder, gone when it stops.
+    os.environ["STACKER_MODEL_LISTS"] = "off"   # the makers' lists are never asked from here
     os.environ["MATERIALS_DIR"] = os.path.join(folder, "materials")
     # The person's own rules (agents/rules.py), likewise.
     os.environ["MY_RULES_FILE"] = os.path.join(folder, "my_rules.md")

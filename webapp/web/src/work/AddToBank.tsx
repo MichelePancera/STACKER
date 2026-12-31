@@ -265,7 +265,7 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
             {others.length ? <p>{peopleWords(others)}</p> : null}
             {warning ? <div>{warning}</div> : null}
             {share ? <SharingChoice value={shareChoice} onChange={setPicked} bank={share.bank} /> : null}
-            <p className="muted small">STACK checks it first; if the check doesn't pass, nothing changes. You can go on working meanwhile.</p>
+            <p className="muted small">If STACK's check doesn't pass, nothing changes. You can go on working meanwhile.</p>
           </div>
         </Dialog>
       ) : null}

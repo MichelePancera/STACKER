@@ -398,6 +398,7 @@ def main() -> int:
             # from ? ---
             def overview():
                 first = page.get_by_role("dialog", name="What do you want to do?")
+                knows = page.get_by_role("dialog", name="Have you written STACK questions before?")
                 dialog = page.get_by_role("dialog", name="About STACKER")
                 page.goto(base + "/setup/start")
                 expect(page.locator("main")).to_be_visible()
@@ -405,6 +406,14 @@ def main() -> int:
                 expect(first).to_have_count(0)   # never over Setup (issue #7)
                 page.evaluate("localStorage.setItem('last-bank', 'Stand-in bank')")   # "/" pinned to the first bank
                 page.goto(base + "/")
+                # Before anything else, once: whether they know STACK, which decides the form questions open in (Michele, 2026-12-31).
+                expect(knows.get_by_role("button", name=re.compile("^No, or only a little"))).to_be_visible()
+                run.shot("first-open-stack")
+                knows.get_by_role("button", name=re.compile("^No, or only a little")).click()
+                expect(knows).to_have_count(0)
+                assert page.evaluate("localStorage.getItem('stack-authoring.editor-form')") == "words"
+                # The chat's rail isn't beside the box, which is the same chat; on every other page it is.
+                expect(page.locator(".chat-rail")).to_have_count(0)
                 # The Overview's own box asks it (2026-12-28): no window over it, also the first time.
                 expect(page.get_by_role("region", name="What would you like to do?")).to_be_visible()
                 page.wait_for_timeout(800)
@@ -435,6 +444,9 @@ def main() -> int:
                 page.reload()
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
                 expect(first).to_have_count(0)   # once only
+                expect(knows).to_have_count(0)
+                expect(page.locator(".chat-rail")).to_contain_text("Ask the Guide")
+                page.evaluate("localStorage.setItem('stack-authoring.editor-form', 'fields')")   # the other checks: the whole form
                 page.get_by_role("button", name="About STACKER").click()
                 expect(dialog).to_be_visible()
                 page.keyboard.press("Escape")
@@ -596,7 +608,9 @@ def main() -> int:
                 expect(dock.locator(".msg--you .chip--file")).to_have_text("sheet.md", timeout=15_000)
                 expect(dock).not_to_contain_text("read_material")
                 expect(dock).to_contain_text("What is in this bank, and what is missing?", timeout=15_000)
-                expect(box.get_by_role("textbox")).to_have_value("")
+                # One chat: the box steps aside for the panel, which is the same conversation.
+                expect(box.get_by_role("textbox")).to_have_count(0)
+                expect(box).to_contain_text("The Guide is open on the right")
                 run.shot("ask-box")
                 # A Guide that only waits for the next message, its panel in sight: no pill over the page.
                 expect(dock).to_contain_text("Waiting for you", timeout=30_000)
@@ -907,7 +921,7 @@ def main() -> int:
 
             # --- A question on a bank Moodle uses: the road, and its note shown once ---
             def road():
-                page.evaluate("localStorage.clear(); localStorage.setItem('overview-seen', '1')")
+                page.evaluate("localStorage.clear(); localStorage.setItem('overview-seen', '1'); localStorage.setItem('stack-authoring.editor-form', 'fields')")
                 pick("Area of a square")
                 expect(page.get_by_role("list", name="Where this question is")).to_contain_text("In your bank")
                 expect(page.get_by_role("list", name="Where this question is")).to_contain_text("In Moodle")
@@ -1295,6 +1309,51 @@ def main() -> int:
                 assert win.is_closed(), "Back into the app left the window open"
             run.check("editor: the preview in its own window follows the edits, and comes back", editor_preview_in_own_window)
 
+            def editor_form_in_own_window():
+                """The form in a window of its own (Michele, 2026-12-31): typed there, the page and the preview follow; Ctrl+S there; back."""
+                expect(page.get_by_text("moves the form, the preview or the chat out of this one")).to_have_count(0)   # said once: Own window was used above
+                with page.expect_popup() as opened:
+                    page.get_by_role("button", name="open the form in its own window").click()
+                win = opened.value
+                text = win.get_by_role("textbox", name="Question text", exact=True)
+                expect(text).to_be_visible(timeout=15_000)
+                expect(page.get_by_text("The form is in its own window.")).to_be_visible()
+                expect(page.get_by_role("textbox", name="Question text", exact=True)).to_have_count(0)
+                was = text.input_value()
+                text.press("Control+End")
+                text.press_sequentially(" Typed there.")
+                assert text.input_value() == was + " Typed there.", "a key was lost in the form's window"
+                expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Typed there.", timeout=20_000)
+                run.shot("editor-form-own-window-page")
+                if shots:
+                    win.screenshot(path=str(shots / "editor-form-own-window.png"))
+                text.fill(was)
+                win.get_by_role("button", name="Back into the app").click()
+                expect(page.get_by_role("textbox", name="Question text", exact=True)).to_have_value(was, timeout=15_000)
+                expect(page.get_by_text("The form is in its own window.")).to_have_count(0)
+            run.check("editor: the form in its own window, typed there, and back", editor_form_in_own_window)
+
+            def editor_checked_ahead():
+                """Add to bank's check made before the press, and Improve beside it (Michele, 2026-12-31)."""
+                asked = []
+                page.on("request", lambda r: asked.append(r.url) if r.url.endswith("/edits/ready") else None)
+                text = page.get_by_role("textbox", name="Question text", exact=True)
+                text.fill(text.input_value() + "<!-- once more -->")
+                text.press("Tab")
+                expect(page.get_by_text("Checked, ready to add")).to_be_visible(timeout=20_000)
+                assert asked, "nothing was checked ahead"
+                head = page.locator(".editor-head")
+                expect(head.get_by_role("button", name="Improve")).to_be_visible()
+                add = head.get_by_role("button", name="Add to bank", exact=True)
+                right = lambda b: b.bounding_box()["x"] + b.bounding_box()["width"]   # noqa: E731
+                assert right(add) >= right(head.get_by_role("button", name="Improve")), "Add to bank isn't the last one"
+                run.shot("editor-checked-ahead")
+                if shots:
+                    page.screenshot(path=str(shots / "editor-checked-ahead-as-seen.png"))
+                text.fill(text.input_value().replace("<!-- once more -->", ""))
+                text.press("Tab")
+            run.check("editor: checked for the bank before the press, Improve beside Add to bank", editor_checked_ahead)
+
             def editor_prt():
                 page.locator("#sec-prt-prt1 > summary").click()
                 prt = page.locator("#sec-prt-prt1")
@@ -1563,8 +1622,9 @@ def main() -> int:
 
             def editor_just_the_words():
                 # 2026-12-29: a tester who wanted one sentence changed: "I can't fix a word myself with confidence".
+                page.evaluate("localStorage.setItem('stack-authoring.editor-form', 'words'); sessionStorage.removeItem('stack-authoring.editor-form-now')")   # Settings > Display: Text and answers
                 page.goto(base + "/banks/Stand-in%20bank/edit/algebra/expand_a_square/expand_a_square.xml")
-                page.get_by_role("radio", name="Just the words").click()
+                expect(page.get_by_role("radio", name="Just the words")).to_have_count(0)
                 text = page.get_by_label("What students read")
                 expect(text).to_have_value(re.compile("Multiply out"))
                 expect(text).not_to_have_value(re.compile("<p>"))
@@ -1591,16 +1651,16 @@ def main() -> int:
                 head.get_by_role("button", name="More for this question").click()
                 expect(page.get_by_role("menuitem", name="Download for Moodle")).to_be_visible()
                 page.keyboard.press("Escape")
-                page.get_by_role("radio", name="All the fields").click()
+                page.get_by_role("button", name="Show all the fields").click()
                 expect(page.locator("#sec-vars textarea")).to_have_value("a: 1+rand(6); ta1: x^2 + 2*a*x + a^2;")
                 expect(page.get_by_role("textbox", name="Question text", exact=True)).to_have_value(re.compile("<p>Expand"))
                 expect(page.get_by_text("3 sections changed")).to_be_visible(timeout=15_000)
                 page.get_by_role("button", name="All back to last save").click()
                 expect(page.get_by_text("sections changed")).to_have_count(0)
-                page.get_by_role("radio", name="Just the words").click()
+                page.get_by_role("button", name="Show only the text and the answers").click()
                 expect(page.get_by_label("What students read")).to_have_value(re.compile("Multiply out"))
                 expect(page.locator(".words-form textarea[id^='words-prt1-']")).to_have_count(0)
-                page.get_by_role("radio", name="All the fields").click()   # as the later checks want it
+                page.evaluate("localStorage.setItem('stack-authoring.editor-form', 'fields'); sessionStorage.removeItem('stack-authoring.editor-form-now')")   # as the later checks want it
             run.check("editor: just the words, one sentence and one message changed, the rest untouched", editor_just_the_words)
 
             def editor_adds_a_question_test():
@@ -1634,7 +1694,6 @@ def main() -> int:
                 expect(page.get_by_label("Question name")).to_have_value(re.compile(r"\(copy\)$"), timeout=15_000)
                 expect(page.get_by_role("button", name="Save draft")).to_be_enabled(timeout=15_000)
                 expect(page.get_by_role("button", name="All back to last save")).to_have_count(0)   # it emptied a copy
-                page.get_by_role("radio", name="All the fields").click()
                 text = page.get_by_role("textbox", name="Question text", exact=True)
                 expect(text).to_have_value(re.compile("ans1"))
                 text.fill(text.input_value() + "<p>And in the copy.</p>")
@@ -1897,10 +1956,9 @@ def main() -> int:
                 page.locator(".app-header a.bank-switch--home, a.bank-switch--home").first.click()
                 expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank$"))
                 in_chat = page.locator(".assistant").get_by_role("button", name="Build it")
-                chat = page.locator("header").get_by_role("button", name=re.compile("^Chat"))
                 expect(page.get_by_role("heading", name="What would you like to do?")).to_be_visible(timeout=15_000)
                 if not in_chat.is_visible():
-                    chat.click()
+                    page.locator(".chat-rail").click()
                 in_chat.click()
                 expect(page).to_have_url(conversation, timeout=15_000)   # where the question is seen being written
                 expect(page.get_by_text(re.compile(r"^Step \d of 4"))).to_be_visible(timeout=30_000)   # how far it is (work/HowFar.tsx)
@@ -2192,7 +2250,7 @@ def main() -> int:
                 second = page.url
                 more = page.locator(".also-at-work")
                 # Readable on the dark bar: it was the page's dark green on it (2026-12-30).
-                assert more.evaluate("e => getComputedStyle(e).color") == page.locator(".topbar .chat-toggle").evaluate("e => getComputedStyle(e).color")
+                assert more.evaluate("e => getComputedStyle(e).color") == "rgb(255, 255, 255)"
                 expect(more).to_have_text(re.compile(r"1 more at work"), timeout=15_000)
                 # The pill was squeezed to nothing, its button over "1 more at work" (T18, 2026-12-30).
                 pill, button = page.locator(".run-pill").bounding_box(), page.locator(".run-pill .btn").bounding_box()
@@ -2247,7 +2305,7 @@ def main() -> int:
                 run.shot("new-lightning")
                 page.get_by_role("button", name="Make the question").click()
                 expect(page).to_have_url(re.compile(r"/new/write\?writing=1"), timeout=15_000)   # the editor, filling in (work/LiveBoard.tsx)
-                page.locator(".run-pill__text, .chat-toggle, .chat-rail button").first.click()
+                page.locator(".run-pill__text, .chat-rail").first.click()
                 expect(page.locator(".chat-dock .msg--you").last).to_contain_text(re.compile(r"Write this question now.*Expand a square, small numbers"), timeout=15_000)
             run.check("New question: Quick sends the description to the Guide, to be written at once", lightning_road)
 
@@ -2459,7 +2517,7 @@ def main() -> int:
                 """The Guide opens the same page (agents/several_now.py); its draft is gone through on the question's page too."""
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 expect(page.locator(".chat-rail, .chat-dock").first).to_be_visible(timeout=15_000)   # drawn first
-                if page.locator(".chat-rail").is_visible():   # never the top bar's Chat: over an open chat it closes it, for every later check
+                if page.locator(".chat-rail").is_visible():
                     page.locator(".chat-rail").click()
                 page.locator(".chat-dock textarea").fill("set: Circle radius, Circle centre, Circle area")
                 page.keyboard.press("Enter")
@@ -2913,7 +2971,7 @@ def main() -> int:
                 page.get_by_label("The right answer", exact=True).last.fill("2{a}")
                 expect(add).to_be_enabled(timeout=15_000)
                 # One button to press, and it says what it does; the rest behind the dots (a tester, 2026-12-29).
-                expect(page.get_by_text("Add to bank checks it with STACK, then puts it in your bank.")).to_be_visible()
+                expect(page.get_by_text("Happy with it? Add to bank.")).to_be_visible()
                 expect(page.get_by_role("button", name="Check with STACK")).to_have_count(0)
                 page.get_by_role("button", name="More for this question").click()
                 expect(page.get_by_role("menuitem", name="Download for Moodle")).to_be_visible()
@@ -2960,7 +3018,7 @@ def main() -> int:
                 expect(page.locator(".build-chip")).to_have_count(0)
                 # The chat as a narrow rail (polish A2): the form gets the width; one click opens it, its X folds it back.
                 rail = page.locator(".chat-rail")
-                expect(rail).to_have_accessible_name(re.compile("^Open the chat"))
+                expect(rail).to_have_accessible_name(re.compile("^Ask the Guide: open the chat"))
                 expect(page.locator(".chat-dock .assistant")).to_have_count(0)
                 width = page.locator(".editor__form").bounding_box()["width"]
                 assert width >= 560, f"the form is {width} px wide beside the rail"
@@ -3276,7 +3334,6 @@ def main() -> int:
             def chat_open_and_send():
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 # Open by default (Michele, 2026-10-13): no earlier check hides it, so it is open here unasked.
-                # (The Chat button opening it again is checked by Hide and Show, below.)
                 # (Where a page starts it as a rail, as a part of the run that begins here finds it, the rail opens it.)
                 dock = page.locator(".chat-dock")
                 expect(dock).to_be_visible()
@@ -3386,16 +3443,10 @@ def main() -> int:
                 expect(full).to_be_visible()
                 assert page.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "the rail drew the chat again"
                 expect(full.get_by_label("Message to the Guide")).to_have_value("half a thought")
-                # The top bar's Chat hides it altogether: no rail, a dot on the button while it waits.
-                page.get_by_role("button", name=re.compile("^Chat")).click()
-                expect(page.locator(".chat-dock")).to_have_count(0)
-                expect(page.locator(".chat-toggle__dot")).to_be_visible()  # the Concierge waits for you
-                page.get_by_role("button", name=re.compile("^Chat")).click()
-                expect(full).to_be_visible()
-                assert page.locator("[data-kept='chat']").evaluate("n => n.__mark ?? null") == "kept", "Hide and Show drew the chat again"
-                expect(full.get_by_label("Message to the Guide")).to_have_value("half a thought")
+                # One way to it: the top bar has no Chat of its own (Michele, 2026-12-31).
+                expect(page.locator(".topbar").get_by_role("button", name=re.compile("^Chat"))).to_have_count(0)
                 full.get_by_label("Message to the Guide").fill("")
-            run.check("chat: the rail and Hide keep the same panel, the text being typed, and the dot while it waits", chat_hide_and_show)
+            run.check("chat: the rail keeps the same panel, the text being typed, and says who waits", chat_hide_and_show)
 
             def chat_in_own_window():
                 # Issue #18: the same chat moves into a window of its own and back, not a copy.
@@ -3429,11 +3480,10 @@ def main() -> int:
                 assert win.evaluate("document.documentElement.scrollHeight <= innerHeight + 1"), "the chat's window scrolls past the chat"
                 win.wait_for_function("""() => { const b = document.querySelector('.assistant__body');
                     return b.scrollHeight > b.clientHeight + 100 && b.scrollHeight - b.clientHeight - b.scrollTop < 2; }""", polling=100, timeout=3_000)
-                # The page takes the whole width; a line floats in the corner; Chat is still on.
+                # The page takes the whole width; a line floats in the corner.
                 expect(page.get_by_text("The chat is in its own window.")).to_be_visible()
                 main_box = page.locator("main").bounding_box()
                 assert main_box["width"] > 1400, main_box
-                expect(page.get_by_role("button", name=re.compile("^Chat"))).to_have_attribute("aria-pressed", "true")
                 run.shot("chat-own-window-page")
                 if shots:
                     win.screenshot(path=str(shots / "chat-own-window.png"))
@@ -3448,6 +3498,7 @@ def main() -> int:
                 expect(win.get_by_role("menu")).to_have_count(0)
                 # The app's page changes; the chat in the window follows what is on screen.
                 page.locator(".brand").click()   # the last bank's Overview, since 2026-11-09
+                expect(page).to_have_url(re.compile(r"/banks/Stand-in%20bank$"))   # / sends there: pressed before, Questions was left again
                 page.get_by_role("link", name="Questions", exact=True).click()
                 pick("Sum of two integers")
                 expect(win.locator(".chat-sees")).to_contain_text("Sum of two integers")
@@ -3842,15 +3893,12 @@ def main() -> int:
                 row = page.locator("tbody tr", has_text="Diagonalise")
                 expect(row).to_have_count(1, timeout=15_000)
                 # A draft whose question has no text yet ("Double a number", from the hand road): it closes no
-                # issue and nobody else is on it, so Add to bank asks only community or private; the refusal shows
-                # in the dialog, and once it is closed in its row, inside its cell (in 2026-10-30's first build the
+                # issue and nobody else is on it, so Add to bank asks only community or private (once a bank); the
+                # refusal shows in its row, inside its cell (in 2026-10-30's first build the
                 # dialog took the cell's no-wrap and ran past it).
                 empty = page.locator("tbody tr", has_text="Double a number")
                 empty.get_by_role("button", name="Add to bank").click()
-                if confirm_add_private(page):
-                    asked = page.get_by_role("alertdialog", name="Add this to your bank?")
-                    expect(asked.get_by_role("alert")).to_contain_text("“Double a number” needs its text", timeout=30_000)
-                    asked.get_by_role("button", name="Cancel").click()
+                confirm_add_private(page)
                 refusal = empty.get_by_role("alert")
                 expect(refusal).to_contain_text("“Double a number” needs its text", timeout=30_000)
                 inside = refusal.evaluate("e => { const cell = e.closest('td').getBoundingClientRect(); const r = e.getBoundingClientRect();"
@@ -3860,7 +3908,7 @@ def main() -> int:
                 # The Diagonalise draft closes its issue, so Add to bank does ask, once.
                 row.get_by_role("button", name="Add to bank").click()
                 dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
-                expect(dialog).to_contain_text("STACK checks it first")
+                expect(dialog).to_contain_text("If STACK's check doesn't pass, nothing changes")
                 expect(dialog).to_contain_text("It closes issue #")
                 dialog.get_by_role("button", name="Add to bank").click()
                 bar = page.locator("main#main .next-bar")
@@ -4246,6 +4294,7 @@ def main() -> int:
                     "computer": {"version": "0.1.1", "data_dir": "C:\\data", "logs": "C:\\data\\logs", "bank_folder": "C:\\banks"},
                 }
                 models = [{"id": "claude-sonnet-5-6", "name": "Claude Sonnet 5", "key": "ANTHROPIC_API_KEY", "efforts": ["low", "medium", "high"]},
+                          {"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5", "key": "ANTHROPIC_API_KEY", "efforts": ["low", "medium", "high"]},
                           {"id": "grok-4.6", "name": "Grok 4.6", "key": "XAI_API_KEY", "efforts": ["low", "medium", "high"]}]
                 view = {"agents": [{"agent": a["agent"], "name": a["name"], "role": a["role"],
                                     "model": "grok-4.6" if a["agent"] == "planner" else "claude-sonnet-5-6",
@@ -4253,12 +4302,18 @@ def main() -> int:
                                     "recommended": {"model": "claude-sonnet-5-6", "effort": "medium"},
                                     "can_switch_off": a["can_switch_off"], "enabled": True, "off_means": a["off_means"]}
                                    for a in agents],
-                        "models": models, "author_enabled": True, "cache_ttl": "5m", "cache_ttls": ["5m", "1h"]}
+                        "models": models, "prices_checked": "2026-12-31",
+                        "typical": {"lightning": {"usd": 0.17, "models": ["claude-sonnet-5-6"]}},
+                        "suggested": [{"id": "recommended", "kind": "recommended", "typical": {
+                                          "lightning": {"usd": 0.17, "models": ["claude-sonnet-5-6"]}, "standard": {"usd": 0.53, "models": ["claude-sonnet-5-6"]}}},
+                                      {"id": "claude-haiku-5-5", "kind": "cheapest", "typical": {
+                                          "lightning": {"usd": 0.004, "models": ["claude-haiku-5-5"]}, "standard": {"usd": 0.09, "models": ["claude-haiku-5-5"]}}}],
+                        "author_enabled": True, "cache_ttl": "5m", "cache_ttls": ["5m", "1h"]}
                 saved = []
 
                 def desktop_page():
                     ctx = browser.new_context(viewport={"width": 1440, "height": 900})
-                    ctx.add_init_script("try { localStorage.setItem('overview-seen', '1'); localStorage.setItem('last-bank', 'Stand-in bank'); } catch (e) {}")
+                    ctx.add_init_script("try { localStorage.setItem('overview-seen', '1'); localStorage.setItem('stack-authoring.editor-form', 'fields'); localStorage.setItem('last-bank', 'Stand-in bank'); } catch (e) {}")
                     pg = ctx.new_page()
                     pg.route("**/api/me", lambda r: r.fulfill(json={"login": "you-standin", "desktop": True}))
                     pg.route("**/api/settings", lambda r: r.fulfill(json=settings))
@@ -4281,27 +4336,31 @@ def main() -> int:
                     def one_model(route):
                         for row_ in view["agents"]:
                             row_["model"] = route.request.post_data_json["model"]
+                        view["typical"] = {"lightning": {"usd": 0.004, "models": ["claude-haiku-5-5"]}}
                         route.fulfill(json=copy.deepcopy(view))
                     pg.route("**/api/settings/model", one_model)
                     return ctx, pg
 
-                # The model and what it cost today, in the top bar of every page, and changed there (Michele, 2026-12-30).
+                # What a question costs and which model makes it, said where one is started; no price in the top bar before there is one
+                # (Michele, 2026-12-31: "3 models, $0" was the first thing seen, and it worried).
                 ctx, pg = desktop_page()
                 try:
-                    pg.goto(base + "/banks/Stand-in%20bank/questions")
-                    chip = pg.locator(".topbar .model-chip")
-                    expect(chip).to_contain_text("2 models", timeout=15_000)
-                    expect(chip).to_contain_text("$0.04")
-                    chip.click()
-                    panel = pg.get_by_role("dialog", name="The AI model and what it costs")
-                    expect(panel).to_contain_text("$1.50")
-                    expect(panel.locator("option", has_text="Grok 4.6 (needs an xAI key)")).to_have_count(1)
+                    pg.goto(base + "/banks/Stand-in%20bank/new?way=ai")
+                    line = pg.get_by_text(re.compile("^About 17¢ a question, with Claude Sonnet 5"))
+                    expect(line).to_be_visible(timeout=15_000)
+                    expect(pg.locator(".topbar .model-chip")).to_have_count(0)
+                    pg.get_by_role("button", name="Change the AI model").click()
+                    panel = pg.get_by_role("dialog", name="Which AI model?")
+                    expect(panel.get_by_role("radio")).to_have_count(2)
+                    expect(panel.get_by_role("radio", name=re.compile("^Recommended"))).to_contain_text("Quick 17¢ · Careful 53¢")
+                    panel.get_by_text("All the models").click()
+                    expect(panel.locator("option[value='grok-4.6']")).to_have_count(0)   # no key for it, so not in the list
+                    expect(panel).to_contain_text("checked")
                     if shots:
-                        pg.screenshot(path=str(shots / "model-chip.png"))
-                    panel.get_by_label("Model for every assistant").select_option("claude-sonnet-5-6")
-                    expect(chip).to_contain_text("Sonnet 5")
-                    pg.keyboard.press("Escape")
+                        pg.screenshot(path=str(shots / "which-model.png"))
+                    panel.get_by_role("radio", name=re.compile("^Cheapest")).click()
                     expect(panel).to_have_count(0)
+                    expect(pg.get_by_text(re.compile("^About under 1¢|^Under 1¢ a question, with Claude Haiku 5.5"))).to_be_visible()
                     for row_ in view["agents"]:   # as it was, for what follows
                         row_["model"] = "grok-4.6" if row_["agent"] == "planner" else "claude-sonnet-5-6"
                 finally:

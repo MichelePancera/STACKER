@@ -16,6 +16,7 @@ import { useAiReady } from "../chat/aiParts";
 import { useChat } from "../chat/useChat";
 import { Button, Dialog } from "../components/ui";
 import { ReportLink } from "./Broken";
+import { chooseForm, formChosen } from "../editor/whichForm";
 import { ABOUT_WORDS, bankOf, hrefFor, pageAt } from "./pages";
 
 const SEEN_KEY = "overview-seen";
@@ -35,19 +36,27 @@ export function markOverviewSeen(): void {
 /* The dialog's state, for the shell: `first` by itself on the first bank page (what do you want to do?), About from ? any time. */
 export function useOverview() {
   const { pathname } = useLocation();
-  const [shown, setShown] = useState<"" | "first" | "about">("");
+  const [shown, setShown] = useState<"" | "stack" | "first" | "about">("");
+  const [asked, setAsked] = useState(0);
   const { search } = useLocation();
   const aiReady = useAiReady();
   const page = pageAt(pathname, search)?.page.id;
   useEffect(() => {
     // Only over a bank's front pages: a link to one question or draft says already what the person came for (2026-12-28).
-    if (bankOf(pathname) === null || !["overview", "questions"].includes(page ?? "") || overviewSeen() || aiReady === null) return;
+    if (bankOf(pathname) === null || !["overview", "questions"].includes(page ?? "") || aiReady === null) return;
+    // Which form questions open in, asked once and before anything else (editor/whichForm.ts).
+    if (!formChosen()) { setShown("stack"); return; }
+    if (overviewSeen()) return;
     markOverviewSeen();
     // The bank's Overview asks it itself once there is an AI key (components/AskBox.tsx): a window over it
     // asked the same thing twice, and three blind testers of four were put out by it (2026-12-28).
     if (!(aiReady && page === "overview")) setShown("first");
-  }, [pathname, page, aiReady]);
-  return { shown, open: () => setShown("about"), close: () => setShown("") };
+  }, [pathname, page, aiReady, asked]);
+  return {
+    shown, open: () => setShown("about"), close: () => setShown(""),
+    /* The answer to "Have you written STACK questions before?"; then what comes next the first time. */
+    answer: (knowsStack: boolean) => { chooseForm(knowsStack); setShown(""); setAsked((n) => n + 1); },
+  };
 }
 
 /*
@@ -97,6 +106,26 @@ function FirstOpen({ onClose, onAbout }: { onClose: () => void; onAbout: () => v
         {go(w.browse, w.browse_says, hrefFor("questions", { bank }))}
         <button type="button" className="choice" onClick={() => { onClose(); compose(); }}>
           <span className="choice__title">{w.ask}</span><span className="muted small">{w.ask_says}</span></button>
+      </div>
+    </Dialog>
+  );
+}
+
+/*
+ * The first thing the app asks, once: whether the person knows STACK. It decides the form every question opens in (Michele,
+ * 2026-12-31, in place of the buttons "Just the words" and "All the fields" on each question). Closed without an answer, it is
+ * every field, as in Moodle, and it isn't asked again.
+ */
+export function KnowsStack({ onAnswer }: { onAnswer: (knowsStack: boolean) => void }) {
+  const w = ABOUT_WORDS.stack;
+  const card = (knows: boolean, title: string, says: string) => (
+    <button type="button" className="choice" onClick={() => onAnswer(knows)}><span className="choice__title">{title}</span><span className="muted small">{says}</span></button>
+  );
+  return (
+    <Dialog title={w.title} onClose={() => onAnswer(true)}>
+      <div className="stack-s">
+        <div className="choice-cards">{card(true, w.yes, w.yes_says)}{card(false, w.no, w.no_says)}</div>
+        <p className="muted small">{w.later}</p>
       </div>
     </Dialog>
   );

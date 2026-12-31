@@ -35,9 +35,9 @@
   --unsaved: #9a4212;
   --unsaved-soft: #fdeadd;
   /* The AI at work, and what it made: violet, wherever it shows. */
-  --ai: #6a3fb0;
-  --ai-soft: #f4effc;
-  --ai-line: #d9cbf2;
+  --ai: #6d5a9c;
+  --ai-soft: #f6f4fa;
+  --ai-line: #ddd6ea;
   /* The top bar: deep petrol in both themes, so the page below reads as the work. */
   --bar: #10393d;
   --bar-ink: #ffffff;
@@ -100,7 +100,7 @@
     --on-accent: #052020; --focus: #6cc7c1;
     --success: #62c48f; --success-soft: #12291d; --warning: #e4ab4c; --warning-soft: #2c2210;
     --danger: #f28c82; --danger-soft: #371a17; --danger-solid: #f28c82; --on-danger: #2a0d0a;
-    --draft: #93b4f2; --draft-soft: #16233c; --unsaved: #f0a274; --unsaved-soft: #351f11; --ai: #bfa5f5; --ai-soft: #1f1931; --ai-line: #3d3160;
+    --draft: #93b4f2; --draft-soft: #16233c; --unsaved: #f0a274; --unsaved-soft: #351f11; --ai: #b9abdf; --ai-soft: #1e1b2b; --ai-line: #393250;
     --bar: #0c2c30; --bar-line: #2c5054; --bar-hover: #174247; --lift: none;
     --agent-concierge: #e4ab4c; --agent-planner: #93b4f2; --agent-author: #4fb7b0; --agent-orchestrator: #b69ce6;
     --code-block: #cfa3f0; --code-cas: #6cc7c1; --code-tex: #93b4f2; --code-html: #e4ab4c; --code-comment: #8d9da1;
@@ -116,7 +116,7 @@
   --on-accent: #052020; --focus: #6cc7c1;
   --success: #62c48f; --success-soft: #12291d; --warning: #e4ab4c; --warning-soft: #2c2210;
   --danger: #f28c82; --danger-soft: #371a17; --danger-solid: #f28c82; --on-danger: #2a0d0a;
-  --draft: #93b4f2; --draft-soft: #16233c; --unsaved: #f0a274; --unsaved-soft: #351f11; --ai: #bfa5f5; --ai-soft: #1f1931; --ai-line: #3d3160;
+  --draft: #93b4f2; --draft-soft: #16233c; --unsaved: #f0a274; --unsaved-soft: #351f11; --ai: #b9abdf; --ai-soft: #1e1b2b; --ai-line: #393250;
     --bar: #0c2c30; --bar-line: #2c5054; --bar-hover: #174247; --lift: none;
   --agent-concierge: #e4ab4c; --agent-planner: #93b4f2; --agent-author: #4fb7b0; --agent-orchestrator: #b69ce6;
   --code-block: #cfa3f0; --code-cas: #6cc7c1; --code-tex: #93b4f2; --code-html: #e4ab4c; --code-comment: #8d9da1;

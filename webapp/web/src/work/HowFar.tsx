@@ -66,6 +66,7 @@ export function HowFar({ sitting, work, steps, reviewed = false }: { sitting: Co
   const now = useNow(true) + useServerOffset(sitting.state ?? null);
   const began = work.since ? Date.parse(work.since) : NaN;
   const over = !reviewed && work.passed !== null;
+  const worksAt = work.worksAt ? Date.parse(work.worksAt) : NaN;
   const ends: Record<string, number> = reviewed ? ENDS.planned : ENDS.quick;
   const order = Object.keys(ends);
   const going = [...steps].reverse().find((s) => s.state === "now" && s.id in ends)?.id
@@ -77,18 +78,18 @@ export function HowFar({ sitting, work, steps, reviewed = false }: { sitting: Co
   const from = reached.place ? ends[order[reached.place - 1]] : 0;
   const inStep = 1 - Math.exp(-Math.max(0, now - (reached.place ? reached.at : Number.isFinite(began) ? began : reached.at)) / 1000 / SETTLES);
   const written = order[reached.place] === "writing" ? work.parts.filter((p) => p.done).length / 10 : 0;
-  const far = over ? 1 : from + (ends[order[reached.place]] - from) * Math.min(0.96, Math.max(inStep, written));
+  // It works, and its author's last touches go on: full, and still, it looked finished (Michele, 2026-12-31). Full only once it opens.
+  const far = over ? ENDS.quick.trying + 0.06 * (1 - Math.exp(-Math.max(0, now - (Number.isFinite(worksAt) ? worksAt : reached.at)) / 1000 / SETTLES)) : from + (ends[order[reached.place]] - from) * Math.min(0.96, Math.max(inStep, written));
 
-  const worksAt = work.worksAt ? Date.parse(work.worksAt) : NaN;
   useEffect(() => {
     if (!reviewed && work.since && Number.isFinite(worksAt)) remember(false, work.since, (worksAt - Date.parse(work.since)) / 1000);
   }, [reviewed, work.since, worksAt]);
   const [usually] = useState(() => usual(took(reviewed).map((t) => t.seconds), reviewed));
-  const said = over ? "It works in STACK" : `Step ${reached.place + 1} of ${order.length}`;
+  const said = over ? "It works in STACK. Last touches, then it opens for you to change" : `Step ${reached.place + 1} of ${order.length}`;
   return (
     <div className="how-far">
       <div className="how-far__track" role="progressbar" aria-label="How far it is" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(far * 100)} aria-valuetext={said}>
-        <span className={over ? "how-far__done is-over" : "how-far__done bar-going"} style={{ width: `${Math.round(far * 100)}%` }} />
+        <span className="how-far__done bar-going" style={{ width: `${Math.round(far * 100)}%` }} />
       </div>
       <p className="muted small" style={{ margin: 0 }}>{said}{Number.isFinite(began) ? <> · <span className="run-pill__time">{clock((now - began) / 1000)}</span></> : null}
         {over ? "" : <> · {usually}{work.again ? ", and it is being put right once more" : ""}. You can leave this page.</>}</p>

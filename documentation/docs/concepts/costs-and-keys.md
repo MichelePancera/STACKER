@@ -34,7 +34,15 @@ With only an OpenAI key, every assistant runs on GPT-6.2 Sol (the Reference pick
 
 With several keys, the recommended setup is that of the first one of Anthropic, xAI, OpenAI and OpenRouter you have. You change any assistant's model and effort in its box on the [Assistants page](../pages/pipeline.md), where you can also switch off the AI author, the two students and the Coordinator.
 
-To put **every** assistant on one model, press the model's name in the bar at the top. The list shows whose key each model runs on and its price for a million tokens, read / written; a page of text is roughly 500 tokens. The strongest and dearest are there too (Claude Fable 5.2, Claude Opus 5.6, GPT-6.3 Astra), and through OpenRouter Google's, Mistral's, Moonshot's, Z.ai's, DeepSeek's and Qwen's. Models a newer one replaces are together at the end, as **Earlier models**.
+To change the model of **all** of them at once, press **Change** where a question is started, on [the Overview](../pages/overview.md) or [New question](../pages/new_question.md). It says about what one question costs with Quick and with Careful, on each of three choices:
+
+- **Recommended**: each assistant on the model that does its job well, as in the table.
+- **Cheapest**: with an Anthropic key, Claude Haiku 5.5.
+- **Strongest**: the best model your key gives.
+
+The figures come from the questions made while the app was tested, so yours will cost a little more or less. **All the models** lists every one your keys can use, with its price for a million tokens, read / written; a page of text is roughly 500 tokens. Models a newer one replaces are together at the end, as **Earlier models**.
+
+Once a day, while the app is open, it reads the providers' own lists of models: a model a provider no longer offers leaves the list, and a price that changed is changed here too. It is free and sends nothing of yours: OpenRouter's public list is asked without a key, and a provider's own list with the key you gave for it. When OpenRouter says what an answer cost, that is the figure the app shows.
 
 !!! warning "Not all of them have been tried"
     STACKER is measured with Claude Sonnet and Claude Haiku. The others are there for you to try: look at a few questions before you make many.
