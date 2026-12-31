@@ -167,3 +167,19 @@ def test_the_one_on_this_computer_is_woken_and_another_server_isnt(monkeypatch):
     _server(monkeypatch, requests.exceptions.ConnectionError("off"), 200)
     with pytest.raises(requests.exceptions.ConnectionError):
         stack_turn.post("https://one.example.org/render")
+
+
+def test_from_the_repo_it_is_one_command(monkeypatch, capsys):
+    """Analyze from Claude Code, on a computer with no Docker (Michele, 2026-12-31)."""
+    did = []
+    monkeypatch.setattr(local_stack, "install", lambda home, say: [say("Downloading STACK: 1 of 42 MB", 0.1), say("Downloading STACK: 2 of 42 MB", 0.2), did.append(home)])
+    monkeypatch.setattr(local_stack, "stop", lambda: did.append("stopped"))
+    monkeypatch.setattr(local_stack.sys, "argv", ["local_stack"])
+    assert local_stack.main() == 0 and did[-1] == "stopped"
+    said = capsys.readouterr().out
+    assert said.count("Downloading") == 1 and f"STACK_API_URL={local_stack.ADDRESS}" in said
+
+    def refused(*_):
+        raise local_stack.LocalStackError("Not here yet.")
+    monkeypatch.setattr(local_stack, "install", refused)
+    assert local_stack.main() == 1 and "Not here yet." in capsys.readouterr().out

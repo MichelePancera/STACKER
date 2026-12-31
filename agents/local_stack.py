@@ -265,3 +265,33 @@ def stop() -> None:
             ours.wait(5)
         except subprocess.TimeoutExpired:
             pass
+
+
+def main() -> int:
+    """
+    For who works in this repo with no app and no Docker (Analyze from Claude Code, on a Mac above all):
+        python -m agents.local_stack            puts STACK on this computer, and says what to write in .env
+        python -m agents.local_stack remove     takes it away
+    """
+    if sys.argv[1:] == ["remove"]:
+        remove()
+        print("STACK was taken off this computer.")
+        return 0
+    said = []
+
+    def say(words: str, _share: float) -> None:
+        if words.split(":")[0] not in said:   # not a line for each megabyte
+            said.append(words.split(":")[0])
+            print(words, flush=True)
+    try:
+        install(os.path.join(os.path.expanduser("~"), ".stacker"), say)
+    except LocalStackError as problem:
+        print(problem)
+        return 1
+    stop()
+    print(f"Done. Write this line in .env; STACK then starts by itself when something is checked:\nSTACK_API_URL={ADDRESS}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

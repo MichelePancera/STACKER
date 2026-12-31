@@ -77,10 +77,10 @@ Install these first — the pipeline shells out to all of them, so it can't work
 
 | What | Why | Check it's working |
 |------|-----|--------------------|
-| **Python 3.11+** | Runs everything here. | `python --version` |
+| **Python 3.11+** | Runs everything here. On a Mac its command is `python3`, and `python` once the virtual environment of step 2 is on. | `python --version` |
 | **git** | Every question read/write is a real git operation. | `git --version` |
 | **[GitHub CLI (`gh`)](https://cli.github.com/)** | Opens, updates and merges the PRs the pipeline works through. | `gh --version` |
-| **Docker Desktop** (or any Docker engine) | Runs the STACK-API validation service. | `docker ps` |
+| **Docker Desktop** (or any Docker engine) | Runs the STACK-API validation service (step 4 has a way without). | `docker ps` |
 | **An AI provider's API key**, billing enabled (one is enough; see the table above). Not needed to work by hand | Every message to an assistant is a real, billed API call. | [console.anthropic.com](https://console.anthropic.com/), [console.x.ai](https://console.x.ai), [platform.openai.com](https://platform.openai.com/api-keys), [openrouter.ai](https://openrouter.ai/keys) |
 
 Then authenticate `gh` against your own GitHub account:
@@ -212,6 +212,8 @@ Besides your own banks, the app reads the **open bank**: a shared bank of STACK 
 The app also reads the **community banks**: STACK banks their communities shared (statistics, calculus, linear algebra and others), each checked by STACKER, with only the questions that passed and one copy of each, in a public repo of its own on GitHub (`IDEMSInternational/STACKER-bank-<name>`; their authors state no licence). The list is `definitions/banks/community_banks.json`; `COMMUNITY_BANKS` replaces it (addresses separated by commas, or `off`), and Settings › Banks edits it. The app copies and updates them as it does the open bank, into `community/` beside its copy, with git's long paths on (some plans' paths pass Windows' 260 characters). A bank it can't copy is simply not read, and Settings › Banks says why. `COMMUNITY_BANK_DIRS` names clones of your own instead (`;` between folders; a folder holding several counts as each), never pulled or changed. Each bank is built with `tools/check_open_bank.py --bank`, `tools/community_duplicates.py` and `tools/build_community_bank.py`.
 
 ### 4. Start the STACK-API validation service
+
+**Without Docker**, on Windows or on a Mac with an Apple chip: `python -m agents.local_stack` puts STACK on your computer and says what to write in `.env` (from the first version of the app that offers it; until then it says so). Or write the address of a STACK-API you may use in `STACK_API_URL`, and skip to step 5.
 
 This is a standalone Docker service (NOT a full Moodle install) that actually renders questions and runs their test cases — it's what the Author↔STACK-API build loop calls to check a draft really works, not just that it looks right.
 
