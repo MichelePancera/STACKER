@@ -126,7 +126,7 @@ def _has_git() -> bool:
     found = shutil.which("git")
     if found != "/usr/bin/git":
         return bool(found)
-    return subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True).returncode == 0
+    return subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0
 
 
 def _carried_git(app_dir: str, environ) -> list:
