@@ -95,6 +95,10 @@ grep -nE "dataroot|platform|maximaversion|maximacommandopt|plotcommand" config.p
 
 # What only the building needed. Maxima's own programs are in the image; its packages stay, for a question that loads one.
 rm -rf "$root/maxima/bin" "$root/maxima/lib" "$root/maxima/libexec" "$root"/maxima/share/{info,man,emacs} "$root"/maxima/share/maxima/*/{doc,tests,src,xmaxima}
+# Two empty files. At every start Maxima looks for a person's own maxima-init.mac in each of its 200 folders, 2,500 questions to
+# the disk, until it finds one; and complains of its help's index, which isn't here. STACK starts it 56 times for one check.
+echo > "$root/maxima/share/maxima/$MAXIMA/share/maxima-init.mac"
+mkdir -p "$root/maxima/share/info" && echo > "$root/maxima/share/info/maxima-index.lisp"
 echo "Each program, the oldest macOS it runs on, and what it leans on that isn't in every Mac (nothing, if all is well):"
 for program in "$root/bin/php" "$root/bin/gnuplot" "$data/stack/maxima-optimised"; do
   echo "$program: $(otool -l "$program" | awk '/minos/{print $2; exit}')"
