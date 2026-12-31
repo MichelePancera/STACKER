@@ -11,15 +11,19 @@ on:
 
 jobs:
   mac:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-14, macos-15, macos-26]   # the versions people have, all on Apple's chip
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
         with:
           path: ~/stackhere/tools
-          key: maxima-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('stack-local/mac/build.sh') }}
-          restore-keys: maxima-${{ runner.os }}-${{ runner.arch }}-
+          key: maxima-${{ matrix.system }}-${{ runner.arch }}-${{ hashFiles('stack-local/mac/build.sh') }}
+          restore-keys: maxima-${{ matrix.system }}-${{ runner.arch }}-
       - name: Build
         run: bash stack-local/mac/build.sh "$HOME/stackhere"
       - name: Start it, and ask it the 60 questions
@@ -37,6 +41,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: answers
+          name: answers-${{ matrix.system }}
           path: out.json.gz
           if-no-files-found: ignore
