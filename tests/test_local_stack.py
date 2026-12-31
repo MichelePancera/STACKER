@@ -129,6 +129,8 @@ def test_the_mac_folder_is_the_one_it_is_built_for():
     with open(os.path.join(os.path.dirname(__file__), "..", "stack-local", "mac", "build.sh"), encoding="utf-8") as f:
         build = f.read()
     assert f"root={local_stack.HOME} " in build and f"MACOSX_DEPLOYMENT_TARGET={local_stack.OLDEST_MACOS}.0" in build
+    # What STACK asks at every question which language it is in: a PHP without it answered none (2026-12-31).
+    assert ",intl," in build.split('extensions: "')[1].split('"')[0]
 
 
 # --- a full server -----------------------------------------------------------------------------------------------

@@ -49,6 +49,18 @@ def analyze(questions: str, home: str) -> str:
     return said + "\n" + run("status", "--run", name)
 
 
+def why() -> str:
+    """The first errors STACK wrote for itself: what it answers is only "An Error occured while processing the question"."""
+    if not local_stack._on_a_mac():
+        return ""
+    try:
+        with open(os.path.join(local_stack.HOME, "data", "stack", "logs", "php.log"), encoding="utf-8", errors="replace") as f:
+            said = [line.rstrip()[:300] for line in f if re.match(r"(Type|Message|File|Line): ", line) or "PHP Fatal" in line or "PHP Warning" in line]
+    except OSError as problem:
+        return str(problem)
+    return "\n".join(dict.fromkeys(said[:200]))[:3000]
+
+
 def main(questions: str, out: str) -> int:
     if local_stack.installed():
         sys.exit("There is a STACK on this computer already: this would take it away. Nothing done.")
@@ -67,6 +79,8 @@ def main(questions: str, out: str) -> int:
                 print(again, end=": ", flush=True)
                 same_answers.ask(local_stack.ADDRESS, questions, out)
             wrong = same_answers.compare(EXPECTED, out)
+            if wrong:
+                print(f"What STACK itself wrote:\n{why() or 'nothing'}")
             from_ = time.monotonic()
             print(analyze(questions, home))
             print(f"Analyze: {time.monotonic() - from_:.1f} s")
