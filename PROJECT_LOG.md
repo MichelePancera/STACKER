@@ -79,7 +79,7 @@ occurred" (T44); the bank's list says which questions change from student to stu
 
 From now on each tester also says what they would open next time: STACKER, Moodle's form, a chat, or something else. "Maybe" didn't say against what.
 
-**Round 56: against what.** Eight testers on Haiku ($0.23). Asked which ONE they would open next time for the same job, seven said STACKER, none Moodle's form, and the exacting
+**Round 56: against what.** Eight testers on Haiku ($0.24). Asked which ONE they would open next time for the same job, seven said STACKER, none Moodle's form, and the exacting
 author (T08) a chat: there the wording is what they read, here "done" didn't match the text. T54 would use it as it is, the others "maybe", each for a named obstacle. T24, T36, T42, T54 and T56
 finished; T08, T25 and T39 in part. What STACK checked was noticed this time (T25, T42, T54 name it). Four obstacles were ours, two of them serious:
 
