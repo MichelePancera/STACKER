@@ -22,6 +22,42 @@ The orchestration layer (which agent runs after which, how state flows between a
 
 <!-- New entries go below this line, newest first. -->
 
+## 2026-12-31: the marking says what is wrong, and a button does what it says
+
+**Round 52** (eight testers on Haiku, $0.28): seven finished, in 1.4 to 7.2 minutes; the exacting author (T08) in part, 10 minutes. Two would use it, six maybe,
+none no. No app error. What they met had causes in our code more than in the AI:
+
+- *Every wrong sum was told "write it as one fraction"* (T41). The tree asked the form first, and STACK's SingleFrac says no to a wrong value too, so the hint for
+  adding the denominators could never be seen. On a new question code now puts the value first and the form after, each with its own words, and moves the tests'
+  ends with them. The same holds for FacForm, PartFrac and CompSquare. Considered: a line in the author's instructions (Haiku did it again in two live tries of
+  three, and the code caught both). A tree already so in a question being edited is left: 39 in our banks have it, and nobody asked.
+- *"Put it right" did nothing* on "as a single fraction" that takes a/n + c/n (T41). It now says which of STACK's tests is meant, and asks once more when nothing
+  changed. Tried live on the three questions of the round: all three mended in one go. The first try also asked for lowest terms where the question doesn't, so
+  the instruction says when. **It's fine as it is**, beside it, takes the remark away: the teacher decides, and had no way to say so.
+- *LaTeX around the answer box* (T41): a box inside a fraction. The page draws the fraction now; a box still inside maths signs goes back to the author. On 9,533
+  questions of our banks: no false alarm.
+- *"31.6 m/s" refused for its space, again* (T54): this time a formula box holding `v*m/s`. Where the answer ends in units and the text speaks of units, it reads
+  spaces as a units box does. Considered: turning it into a units box, which needs other tests in the tree as well.
+- *"Undo the last change" undid nothing* (T08): the page asked twice at once and noted one change by hand as two versions. One at a time now.
+- *"You have 0 unsaved changes"* (T41): with nothing left to lose the page goes on without asking.
+
+Not done: a French teacher still gets English around their question (the app's language is Michele's to decide); the chat's word on what it changed can still be ahead of the screen (T08).
+
+**Against a chat with an AI.** Testers set STACKER against Moodle's form and an ordinary chat, so eight standard requests (expand, add fractions, factorise,
+differentiate, solve, a line, a speed with its unit, an integral) went to three writers, one go each. Then the same 46 answers, right in several forms and wrong in
+the usual ways, were typed into each on ten variants, and the files went into a real Moodle.
+
+| Who writes | Files that work | Answers marked as they should be |
+|---|---|---|
+| Haiku in a chat | 0 of 8 (not valid XML; nor once that slip was mended) | none |
+| Haiku in STACKER, Quick | 8 of 8 | 43 of 46 |
+| Sonnet in a chat | 8 of 8 | 43 of 46 |
+
+So the claim we can make is not "better questions than a chat": on one standard question a strong model does as well. It is that STACKER makes the cheapest model
+as good as a strong one, for $0.004 a question and about a minute, and shows what was tried. The chat lost on "24 km/h" and "24km/h"; both lost on "x = 3" typed in the box.
+STACKER lost on `1*x` in an expansion, and on x^3/3+5 where the constant of integration is asked: the build now types a number for the constant and sends the question
+back if it gets full marks. One run each, and the author of the comparison is on one side: a story, not a measure. Not compared: sets, one's own bank, changing a question later, Moodle's form.
+
 ## 2026-12-30 (midday): everybody finishes what they came for
 
 **The measure changed.** Michele: a round where testers don't finish "is not acceptable"; the app is ready for the next step when invented users who do a thousand

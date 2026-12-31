@@ -144,3 +144,10 @@ def test_a_part_told_to_use_the_earlier_answer_must_read_it():
     assert earlier_answer_problems(TWO_PARTS.replace("Use your polynomial from part (a)", "Find the value")) == []
     assert earlier_answer_problems(TWO_PARTS, "", "Follow-through: no") == [], "the plan decides"
     assert earlier_answer_problems(TWO_PARTS, TWO_PARTS) == [], "an old question isn't held up by what it had"
+
+
+def test_a_number_is_no_constant_of_integration():
+    from agents.answer_forms import number_for_constant
+    text, given = "<p>Include the constant of integration.</p>", "p: 2*x;\nq: int(p,x);\nta1: q+k_c;"
+    assert number_for_constant("ta1", given, text) == "ev(subst(5, k_c, ta1), simp)" and own_constant("ta1", given, text) == "ev(subst(C, k_c, ta1), simp)"
+    assert number_for_constant("ta1", given, "<p>Find an antiderivative.</p>") == "" == number_for_constant("q", given, text)

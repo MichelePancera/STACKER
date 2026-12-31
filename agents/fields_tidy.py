@@ -28,9 +28,10 @@ which would add a variable the author didn't write; ours' display check
 still reads every render for signs.
 """
 
+import dataclasses
 import re
 
-from agents.castext_tidy import (boxes_out_of_maths, correct_said_once, drawings_that_start, language_problems, math_comparisons, names_that_can_be_negative,
+from agents.castext_tidy import (box_left_in_maths, boxes_out_of_maths, correct_said_once, drawings_that_start, language_problems, math_comparisons, names_that_can_be_negative,
                                  parenthesised_negatives, plain_markup, plots_out_of_maths)
 from agents.maxima_tidy import RANDOM_PLACE, tidy
 from agents.numcheck_block import with_numcheck
@@ -59,6 +60,8 @@ def tidy_fields(fields_text: str, tools) -> tuple:
         elif header.startswith(("QUESTIONTEXT", "GENERALFEEDBACK")) and "tidy_castext" in tools:
             body, more = _castext(body, signed)
             fixes += [f"{header.rstrip(':')}: {fix}" for fix in more]
+            if header.startswith("QUESTIONTEXT"):
+                problems += box_left_in_maths(body)
             if header.startswith("GENERALFEEDBACK"):
                 problems += language_problems(body, question_text, "The worked solution")
         elif header.startswith("INPUT ") and "tidy_castext" in tools:
@@ -98,6 +101,56 @@ def random_numbers_worked_out(fields_text: str) -> tuple:
             fixes += ["a place in a list"] * bool(places)
         out.append(f"{header}\n{body}" if header else body)
     return ("\n".join(out), [f"QUESTIONVARIABLES: worked out with `ev(..., simp)`, simplification being off: {', '.join(fixes)}"]) if fixes else (fields_text, [])
+
+
+# Each of these also asks whether the answer equals the teacher's (agents/answer_tests.py).
+_FORM_AND_VALUE = ("SingleFrac", "PartFrac", "FacForm", "CompSquare")
+
+
+def value_before_form(fields_text: str, existing_fields: str = "") -> tuple:
+    """
+    (fields text, fixes): a tree that asks first "is it one fraction?" and, on yes, "is it right?" can never reach its second no:
+    SingleFrac says no to a wrong value too. Every wrong sum was told "write it as one fraction", and the hint for adding the
+    denominators was never seen (T41, 2026-12-31). The two nodes change places, each with its own words.
+    A tree that was already so in an edited question is left.
+    """
+    from agents.prt_qtest_format import format_prt_spec_body, parse_prt_spec
+    blocks, swapped = _blocks(fields_text or ""), {}
+    for at, (header, body) in enumerate(blocks):
+        if not header.startswith("PRT ") or body.strip() in (existing_fields or ""):
+            continue
+        name = header.strip()[4:].rstrip(":").strip()
+        try:
+            spec = parse_prt_spec(name, body)
+        except ValueError:
+            continue
+        form = spec.nodes[0]
+        value = next((node for node in spec.nodes if node.name == form.truenext), None)
+        roads = [to for node in spec.nodes for to in (node.truenext, node.falsenext)]
+        same = value is not None and all("".join(getattr(form, side).split()) == "".join(getattr(value, side).split()) for side in ("sans", "tans"))
+        if form.test not in _FORM_AND_VALUE or not same or value.test != "AlgEquiv" or form.falsenext is not None or roads.count(value.name) != 1 or form.name in roads:
+            continue
+        # The value's node takes the first place, and keeps its no; the form's takes the second, with the value's yes.
+        first, second = dataclasses.replace(value, name=form.name), dataclasses.replace(form, name=value.name)
+        for field in dataclasses.fields(value):
+            if field.name.startswith("true"):
+                setattr(first, field.name, getattr(form, field.name))
+                setattr(second, field.name, getattr(value, field.name))
+        first.truenext, first.truefeedback = value.name, ""
+        spec.nodes = [first if node is form else second if node is value else node for node in spec.nodes]
+        blocks[at] = (header, format_prt_spec_body(spec) + "\n")
+        swapped[name] = (form.name, value.name)
+    if not swapped:
+        return fields_text, []
+
+    def end(match) -> str:
+        """An author's test that ends at one of the two noes, at its new place."""
+        one, other = swapped.get(match[2], (None, None))
+        node = int(match[3])
+        return f"{match[1]}NODE{other if node == one else one if node == other else node}-F"
+    out = [(header, re.sub(r"(?m)^(EXPECT (\w+):[ \t]*)NODE(\d+)-F", end, body) if header.startswith("QTEST") else body) for header, body in blocks]
+    return "\n".join(f"{header}\n{body}" if header else body for header, body in out), \
+        [f"PRT {name}: asks whether the value is right before asking its form, which said no to every wrong value" for name in swapped]
 
 
 def full_marks_within_reach(fields_text: str) -> tuple:

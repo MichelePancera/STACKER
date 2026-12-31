@@ -449,3 +449,14 @@ def test_correct_is_said_once_unless_the_question_chose_its_own_words():
     assert "Correct: the slope is 3." in told("<p>Correct: the slope is 3.</p>")
     assert "<p>Correct.</p>" in told("<p>Correct.</p>", settings="PRTCORRECT:")
     assert "<p>Correct.</p>" in told("<p>Correct.</p>", style="FEEDBACKSTYLE: 0\n")
+
+
+def test_a_value_with_its_unit_in_an_algebraic_box_is_typed_as_people_do():
+    """"31.6 m/s" was refused for its space, and the text told the student to leave it out (T54, 2026-12-31)."""
+    from agents.question_assembler import answers_with_a_unit, _input_block
+    text, given = "<p>Give the speed with its unit.</p>", "d: 100*rand(5);\nt: 7;\nta_num: d/t;\nta1: ta_num*m/s;"
+    assert answers_with_a_unit("ta1", given, text) and answers_with_a_unit("ta_num*m/s^2", given, text) and answers_with_a_unit("5*(km/h)", "", text)
+    assert not answers_with_a_unit("ta1", given, "<p>Simplify.</p>"), "letters, unless the question speaks of units"
+    assert not answers_with_a_unit("2*m", "m: rand(5)+1;", text) and not answers_with_a_unit("3*x", "", text)
+    block = _input_block(InputSpec(name="ans1", type="algebraic", tans="ta1", options={"insertstars": "1"}), with_unit=True)
+    assert "<insertstars>4</insertstars>" in block and "<forbidfloat>0</forbidfloat>" in block

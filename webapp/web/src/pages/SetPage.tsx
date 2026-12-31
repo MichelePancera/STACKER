@@ -256,7 +256,8 @@ function Question({ q, n, of, bank, run, busy, act, move, inBank, add, planned }
         {q.again ? <Button size="sm" loading={busy === `again ${q.id}`} loadingLabel="Starting…" onClick={() => act(`again ${q.id}`, () => setApi.again(bank, run, q.id))}>Try again</Button> : null}</div> : null}
       {!working ? q.notes.map((note) => <span className="small set-note" key={note}><Icon name="info" /><span>{inline(note)}.</span></span>) : null}
       {!working && !q.findings.length && q.notes.some((note) => /^Look at its marking:|full marks on some variant/.test(note))
-        ? <div><Button size="sm" loading={busy === "mend"} loadingLabel="Starting…" onClick={() => act("mend", () => setApi.mend(bank, run, q.id))}>Put it right</Button></div> : null}
+        ? <div className="btn-group"><Button size="sm" loading={busy === "mend"} loadingLabel="Starting…" onClick={() => act("mend", () => setApi.mend(bank, run, q.id))}>Put it right</Button>
+          <Button size="sm" kind="quiet" loading={busy === `fine ${q.id}`} onClick={() => act(`fine ${q.id}`, () => setApi.fine(bank, run, q.id))}>It's fine as it is</Button></div> : null}
       {isWritten(q) ? <Opened q={q} bank={bank} run={run} busy={busy} act={act} add={add} />
         : <>{q.look ? <div className="set-look">{inline(q.look)}
           <span className="small muted">As it is being written: the letters become each student's numbers.</span></div> : null}<p className={planned ? "small muted" : "muted"}>{planned ? "" : "It asks: "}{inline(q.asks)}</p></>}
@@ -285,7 +286,8 @@ function Opened({ q, bank, run, busy, act, add }: { add: ReactNode; q: SetQuesti
       {q.findings.length ? (
         <div className="stack-s set-found">
           <div className="spread"><b className="small">What the practice students say. They can be wrong: you decide.</b>
-            <Button size="sm" disabled={still} onClick={() => act("mend", () => setApi.mend(bank, run, q.id))}>Put it right</Button></div>
+            <span className="btn-group"><Button size="sm" disabled={still} onClick={() => act("mend", () => setApi.mend(bank, run, q.id))}>Put it right</Button>
+              <Button size="sm" kind="quiet" disabled={still} onClick={() => act(`fine ${q.id}`, () => setApi.fine(bank, run, q.id))}>It's fine as it is</Button></span></div>
           {/* A doubted mark is what matters; five remarks on one feedback line hid it (a real set, 2026-12-29). */}
           <Found list={q.findings.filter((f) => f.about === "marking")} />
           {smaller.length ? (

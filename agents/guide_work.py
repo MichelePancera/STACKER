@@ -645,8 +645,9 @@ def _own_tests(xml: str) -> int:
 
 CLOSE_IT = ("If the question asks to change the form of that expression (expand, factorise, simplify, work out), typing it back "
             "is no answer: mark it down in a node of its own, with a hint and a question test, using STACK's answer test for "
-            "that form (Expanded, FacForm, EqualComAss against the model answer). For one fraction in lowest terms it takes two "
-            "nodes, SingleFrac against the model answer and then LowestTerms: LowestTerms alone passes 1/7+1/5. Comparing the answer with its own "
+            "that form (Expanded, FacForm, EqualComAss against the model answer). For one fraction it is SingleFrac against the model answer, "
+            "and only if the question's text asks for lowest terms also LowestTerms after it, which alone passes 1/7+1/5: where it doesn't ask, "
+            "6/8 keeps full marks. Comparing the answer with its own "
             "expansion or simplification is always true and catches nothing. If it asks for no such thing, leave the marking as it is.")
 
 

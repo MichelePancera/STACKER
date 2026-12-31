@@ -142,3 +142,52 @@ def test_on_an_edit_only_a_hint_the_edit_wrote_is_shown_grey():
     mended, fixes = hints_in_words(fields, "INPUT ans1:\nTYPE: algebraic\n")
     assert "SYNTAXATTRIBUTE: 1" in mended and len(fixes) == 1
     assert hints_in_words(fields, fields) == (fields, [])   # as it was: the teacher's own
+
+
+FORM_FIRST = """PRT prt_ans1:
+NODE 0:
+TEST: SingleFrac
+SANS: ans1
+TANS: ta1
+TRUESCORE: 1
+FALSESCORE: 0
+TRUENEXT: 1
+FALSEFEEDBACK: <p>One fraction, please.</p>
+NODE 1:
+TEST: AlgEquiv
+SANS: ans1
+TANS: ta1
+TRUESCORE: 1
+FALSESCORE: 0
+FALSENEXT: 2
+FALSEFEEDBACK: <p>Common denominator first.</p>
+NODE 2:
+TEST: AlgEquiv
+SANS: ans1
+TANS: wa
+TRUESCORE: 0
+FALSESCORE: 0
+TRUEFEEDBACK: <p>Don't add the denominators.</p>
+
+QTEST 1:
+INPUT ans1: c/d+a/b
+EXPECT prt_ans1: NODE0-F
+
+QTEST 2:
+INPUT ans1: ta1
+EXPECT prt_ans1: NODE1-T
+"""
+
+
+def test_the_value_is_asked_before_its_form():
+    """SingleFrac says no to a wrong value too, so every wrong sum was told "one fraction, please" (T41, 2026-12-31)."""
+    from agents.fields_tidy import value_before_form
+    from agents.prt_qtest_format import parse_prt_spec
+    text, fixes = value_before_form(FORM_FIRST)
+    assert len(fixes) == 1
+    body = text.split("PRT prt_ans1:\n")[1].split("QTEST 1:")[0]
+    first, second, third = parse_prt_spec("prt_ans1", body).nodes
+    assert (first.test, first.truenext, first.falsenext, first.falsefeedback) == ("AlgEquiv", 1, 2, "<p>Common denominator first.</p>")
+    assert (second.test, second.truescore, second.truenext, second.falsenext, second.falsefeedback) == ("SingleFrac", "1", None, None, "<p>One fraction, please.</p>")
+    assert third.tans == "wa" and "EXPECT prt_ans1: NODE1-F" in text and "EXPECT prt_ans1: NODE1-T" in text
+    assert value_before_form(text) == (text, []) and value_before_form(FORM_FIRST, FORM_FIRST)[1] == [], "a tree already so is its author's"

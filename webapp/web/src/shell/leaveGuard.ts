@@ -47,9 +47,12 @@ export function useLeaveGuard(dirty: boolean | (() => boolean), same: SamePage =
   }, []);
   const blocker = useBlocker(shouldBlock);
   const asking = blocker.state === "blocked";
+  // One held move goes on once: thrown away and noticed as "nothing left to lose" in the same moment, it was let go twice.
+  const going = useRef(false);
+  useLayoutEffect(() => { if (!asking) going.current = false; });
   return {
     asking,
-    leave: () => { if (blocker.state === "blocked") blocker.proceed(); },
+    leave: () => { if (blocker.state === "blocked" && !going.current) { going.current = true; blocker.proceed(); } },
     stay: () => { if (blocker.state === "blocked") blocker.reset(); },
     letGo: () => { free.current = true; },
   };

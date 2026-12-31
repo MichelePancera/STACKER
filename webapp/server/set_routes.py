@@ -8,6 +8,7 @@ A set of questions made together, on its page (agents/question_set.py; Michele, 
   POST .../{run}/say {words, about}               the one box, of the set or of one question
   POST .../{run}/write   .../{run}/stop           write what is listed or failed; stop
   POST .../{run}/try {id}   .../{run}/mend {id}   the practice students ("*": all); what they found put right
+  POST .../{run}/fine {id}   the teacher looked, and what was doubted is fine
   POST .../{run}/again {id}                        the change STACK refused, once more
   POST .../{run}/alone {id}                       one question moved to a draft of its own, to be added by itself
   POST .../{run}/added {id}                       the page added the draft to the bank, or that one question
@@ -118,6 +119,10 @@ def set_routes(guard: Callable) -> APIRouter:
     @router.post(base + "/{run}/mend")
     def mend(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):
         return act(bank_name, run, lambda bank: question_set.mend(run, bank, body.id), request)
+
+    @router.post(base + "/{run}/fine")
+    def fine(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):
+        return act(bank_name, run, lambda _: question_set.fine(run, body.id))
 
     @router.post(base + "/{run}/again")
     def again(bank_name: str, run: str, body: OneBody, request: Request, allowed=Depends(write)):

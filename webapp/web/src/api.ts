@@ -1045,6 +1045,7 @@ export const setApi = {
   stop: (bank: string, run: string) => call<SetView>("POST", `${setsPath(bank, run)}/stop`),
   tryThem: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/try`, { id }),
   mend: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/mend`, { id }),
+  fine: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/fine`, { id }),
   again: (bank: string, run: string, id: string) => call<SetView>("POST", `${setsPath(bank, run)}/again`, { id }),
   out: (bank: string, run: string, id: string, out: boolean) => call<SetView>("POST", `${setsPath(bank, run)}/out`, { id, out }),
   order: (bank: string, run: string, ids: string[]) => call<SetView>("POST", `${setsPath(bank, run)}/order`, { ids }),

@@ -154,6 +154,54 @@ def drawings_that_start(text: str) -> tuple:
     return _DRAWING.sub(mend, text), fixes
 
 
+_MATHS = re.compile(r"\\\((?:(?!\\\)).)*\\\)|\\\[(?:(?!\\\]).)*\\\]", re.S)
+_FRACTION_OPENS = re.compile(r"\\[dt]?frac\s*(?=\{)")
+_ALONE_IN_TEXT = re.compile(r"\\(?:text|mbox|mathrm)\{\s*(\[\[(?:input|validation):\w+\]\])\s*\}")
+
+
+def _in_braces(text: str) -> tuple:
+    """("what is in the braces it opens with", the rest), or (None, text)."""
+    depth = 0
+    for at, sign in enumerate(text):
+        depth += (sign == "{") - (sign == "}")
+        if not depth:
+            return (text[1:at], text[at + 1:]) if text[:1] == "{" else (None, text)
+    return None, text
+
+
+def _fraction_with_a_box(inside: str):
+    """[what stands before, a fraction as the page draws it, what stands after] of maths with a box in one of its fractions; None otherwise."""
+    for found in _FRACTION_OPENS.finditer(inside):
+        top, rest = _in_braces(inside[found.end():])
+        bottom, rest = _in_braces(rest.lstrip()) if top is not None else (None, "")
+        if bottom is not None and "[[input:" in top + bottom:
+            break
+    else:
+        return None
+    before = inside[:found.start()]
+    if "[[" in before + rest or any(part.count("{") != part.count("}") or "\\left" in part or "\\begin" in part for part in (before, rest)):
+        return None
+    rows = []
+    for part in (top, bottom):
+        part = re.sub(r"^(?:\s|\\[;,:! ])+|(?:\s|\\[;,:! ])+$", "", _ALONE_IN_TEXT.sub(r"\1", part))
+        pieces = _BOX.split(part)
+        if any(p.count("{") != p.count("}") for p in pieces):
+            return None
+        said = [f"\\({p.strip()}\\)" if p.strip() else "" for p in pieces]
+        boxes = [box.strip() for box in _BOX.findall(part)] + [""]
+        rows.append(" ".join(one for pair in zip(said, boxes) for one in pair if one))
+    drawn = ('<span style="display:inline-block;vertical-align:middle;text-align:center">'
+             f'<span style="display:block;border-bottom:1px solid;padding:2px 4px">{rows[0]}</span>'
+             f'<span style="display:block;padding:2px 4px">{rows[1]}</span></span>')
+    return before, drawn, rest
+
+
+def box_left_in_maths(text: str) -> list:
+    """What to say to the author of an answer box still between \\( and \\): the student would read the LaTeX, and no check saw it (T41, 2026-12-31)."""
+    held = [box for span in _MATHS.findall(text) for box in re.findall(r"\[\[input:\w+\]\]", span)]
+    return [f"{held[0]} stands inside maths signs, where the student sees raw LaTeX around the box: close the maths before it and open it again after."] if held else []
+
+
 _BOX = re.compile(r"\s*\[\[(?:input|validation|feedback):\w+\]\]\s*")
 
 
@@ -163,12 +211,15 @@ def boxes_out_of_maths(text: str) -> tuple:
         whole = span.group(0)
         inside, first, last = whole[2:-2], whole[:2], whole[-2:]
         pieces = _BOX.split(inside)
+        if (fraction := _fraction_with_a_box(inside)):
+            before, drawn, after = fraction
+            return " ".join(filter(None, [before.strip() and f"{first}{before.strip()}{last}", drawn, after.strip() and f"{first}{after.strip()}{last}"]))
         if len(pieces) < 2 or any(p.count("{") != p.count("}") or "\\left" in p or "\\begin" in p for p in pieces):
-            return whole   # none, or one inside a fraction, a bracket or a matrix: not ours to take apart
+            return whole   # none, or one inside a bracket or a matrix: not ours to take apart
         boxes = [box.strip() for box in _BOX.findall(inside)]
         said = [f"{first}{p.strip()}{last}" if p.strip() else "" for p in pieces]
         return " ".join(filter(None, [said[0], *(one for pair in zip(boxes, said[1:]) for one in pair)]))
-    mended = re.sub(r"\\\((?:(?!\\\)).)*\\\)|\\\[(?:(?!\\\]).)*\\\]", apart, text, flags=re.S)
+    mended = _MATHS.sub(apart, text)
     return mended, ["took an answer box out of the maths signs"] if mended != text else []
 
 

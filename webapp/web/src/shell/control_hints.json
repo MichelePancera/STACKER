@@ -11,6 +11,7 @@
     "Save the batch plan": "Keeps what you changed in the plan. Nothing is built until you approve it.",
     "Find the questions": "The AI reads the document and lists the questions it can give. You tick the ones to make.",
     "Bring one in…": "Somebody else's way of working: what can be opened today, and what is in the works.",
+    "It's fine as it is": "You looked, and it stays so: the remark goes away.",
     "Put it right": "The AI corrects this question. You see the result before it goes into the bank.",
     "New reader: name": "What to call this reader of your questions.",
     "New reader: *": "What this reader looks at in every question, in your own words.",

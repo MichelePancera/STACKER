@@ -587,3 +587,39 @@ def test_go_back_with_no_version_before_does_what_they_say_it_should_be(made):
     made.answers.append("=== BACK 1\n")
     s.say(run, made.bank, "Go back to question 1 as it was. It should say: add two numbers below ten, typed in one box, with no drawing.", "q1")
     assert "no drawing" in made.asked[-1][0] or _ended(run) and "no drawing" in made.asked[-1][0]
+
+
+def test_a_change_by_hand_noticed_twice_at_once_is_one_version(made, monkeypatch):
+    """The page asked twice at once: two versions of one change, and "Undo the last change" undid nothing (T08, 2026-12-31)."""
+    import threading
+    from agents.human_edit import open_session_for_save
+    from agents.question_bank import commit_progress
+    run, shown = _begun(made)
+    q = shown["questions"][0]
+    place = guide_work._places(q["file"], shown["branch"], made.bank)[0]
+    commit_progress(open_session_for_save(place, q["file"], bank_root=made.bank.path), q["file"], place.current_xml.replace("1+", "1+77+", 1), "by hand")
+    usual = s._changed
+    monkeypatch.setattr(s, "_changed", lambda *a: (time.sleep(0.2), usual(*a))[1])
+    both = [threading.Thread(target=s.question, args=(run, made.bank, "q1")) for _ in range(2)]
+    [t.start() for t in both], [t.join() for t in both]
+    assert [v["what"] for v in s.view(run)["questions"][0]["versions"]] == ["Written", "Changed by hand"]
+
+
+def test_a_doubted_marking_is_asked_twice_and_the_teacher_can_say_it_is_fine(made, monkeypatch):
+    """"Put it right" did nothing on "as a single fraction" that takes a/n + c/n, and there was no way out (T41, 2026-12-31)."""
+    run, _ = _begun(made)
+    note = "The expression it shows, `a/n+c/n`, typed back unchanged gets full marks on some variant"
+    s._put(run, "q1", notes=[note, "Something else"])
+    asked = []
+
+    def unmoved(request, bank, title, old_xml="", only_that=False):
+        asked.append(request)
+        return SimpleNamespace(succeeded=True, final_xml=old_xml, warnings=[], observations=[], as_shown=[], stopped_reason="", last_feedback="")
+    monkeypatch.setattr(guide_work, "_written", unmoved)
+    s.mend(run, made.bank, "q1")
+    q = _ended(run)["questions"][0]
+    assert len(asked) == 2 and "SingleFrac" in asked[0] and "once already" in asked[1]
+    assert q["calm"] and "It's fine as it is" in q["said"] and note in q["notes"]
+    s.fine(run, "q1")
+    q = s.view(run)["questions"][0]
+    assert q["notes"] == ["Something else"] and not q["said"]

@@ -56,16 +56,33 @@ def _written_out(tans: str, variables: str) -> str:
     return text
 
 
+def _constant_in(tans: str, variables: str) -> tuple:
+    """(the names the model answer leaves free, those of them that are a constant: c, K, k_c)."""
+    # `c(1,2)` is a column vector, not a constant (a community bank's particular solutions, met on the sweep).
+    free = set(re.findall(rf"{_NAME.pattern}(?!\w|\s*\()", _written_out(tans, variables))) - set(_ASSIGNED.findall(variables or ""))
+    return free, [name for name in sorted(free) if name in CONSTANT_LETTERS or re.fullmatch(r"[cCkK]_\w+", name)]
+
+
+NUMBER_HINT = (
+    " A particular number is no constant of integration: treat it as the missing constant. The answer test Int says so by itself "
+    "(the variable as TESTOPTIONS); by hand, check that the answer holds a letter besides the variable.")
+_ASKS_THE_CONSTANT = re.compile(r"(?i)constant of integration|costante d.integrazione|constante d.intégration|constante de integraci[óo]n|Integrationskonstante")
+
+
+def number_for_constant(tans: str, variables: str, question_text: str) -> str:
+    """The model answer with a 5 where its constant is, "" when the question asks for none: x^3/3+5 got full marks (against a chat's question, 2026-12-31)."""
+    letters = _constant_in(tans, variables)[1] if _ASKS_THE_CONSTANT.search(question_text or "") else []
+    return f"ev(subst(5, {letters[0]}, {tans.strip()}), simp)" if len(letters) == 1 else ""
+
+
 def own_constant(tans: str, variables: str, question_text: str) -> str:
     """The model answer with its constant under another letter, or "" when the question has no such constant."""
     if not OWN_CONSTANT.search(question_text or "") or _LETTER_GIVEN.search(question_text or ""):
         return ""
-    # `c(1,2)` is a column vector, not a constant (a community bank's particular solutions, met on the sweep).
-    free = set(re.findall(rf"{_NAME.pattern}(?!\w|\s*\()", _written_out(tans, variables))) - set(_ASSIGNED.findall(variables or ""))
-    letters = [letter for letter in CONSTANT_LETTERS if letter in free]
+    free, letters = _constant_in(tans, variables)
     if len(letters) != 1:
         return ""
-    other = "K" if letters[0].lower() == "c" else "C"
+    other = "K" if letters[0][0].lower() == "c" else "C"
     return "" if other in free or other in _ASSIGNED.findall(variables or "") else f"ev(subst({other}, {letters[0]}, {tans.strip()}), simp)"
 
 

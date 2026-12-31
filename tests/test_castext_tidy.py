@@ -282,7 +282,7 @@ def test_an_answer_box_is_taken_out_of_the_maths_signs():
     from agents.castext_tidy import boxes_out_of_maths
     assert boxes_out_of_maths(r"<p>Vertex \(V = [[input:ans1]] \) [[validation:ans1]]</p>")[0] == r"<p>Vertex \(V =\) [[input:ans1]] [[validation:ans1]]</p>"
     assert boxes_out_of_maths(r"\(x=[[input:ans1]]\text{ or }x=[[input:ans2]]\)")[0] == r"\(x=\) [[input:ans1]] \(\text{ or }x=\) [[input:ans2]]"
-    for fine in (r"\(x\) [[input:ans1]] and \(y\) [[input:ans2]]", r"\(\frac{[[input:ans1]]}{2}\)"):
+    for fine in (r"\(x\) [[input:ans1]] and \(y\) [[input:ans2]]", r"\(\left([[input:ans1]]\right)\)"):
         assert boxes_out_of_maths(fine) == (fine, [])
 
 
@@ -302,3 +302,16 @@ def test_a_drawing_starts_in_the_place_stack_gives_it():
     for fine in ("[[jsxgraph]]JXG.JSXGraph.initBoard(divid,{});[[/jsxgraph]]", "[[jsxgraph]]JXG.JSXGraph.initBoard('jxgbox',{});[[/jsxgraph]]",
                  "[[jsxgraph]]var where = divid; JXG.JSXGraph.initBoard(where,{});[[/jsxgraph]]", "initBoard(box) in the text"):
         assert drawings_that_start(fine) == (fine, [])
+
+
+def test_an_answer_box_in_a_fraction_is_drawn_by_the_page():
+    """T41, 2026-12-31: the student read \\frac{\\;\\text{ and } around the box."""
+    from agents.castext_tidy import box_left_in_maths, boxes_out_of_maths
+    now = boxes_out_of_maths(r"\(\frac{{@a@}}{{@b@}} = \frac{\;\text{[[input:ans1]]}\;}{ {@n@} }\).")[0]
+    assert now.startswith(r"\(\frac{{@a@}}{{@b@}} =\) <span") and not box_left_in_maths(now)
+    held = r"\(\left([[input:ans1]]\right)\)"
+    assert boxes_out_of_maths(held) == (held, []) and len(box_left_in_maths(held)) == 1, "told to the author"
+    now = boxes_out_of_maths(r"<p>\(x=\frac{\;\text{[[input:ans1]]}\;}{ {@n@} }\)</p>")[0]
+    assert now.startswith(r"<p>\(x=\) <span") and ">[[input:ans1]]</span>" in now and r">\({@n@}\)</span></span></p>" in now and not box_left_in_maths(now)
+    fine = r"\(\frac{1}{2}\) [[input:ans1]]"
+    assert boxes_out_of_maths(fine) == (fine, []) and box_left_in_maths(fine) == []

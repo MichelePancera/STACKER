@@ -30,7 +30,7 @@ With **Quick** the questions are written at once. With **Careful** you see the l
 - **Versions**: what each change did, and **Go back to it**. **Undo the last change**, beside the question's name, is the quick way.
 - **More** (the three dots): **Move up**, **Move down**, **Change what it asks** before it is written, **Leave it out**. One left out can be put back as it was.
 - **Write the questions**: with Careful, or after a long list, starts the writing. **Try again** does the same for one that failed.
-- **Have practice students try them**: two AI students answer each question, in other right ways and with the usual mistakes. What they say shows on the question, with **Put it right**.
+- **Have practice students try them**: two AI students answer each question, in other right ways and with the usual mistakes. What they say shows on the question, with **Put it right** and **It's fine as it is**, which takes the remark away.
 - **Add all to bank**: they are in one [draft](../glossary.md#draft), and go in together. With some not written yet, it says how many go in.
 - **Add only this one to bank**, under the question on show: that one goes in, and the others wait here.
 - **Download all for Moodle**: one file, before or after adding them.

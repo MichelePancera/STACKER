@@ -181,21 +181,38 @@ _HOUSE_INSERTSTARS = "1"
 # With units, both (4), whatever the Author chose: "24 km/h" is how everybody writes it, and below 4 STACK refuses it, or
 # "24km/h" (checked on the engine with each option). A teacher asked for it over three builds and gave up (T54, 2026-12-30).
 _UNITS_INSERTSTARS = "4"
+_UNITS = "mm cm dm m km s ms min h g mg kg t N J kJ W kW Pa kPa V A Hz K C mol L ml mL cL".split()
+_SAYS_UNIT = re.compile(r"\b(?:units?|unit(?:à|a) di misura|unités?|Einheit(?:en)?|unidad(?:es)?)\b", re.I)
+
+
+def answers_with_a_unit(tans: str, question_variables: str, question_text: str) -> bool:
+    """
+    Whether an algebraic box takes a value with its unit, `ta1: v*m/s`, in a question that speaks of units: written so rather than as a
+    `units` box, "31.6 m/s" was refused for its space, and the text told the student to leave it out (T54, 2026-12-31).
+    """
+    given = {name: value for name, value in re.findall(r"(?m)^\s*([A-Za-z_]\w*)\s*:\s*([^;$]+)[;$]", question_variables or "")}
+    said = given.get((tans or "").strip(), tans or "")
+    last = re.search(r"\*\s*\(?\s*([A-Za-z]+)(?:\s*\^\s*\d+)?(?:\s*[*/]\s*([A-Za-z]+)(?:\s*\^\s*\d+)?)?\s*\)?\s*$", said)
+    names = [name for name in (last.groups() if last else ()) if name]
+    return bool(names) and all(name in _UNITS and name not in given for name in names) and bool(_SAYS_UNIT.search(question_text or ""))
+
+
 _TYPED_INPUT_TYPES = ("algebraic", "equiv", "matrix", "varmatrix", "textarea")
 
 
-def _input_block(input_spec: InputSpec, graded_as_float: bool = False, decimal_comma: bool = False) -> str:
+def _input_block(input_spec: InputSpec, graded_as_float: bool = False, decimal_comma: bool = False, with_unit: bool = False) -> str:
     """
     One <input> block. `graded_as_float`: a PRT node grades this input with a
     numerical test (see assemble_xml), so it must accept decimals. `decimal_comma`: the question sets how a decimal is
     written, so a number box must take one: "give it with a comma" refused 7,5 and every other decimal (T23, 2026-12-29).
+    `with_unit`: an algebraic box whose answer is a value with its unit (answers_with_a_unit).
     """
     options = dict(input_spec.options)
     if input_spec.type in _TYPED_INPUT_TYPES and not any(_normalize_option_key(k) == "insertstars" for k in options):
         options["insertstars"] = _HOUSE_INSERTSTARS
-    if input_spec.type == "units":
+    if input_spec.type == "units" or with_unit:
         options = {k: v for k, v in options.items() if _normalize_option_key(k) != "insertstars"} | {"insertstars": _UNITS_INSERTSTARS}
-    expects_float = graded_as_float or (decimal_comma and input_spec.type == "numerical") or input_spec.answertest in _ANSWERTESTS_EXPECTING_FLOAT_ANSWERS
+    expects_float = with_unit or graded_as_float or (decimal_comma and input_spec.type == "numerical") or input_spec.answertest in _ANSWERTESTS_EXPECTING_FLOAT_ANSWERS
     if "forbidfloat" not in options and expects_float:
         options["forbidfloat"] = "0"
     if "showvalidation" in options and _normalize_option_value("showvalidation", options["showvalidation"]) == "0":
@@ -299,7 +316,8 @@ def assemble_xml(fields: AuthorFields, question_title: str, penalty: Optional[st
     graded_as_float = inputs_graded_by(fields.prt_spec, FLOAT_ANSWER_TESTS)
     decimal_comma = parse_settings(fields.settings).get("decimals") == ","
     for input_spec in fields.inputs:
-        parts.append(_input_block(input_spec, input_spec.name in graded_as_float, decimal_comma))
+        parts.append(_input_block(input_spec, input_spec.name in graded_as_float, decimal_comma,
+                                  input_spec.type == "algebraic" and answers_with_a_unit(input_spec.tans, fields.question_variables, fields.question_text)))
     prt_xml, qtest_xml = expand_prt_qtest_spec(
         fields.prt_spec, fields.qtest_spec, question_penalty=effective_question_penalty(penalty),
         question_variables=fields.question_variables, once_a_hint=True,

@@ -190,16 +190,18 @@ def _place(run: str, q: dict, bank, fetch: bool = True):
 
 def _by_hand(run: str, question: str, bank, fetch: bool = True) -> dict:
     """The question, once what was changed by hand in its draft is a version like the others."""
-    q = _of(_read(run), question)
-    place = _place(run, q, bank, fetch) if q["versions"] and not q["out"] else None
-    if place:
-        old = _xml(run, q)
-        if place.current_xml.strip() != old.strip():
-            changed = _changed(old, place.current_xml)
-            if changed:
-                _add_version(run, question, place.current_xml, "Changed by hand", changed)
-                q = _of(_read(run), question)
-    return q
+    # One at a time: the page asked twice at once, made two versions of one change, and "Undo the last change" undid nothing (T08, 2026-12-31).
+    with _work(run).noticing:
+        q = _of(_read(run), question)
+        place = _place(run, q, bank, fetch) if q["versions"] and not q["out"] else None
+        if place:
+            old = _xml(run, q)
+            if place.current_xml.strip() != old.strip():
+                changed = _changed(old, place.current_xml)
+                if changed:
+                    _add_version(run, question, place.current_xml, "Changed by hand", changed)
+                    q = _of(_read(run), question)
+        return q
 
 
 def read_again(run: str, bank) -> None:
@@ -226,6 +228,7 @@ class _Work:
         self.busy, self.stopping, self.draft = 0, threading.Event(), None
         self.halting = False        # Stop was pressed, and what was being written is being finished
         self.saving = threading.RLock()
+        self.noticing = threading.Lock()   # a change made by hand is noticed once
         self.questions: dict = {}   # id -> its lock: two changes to one question follow each other
         self.doing: dict = {}       # id -> {"said", "look"} while it is written
 
@@ -572,8 +575,8 @@ STILL_THERE = ("\n\nYou were asked this once already and gave the question back 
                "solution, the hints, the variables, the tests. Give it back as it was only if what is asked for is nowhere in it, or is there already.")
 
 
-def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = "") -> Callable:
-    """`asks`: what the question asks from now on, when it was said again whole; else the change is added to what it asked."""
+def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = "", twice: str = "") -> Callable:
+    """`twice`: asked once more with these words when nothing changed, as is done for the teacher's own. `asks`: what the question asks from now on, when it was said again whole; else the change is added to what it asked."""
     def act(run: str, question: str, bank, doing: dict) -> None:
         from agents import guide_work
         if not _of(_read(run), question)["versions"]:
@@ -592,12 +595,13 @@ def _changer(words: str, what: str, asked_by_teacher: bool = False, asks: str = 
             raise DidNotPass("That change didn't pass STACK's checks, so the question is as it was. Try again, say it another way, or edit it by hand.", words, what,
                              result.last_feedback or "")
         changed = _changed(old, result.final_xml)
-        if not changed and asked_by_teacher:
-            again = guide_work._written(words + asked + STILL_THERE, bank, q["name"], old, only_that=True)
+        if not changed and (asked_by_teacher or twice):
+            again = guide_work._written(words + asked + (twice or STILL_THERE), bank, q["name"], old, only_that=True)
             result, changed = (again, _changed(old, again.final_xml)) if again.succeeded else (result, "")
         if not changed:
             raise NothingToChange("Asked twice, the author found nothing to change for that, so the question is as it was. Say which words, or edit it by hand."
-                                  if asked_by_teacher else "Nothing needed changing here. If something should, say it more exactly.")
+                                  if asked_by_teacher else "Asked twice, the author would leave its marking as it is. If you agree, press It's fine as it is; if not, say what "
+                                  "such an answer should get, or edit it by hand." if twice else "Nothing needed changing here. If something should, say it more exactly.")
         path, xml = _saved(run, bank, q, result.final_xml, f"{q['name']}: {what}")
         # The next change was read beside what was asked at first, which could take this one back (T08, 2026-12-30).
         now = {"asks": asks or f"{q['asks']}\nChanged since: {' '.join(words.split())[:600]}"} if asked_by_teacher else {}
@@ -616,14 +620,34 @@ def _try_one(run: str, question: str, bank, doing: dict) -> None:
     _put(run, question, findings=students.as_records(guide_work._once_each(findings)), tried=True)
 
 
+# "As a single fraction" went on taking a/n + c/n: the first try gave the question back as it was, and the button did nothing (T41, 2026-12-31).
+UNCHANGED = ("\n\nYou were asked this once already and gave the question back exactly as it was. STACK really does mark those answers so: read what the question "
+             "asks the student to do or to give (\"as a single fraction\", \"as a fraction\", \"work out\"), and type each answer in your mind. If a teacher would not "
+             "give it full marks, the tree must say so. Give it back as it was only if a teacher would.")
+
+
+def _of_its_marking(note: str) -> bool:
+    return note.startswith("Look at its marking:") or "full marks on some variant" in note
+
+
+def fine(run: str, question: str) -> None:
+    """The teacher has looked, and it is fine: what was doubted of its marking goes from the card."""
+    q = _of(_read(run), question)
+    if q["state"] in AT_WORK and alive(run):
+        raise SetError("It is being changed: wait for it first.")
+    _put(run, question, notes=[note for note in q["notes"] if not _of_its_marking(note)], findings=[], said="", calm=False)
+
+
 def _mend_one(run: str, question: str, bank, doing: dict) -> None:
+    from agents import guide_work
     findings = _of(_read(run), question)["findings"]
-    doubted = [note for note in _of(_read(run), question)["notes"] if note.startswith("Look at its marking:") or "full marks on some variant" in note]
+    doubted = [note for note in _of(_read(run), question)["notes"] if _of_its_marking(note)]
     if doubted and not findings:
         # The note was all there was: nothing to press, and at the end the bank refused the five for it (T08, 2026-12-30).
         doing["said"] = "Putting its marking right"
         _changer("STACK's checks of the question say this of its marking. Work out what each of these answers deserves on every variant, and put right what is "
-                 "wrong, the marking or the test:\n" + "\n".join(f"- {note}" for note in doubted), "Its marking put right")(run, question, bank, doing)
+                 "wrong, the marking or the test:\n" + "\n".join(f"- {note}" for note in doubted) + (f"\n{guide_work.CLOSE_IT}" if any("full marks on some" in note for note in doubted) else ""),
+                 "Its marking put right", twice=UNCHANGED)(run, question, bank, doing)
         return
     if not findings:
         raise ValueError("The practice students found nothing to put right.")

@@ -10,13 +10,14 @@ would accept. `python tools/evals.py left` lists what wasn't finished in its lat
 Four things come before real lecturers get it: everybody finishes; "would you use it?" answered yes and not maybe; a clean install and
 a real import in Moodle; an update tried from one published version to the next.
 
-## Would they use it? (rounds 47 to 51: 7 yes, 34 maybe, 0 no)
+## Would they use it? (rounds 47 to 52: 9 yes, 40 maybe, 0 no)
 
 What they set it against is Moodle's own form and a chat with an AI. Better than the form: the live preview, the variants side by side, many answers
-at once, the versions. Better than a chat: STACK really runs and marks. Worse: slower, wordier, more to learn. Why "maybe":
+at once, the versions. Better than a chat: STACK really runs and marks. Worse: slower, wordier, more to learn. Tried on eight standard requests (log, 2026-12-31): Haiku in a
+chat 0 of 8 files work, Haiku in STACKER 8, Sonnet in a chat 8, marking as well as ours. So what is ours is the rest: sets, one's own bank, changing, proof. Why "maybe":
 the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app doesn't say so yet); what was checked (said since round 50, to be measured); too much to read (reviews folded since round 50); waits.
 
-## Still stops people (rounds 42 to 51, 2026-12-30)
+## Still stops people (rounds 42 to 52, 2026-12-31)
 
 - **An ugly variant in several questions** (T56): only one of them was mended.
 - **Two questions at once** (T18): the chat and the pill mix the two; which is which isn't said.
@@ -39,7 +40,7 @@ the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app d
 - A graph whose grid lines are dropped in silence (T50).
 - `2*(x+4)(x+5)/2` got full marks where a factorised form was asked; an EqualComAss too strict for a right polynomial.
 - A list where a set is meant; feedback that isn't true of the answer typed.
-- Two versions both called "Changed by hand".
+- The chat says a change was made that the screen doesn't show (T08, round 52).
 - An undo that fails says so in the chat of another question. "Add anyway" can race a fix.
 - The Guide's account of a set (how many are in the bank, why a test failed) is sometimes untrue.
 - A question for the screen printed on paper still says "type your answer as a list" (T45).

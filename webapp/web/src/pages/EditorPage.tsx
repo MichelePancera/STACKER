@@ -338,6 +338,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const guard = useLeaveGuard(() => !adding.current && (boxesNow.current.some(isChanged) || shortNow.current));
   const gone = useRef(false);
   useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
+  // Asked, and there is nothing left to lose (what was typed is as it was saved): on it goes. It said "You have 0 unsaved changes" (T41, 2026-12-31).
+  const nothingLeft = guard.asking && !busy && !changes && !shortNow.current;
+  useEffect(() => { if (nothingLeft) guardNow.current.leave(); }, [nothingLeft]);
   const guardNow = useRef(guard);
   useLayoutEffect(() => { guardNow.current = guard; });
 
@@ -908,7 +911,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         </Keep>
       ) : null}
 
-      {guard.asking ? (
+      {guard.asking && !nothingLeft ? (
         <Dialog title={short ? "This question isn't saved" : changes === 1 ? "You have 1 unsaved change" : `You have ${changes} unsaved changes`} onClose={guard.stay}
           foot={<>
             <Button kind="quiet" onClick={() => { dispatch({ type: "restoreAll" }); kept.forget(); guard.leave(); }}>{short ? "Throw it away" : "Throw them away"}</Button>
