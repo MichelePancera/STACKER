@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [macos-14, macos-15, macos-26]   # the versions people have, all on Apple's chip
+        system: [macos-15-intel, macos-15, macos-26]   # Intel's is seldom busy, so a mistake in the steps shows at once; the other two are what people have
     runs-on: ${{ matrix.system }}
     timeout-minutes: 60
     steps:
