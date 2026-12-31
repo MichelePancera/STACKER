@@ -44,13 +44,36 @@ jobs:
             ~/work-stack/stack-mac.tar.gz
             ~/work-stack/questions.tar.gz
           retention-days: 14
+      # Tried here at once too, with everything that built it put away: when GitHub has no second Mac to give (it gives up after a
+      # quarter of an hour, 2026-12-31) there is still an answer.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install --quiet -r requirements.txt
+      - name: Tried on this Mac, with what built it put away
+        run: |
+          mkdir "$RUNNER_TEMP/trial"
+          mv "$HOME/work-stack/stack-mac.tar.gz" "$RUNNER_TEMP/trial/"
+          tar xzf "$HOME/work-stack/questions.tar.gz" -C "$RUNNER_TEMP/trial"
+          mv "$HOME/work-stack" "$HOME/work-stack-away"
+          sudo mv /opt/homebrew /opt/homebrew-away
+          LOCAL_STACK_FILE="$RUNNER_TEMP/trial/stack-mac.tar.gz" python tools/try_local_stack.py "$RUNNER_TEMP/trial/stacklibrary" answers.json.gz
+      - name: Nothing of it left running
+        if: always()
+        run: if pgrep -fl STACKER/stack; then exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: answers-where-built
+          path: "*.json.gz"
+          if-no-files-found: ignore
 
   try:
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        system: [macos-26, macos-15]
+        system: [macos-15]
     runs-on: ${{ matrix.system }}
     timeout-minutes: 30
     steps:
