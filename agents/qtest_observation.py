@@ -1205,9 +1205,10 @@ def observe_qtests(xml: Optional[str], client) -> Observation:
 
 def with_tests_of(xml: str, answers: list, client) -> tuple:
     """
-    (the question with a test for each of `answers`, how many were added). `answers`: [([(input, value)], what it is)]. Each test expects
+    (the question with a test for each of `answers`, how many were added). `answers`: [[(input, value)]]. Each test expects
     what STACK gives it now: for answers just put right (agents/analysis_fix.py), so that nobody undoes it unnoticed. Only one whose marking is
-    the same on every variant and that no test types already; the model answers too, when the question has no test at all. An engine
+    the same on every variant and that no test types already, named for the answer: the reason it was put right told the fault as it was
+    before, a paragraph long ("yet STACK gives full marks"), in a test where it no longer is so (T58, 2026-12-31). The model's answers too, when the question has no test at all. An engine
     that can't answer leaves the question as it was.
     """
     from agents.stack_api_client import _as_dict
@@ -1217,8 +1218,8 @@ def with_tests_of(xml: str, answers: list, client) -> tuple:
         if base is None or not answers:
             return xml, 0
         others = dict(base.inputs)
-        tried = [base] + [Attempt(what or "an answer put right", [(name, dict(typed).get(name, value)) for name, value in others.items()], "author", what)
-                          for typed, what in answers]
+        tried = [base] + [Attempt("an answer put right", [(name, dict(typed).get(name, value)) for name, value in others.items()], "author",
+                                  f"Its marking was put right: {', '.join(value for _, value in typed)}"[:120]) for typed in answers]
         display_names = display_variables(model.question_variables.content if model.question_variables else "")
         reply, error = client.test(_observation_xml(xml, tried, [prt.name for prt in model.prts], display_names, _as_written(model)))
         if error is not None or not reply:

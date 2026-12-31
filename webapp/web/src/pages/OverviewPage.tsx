@@ -181,7 +181,7 @@ function WhoSees({ address, known }: { address: string; known: boolean }) {
     <Fold id="ov-who" title="Who sees these questions" says={!known ? "" : address ? "whoever has access to the bank on GitHub" : "only you: they are on this computer"}>
       <ul className="stack-s">
         <li><b>Your bank.</b> {address ? <>Its questions are files kept on <a href={address} target="_blank" rel="noreferrer">GitHub ↗</a>, with a copy on this computer. Whoever may open that page sees them; if it is public, that is everybody. Who may is chosen there.</>
-          : "Its questions are files on this computer. Nobody else has them until you put the bank on GitHub or send them a file."}</li>
+          : <>Its questions are files on this computer, with every version of each. Nobody else has them until you put the bank on GitHub or send them a file. So if this computer breaks, they go with it: <Link to="/settings/banks">Put on GitHub</Link>, or a download now and then, keeps a copy elsewhere.</>}</li>
         <li><b>Your students.</b> Nobody sees anything until you download questions for Moodle and import them there. The app isn't connected to your Moodle.</li>
         <li><b>The AI.</b> When you ask it for something, what you write, and the questions and files it works on, go to the provider whose key you saved. If you ask for nothing, nothing is sent. <Link to="/settings/keys">AI keys</Link></li>
         <li><b>STACK.</b> To show or check a question, it goes to the STACK server you use, on this computer or shared. <Link to="/settings/stack">STACK</Link></li>

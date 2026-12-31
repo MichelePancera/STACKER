@@ -174,6 +174,8 @@ function AfterDownload({ file, target, onClose }: { file: string; target: Moodle
       foot={<>{importLink ? null : setIt}<Button kind={importLink ? "quiet" : "primary"} onClick={onClose}>Close</Button>{several ? null : importLink}</>}>
       <p>In Moodle: <b>Question bank › Import › Moodle XML</b>, then this file.</p>
       <p className="muted small">Moodle adds these as new questions and leaves the ones it already has.</p>
+      {/* Three of eight testers wouldn't trust the file until they saw one go in (2026-12-31): 150 did (PROJECT_LOG.md, tools/test_moodle.py). */}
+      <p className="muted small">We put 150 questions through files like this one: a real Moodle (4.5, with STACK 4.15) took them all, and they came back the same. Still, try one there as a student first.</p>
       {target.kind === "questions" ? <Since target={target} /> : null}
       {several ? <div className="stack-s"><p className="muted small">Open the import page of the course it is for:</p>{importLink}</div> : null}
     </Dialog>
