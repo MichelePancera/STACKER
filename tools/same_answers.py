@@ -26,8 +26,11 @@ SLOWER = 3   # this many times slower than the expected one: said, and refused
 
 def choose(folder: str) -> list:
     """HOW_MANY questions spread evenly over the library's files, in the order of their names: the same on every computer."""
-    found = sorted(os.path.relpath(os.path.join(root, name), folder).replace(os.sep, "/")
-                   for root, _, names in os.walk(folder) for name in names if name.endswith(".xml"))
+    def is_question(path: str) -> bool:   # the library's folders hold their categories as files too: 18 of the first 60 chosen
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return '<question type="stack">' in f.read()
+    files = sorted(os.path.join(root, name) for root, _, names in os.walk(folder) for name in names if name.endswith(".xml"))
+    found = [os.path.relpath(path, folder).replace(os.sep, "/") for path in files if is_question(path)]
     step = max(1, len(found) // HOW_MANY)
     return found[step // 2::step][:HOW_MANY]
 

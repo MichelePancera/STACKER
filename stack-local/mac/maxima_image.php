@@ -3,7 +3,7 @@
 // loaded: as STACK's Optimising_Maxima.md and goemaxima do.
 //   php maxima_image.php STACK_FOLDER FOLDER_FOR_THEM
 [, $stack, $out] = $argv;
-chdir("$stack/api");
+chdir("$stack/api/public");
 require_once("$stack/api/config.php");
 require_once("$stack/api/emulation/MoodleEmulation.php");
 require_once("$stack/locallib.php");

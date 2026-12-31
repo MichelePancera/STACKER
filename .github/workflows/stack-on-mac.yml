@@ -19,10 +19,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: kept
         with:
           path: ~/stackhere/tools
-          key: maxima-${{ matrix.system }}-${{ runner.arch }}-${{ hashFiles('stack-local/mac/build.sh') }}
+          key: maxima-${{ matrix.system }}-${{ runner.arch }}-${{ '5.44.0-2.5.2' }}
           restore-keys: maxima-${{ matrix.system }}-${{ runner.arch }}-
       - name: Build
         run: bash stack-local/mac/build.sh "$HOME/stackhere"
