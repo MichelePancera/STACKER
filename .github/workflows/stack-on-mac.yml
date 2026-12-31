@@ -1,0 +1,42 @@
+# STACK as a Mac's own program, on GitHub's own Macs with Apple's chip: built, started, and its answers to 60 of STACK's
+# library questions compared word for word with those of the STACK in Docker (tools/same_answers.py). Mac users must be as
+# well served as Windows' (Michele, 2026-12-31). By hand, and when something of it changes on its branch.
+name: STACK on a Mac
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-stack]
+    paths: ["stack-local/mac/**", ".github/workflows/stack-on-mac.yml", "tools/same_answers.py"]
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ~/stackhere/tools
+          key: maxima-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('stack-local/mac/build.sh') }}
+          restore-keys: maxima-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build
+        run: bash stack-local/mac/build.sh "$HOME/stackhere"
+      - name: Start it, and ask it the 60 questions
+        run: |
+          set -uo pipefail
+          cd "$HOME/stackhere/stack/api/public"
+          PHP_CLI_SERVER_WORKERS=4 php -d opcache.enable_cli=1 -S 127.0.0.1:3190 index.php > "$HOME/stackhere/php.log" 2>&1 &
+          sleep 3
+          cd "$GITHUB_WORKSPACE"
+          pip3 install --quiet --break-system-packages requests
+          python3 tools/same_answers.py ask http://127.0.0.1:3190 "$HOME/stackhere/stack/samplequestions/stacklibrary" out.json.gz || tail -40 "$HOME/stackhere/php.log"
+          python3 tools/same_answers.py compare tests/stack_answers_expected.json.gz out.json.gz
+      - if: always()
+        run: du -sh ~/stackhere/* ; tail -20 ~/stackhere/php.log || true
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: answers
+          path: out.json.gz
+          if-no-files-found: ignore
