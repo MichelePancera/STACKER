@@ -1,0 +1,18 @@
+#!/bin/sh
+# STACK's API, on this computer only, for as long as the app that started it lives: also when that one is killed.
+root=$(cd "$(dirname "$0")/.." && pwd)
+rm -rf "$root"/data/stack/plots/* "$root"/data/stack/tmp/*   # the last time's pictures: they only grow
+processors=$(sysctl -n hw.ncpu)
+[ "$processors" -lt 4 ] && processors=4
+[ "$processors" -gt 8 ] && processors=8
+export PATH=/usr/bin:/bin PHP_CLI_SERVER_WORKERS="$processors"
+# macOS's own list of the web's certificates: a question can take a file from the web (stack_include).
+"$root/bin/php" -n -d memory_limit=512M -d display_errors=0 -d curl.cainfo=/etc/ssl/cert.pem -d openssl.cafile=/etc/ssl/cert.pem \
+  -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.validate_timestamps=0 -d opcache.max_accelerated_files=10000 \
+  -d opcache.memory_consumption=128 -d opcache.interned_strings_buffer=16 ${STACK_PHP:-} \
+  -S "127.0.0.1:${STACK_PORT:-3190}" -t "$root/stack/api/public" "$root/router.php" > "$root/data/stack/logs/php.log" 2>&1 &
+php=$!
+end() { pkill -P "$php"; kill "$php" 2>/dev/null; exit 0; }
+trap end TERM INT HUP
+while kill -0 "$PPID" 2>/dev/null && kill -0 "$php" 2>/dev/null; do sleep 2 & wait $!; done
+end

@@ -1,11 +1,12 @@
 <?php
-// Puts StackCompiledCache.php into the STACK-API image (run by stack-api/Dockerfile).
+// Puts StackCompiledCache.php into the STACK-API image (run by stack-api/Dockerfile), or into
+// the STACK whose folder it is given (stack-local/mac/build.sh).
 // Adds two lines to STACK's question loader: load the class, and call it just before
 // loadxml() hands back the question. If the loader no longer reads as expected (a new
 // STACK version), the build fails here instead of running without the cache, or with
 // the call in the wrong place.
 
-$loader = '/srv/stack/api/util/StackQuestionLoader.php';
+$loader = ($argv[1] ?? '/srv/stack') . '/api/util/StackQuestionLoader.php';
 $code = file_get_contents($loader);
 
 $additions = [

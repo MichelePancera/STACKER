@@ -1,64 +1,89 @@
-# STACK as a Mac's own program, on GitHub's own Macs with Apple's chip: built, started, and its answers to 60 of STACK's
-# library questions compared word for word with those of the STACK in Docker (tools/same_answers.py). Mac users must be as
-# well served as Windows' (Michele, 2026-12-31). By hand, and when something of it changes on its branch.
+# STACK as a Mac's own program (stack-local/mac/), on GitHub's own Macs with Apple's chip: built, then tried on a Mac that has
+# nothing of what built it, its answers, pictures and widgets compared word for word with those of the STACK in Docker
+# (tools/same_answers.py). Mac users must be as well served as Windows' (Michele, 2026-12-31). By hand, and when something of it
+# changes on its branch.
 name: STACK on a Mac
 
 on:
   workflow_dispatch:
   push:
     branches: [mac-stack]
-    paths: ["stack-local/mac/**", ".github/workflows/stack-on-mac.yml", "tools/same_answers.py"]
+    paths: ["stack-local/mac/**", "stack-api/compiled_cache/**", ".github/workflows/stack-on-mac.yml", "tools/same_answers.py", "tests/stack_answers_expected.json.gz"]
 
 jobs:
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        system: [macos-15-intel, macos-15, macos-26]   # Intel's is seldom busy, so a mistake in the steps shows at once; the other two are what people have
-    runs-on: ${{ matrix.system }}
-    timeout-minutes: 60
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache/restore@v4
         id: kept
         with:
-          path: ~/stackhere/tools
-          key: maxima-${{ matrix.system }}-${{ runner.arch }}-${{ '5.44.0-2.5.2' }}
-          restore-keys: maxima-${{ matrix.system }}-${{ runner.arch }}-
+          path: |
+            ~/work-stack/maxima
+            ~/work-stack/bin
+          key: stack-mac-programs-${{ hashFiles('stack-local/mac/build.sh') }}
+          restore-keys: stack-mac-programs-
       - name: Build
-        run: bash stack-local/mac/build.sh "$HOME/stackhere"
-      # Kept even when a later step fails: Maxima takes seven minutes to build.
+        run: bash stack-local/mac/build.sh "$HOME/work-stack"
+      # Kept even when a later step fails: they take a quarter of an hour to build.
       - if: always() && steps.kept.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ~/stackhere/tools
+          path: |
+            ~/work-stack/maxima
+            ~/work-stack/bin
           key: ${{ steps.kept.outputs.cache-primary-key }}
-      - name: Start it, and ask it the 60 questions
+      - run: tar czf "$HOME/work-stack/questions.tar.gz" -C "$HOME/work-stack/questions" stacklibrary
+      - uses: actions/upload-artifact@v5
+        with:
+          name: stack-mac
+          path: |
+            ~/work-stack/stack-mac.tar.gz
+            ~/work-stack/questions.tar.gz
+          retention-days: 14
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-26, macos-15]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v5
+        with:
+          name: stack-mac
+      - name: A Mac without Homebrew, like a lecturer's
+        run: |
+          pip install --quiet requests
+          sudo mv /opt/homebrew /opt/homebrew-away
+          mkdir -p /Users/Shared/STACKER questions
+          tar xzf stack-mac.tar.gz -C /Users/Shared/STACKER
+          tar xzf questions.tar.gz -C questions
+      - name: Start it, and ask it the questions
         run: |
           set -uo pipefail
-          cd "$HOME/stackhere/stack/api/public"
-          PHP_CLI_SERVER_WORKERS=4 "$(brew --prefix php@8.4)/bin/php" -d opcache.enable_cli=1 -S 127.0.0.1:3190 index.php > "$HOME/stackhere/php.log" 2>&1 &
-          sleep 3
-          cd "$GITHUB_WORKSPACE"
-          pip3 install --quiet --break-system-packages requests
-          python3 tools/same_answers.py ask http://127.0.0.1:3190 "$HOME/stackhere/stack/samplequestions/stacklibrary" out.json.gz || tail -40 "$HOME/stackhere/php.log"
-          python3 tools/same_answers.py compare tests/stack_answers_expected.json.gz out.json.gz
-      - name: Where the time goes
-        if: always()
-        run: |
-          sysctl -n hw.ncpu machdep.cpu.brand_string hw.memsize
-          image="$HOME/stackhere/data/stack/maxima-optimised"
-          ls -la "$image"
-          echo 'print(1+1);quit();' > "$RUNNER_TEMP/in"
-          echo "the image, ten times, one after the other"; time (for i in 1 2 3 4 5 6 7 8 9 10; do "$image" < "$RUNNER_TEMP/in" > /dev/null; done)
-          echo "the image, twelve times, four at once"; time (seq 12 | xargs -P 4 -I{} sh -c "'$image' < '$RUNNER_TEMP/in' > /dev/null")
-          echo "PHP with nothing to do, ten times"; time (for i in 1 2 3 4 5 6 7 8 9 10; do "$(brew --prefix php@8.4)/bin/php" -r '1;'; done)
-          "$(brew --prefix php@8.4)/bin/php" -m | grep -iE "opcache|xdebug|mbstring" || true
+          from=$(python -c 'import time; print(time.time())')
+          /Users/Shared/STACKER/stack/bin/stack-start &
+          until curl -s -o /dev/null http://127.0.0.1:3190/; do sleep 0.1; done
+          python -c "import time; print('answers', round(time.time() - $from, 1), 's after its start')"
+          python tools/same_answers.py ask http://127.0.0.1:3190 questions/stacklibrary first.json.gz
+          python tools/same_answers.py ask http://127.0.0.1:3190 questions/stacklibrary out.json.gz
+          python tools/same_answers.py compare tests/stack_answers_expected.json.gz out.json.gz; same=$?
+          kill %1; sleep 3
+          if pgrep -fl STACKER/stack/bin/php; then echo "PHP was left running"; exit 1; fi
+          exit $same
       - if: always()
-        run: du -sh ~/stackhere/* ; tail -20 ~/stackhere/php.log || true
+        run: grep -vE "Accepted|Closing|\[200\]" /Users/Shared/STACKER/stack/data/stack/logs/php.log | tail -30 || true
       - if: always()
         uses: actions/upload-artifact@v5
         with:
           name: answers-${{ matrix.system }}
-          path: out.json.gz
+          path: "*.json.gz"
           if-no-files-found: ignore

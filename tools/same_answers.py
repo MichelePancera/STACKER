@@ -11,6 +11,7 @@ the answers of the STACK in Docker we test everything with, kept in tests/stack_
 QUESTIONS_FOLDER: samplequestions/stacklibrary of STACK's repo, at the same version.
 """
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -21,18 +22,21 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 
 HOW_MANY = 60
+WITH_PICTURES = 8   # more questions, whose pictures are asked for too: none of the 60 draws one (the first Mac answered 60 of 60 and had no pictures)
+WIDGET_FILES = ("stackjsiframe.min.js", "stackjsxgraph.min.js", "stackgeogebra.js", "styles.css")   # what a question with JSXGraph or GeoGebra loads from STACK
 SLOWER = 3   # this many times slower than the expected one: said, and refused
 
 
-def choose(folder: str) -> list:
-    """HOW_MANY questions spread evenly over the library's files, in the order of their names: the same on every computer."""
+def choose(folder: str, how_many: int = HOW_MANY, drawing: bool = False) -> list:
+    """`how_many` questions (`drawing`: with a plot) spread evenly over the library's files, in the order of their names: the same on every computer."""
     def is_question(path: str) -> bool:   # the library's folders hold their categories as files too: 18 of the first 60 chosen
         with open(path, encoding="utf-8", errors="replace") as f:
-            return '<question type="stack">' in f.read()
+            text = f.read()
+        return '<question type="stack">' in text and (not drawing or "{@plot(" in text)
     files = sorted(os.path.join(root, name) for root, _, names in os.walk(folder) for name in names if name.endswith(".xml"))
     found = [os.path.relpath(path, folder).replace(os.sep, "/") for path in files if is_question(path)]
-    step = max(1, len(found) // HOW_MANY)
-    return found[step // 2::step][:HOW_MANY]
+    step = max(1, len(found) // how_many)
+    return found[step // 2::step][:how_many]
 
 
 def tidy(answer):
@@ -48,7 +52,7 @@ def tidy(answer):
     return answer
 
 
-def one(address: str, xml: str) -> dict:
+def one(address: str, xml: str, pictures: bool = False) -> dict:
     seeds = re.findall(r"<deployedseed>\s*(\d+)", xml)
     if seeds:
         xml = re.sub(r"\s*<deployedseed>.*?</deployedseed>", "", xml, flags=re.S).replace("</question>", f"<deployedseed>{seeds[0]}</deployedseed></question>", 1)
@@ -59,7 +63,24 @@ def one(address: str, xml: str) -> dict:
             said[route] = tidy(reply.json())
         except ValueError:
             said[route] = {"not json": reply.text[:300]}
+            continue
+        if pictures and route == "render":
+            drawn = reply.json().get("questionassets") or {}
+            said["pictures"] = [picture(address, name) for name in (drawn.values() if isinstance(drawn, dict) else drawn)]
     return said
+
+
+def picture(address: str, name: str) -> dict:
+    """A picture as the app asks for it: the words in it, and how many lines are drawn, not its bytes (another gnuplot writes them otherwise)."""
+    reply = requests.get(f"{address}/plot.php/{name}", timeout=60)
+    return {"status": reply.status_code, "type": reply.headers.get("Content-Type", "").split(";")[0],
+            "words": re.findall(r"<text[^>]*>(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?</text>", re.sub(r"</?tspan[^>]*>", "", reply.text), re.S)[:60],
+            "drawn": len(re.findall(r"<(?:path|polyline|polygon)\b", reply.text))}
+
+
+def widget(address: str, name: str) -> dict:
+    reply = requests.get(f"{address}/cors.php", params={"name": name}, timeout=60)
+    return {"status": reply.status_code, "sha256": hashlib.sha256(reply.content.replace(b"\r\n", b"\n")).hexdigest()}
 
 
 def ask(address: str, folder: str, out: str) -> None:
@@ -73,9 +94,12 @@ def ask(address: str, folder: str, out: str) -> None:
     with ThreadPoolExecutor(4) as pool:
         answers = dict(zip(paths, pool.map(lambda p: one(address, read(p)), paths)))
     seconds = round(time.time() - started, 1)
+    for path in choose(folder, WITH_PICTURES, drawing=True):
+        answers[f"with pictures: {path}"] = one(address, read(path), pictures=True)
+    answers["widgets"] = {name: widget(address, name) for name in WIDGET_FILES}
     with gzip.open(out, "wt", encoding="utf-8") as f:
         json.dump({"seconds": seconds, "answers": answers}, f, ensure_ascii=False, sort_keys=True)
-    print(f"{len(paths)} questions in {seconds} s")
+    print(f"{len(paths)} questions in {seconds} s, and {WITH_PICTURES} with pictures")
 
 
 def differences(expected, given, where: str = "") -> list:
