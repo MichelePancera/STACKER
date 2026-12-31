@@ -669,8 +669,8 @@ export const api = {
     call<{ settings: BankSettings }>("PUT", `/api/banks/${encodeURIComponent(bank)}/settings`, { settings, opened_as: openedAs }),
   checkedMarks: (bank: string) => call<{ checked: Record<string, CheckedMark> }>("GET", `/api/banks/${encodeURIComponent(bank)}/checked`),
   questions: (bank: string) => call<{ questions: QuestionItem[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/questions`),
-  versionChanges: (bank: string, path: string, index: number) =>
-    call<VersionChanges>("GET", `/api/banks/${encodeURIComponent(bank)}/versions/changes?path=${encodeURIComponent(path)}&index=${index}`),
+  versionChanges: (bank: string, path: string, commit: string) =>
+    call<VersionChanges>("GET", `/api/banks/${encodeURIComponent(bank)}/versions/changes?path=${encodeURIComponent(path)}&commit=${encodeURIComponent(commit)}`),
   versions: (bank: string, path: string) =>
     call<{ versions: Version[] }>("GET", `/api/banks/${encodeURIComponent(bank)}/versions?path=${encodeURIComponent(path)}`),
   refresh: (bank: string) => call<{ refreshed: boolean }>("POST", `/api/banks/${encodeURIComponent(bank)}/refresh`),

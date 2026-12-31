@@ -266,6 +266,8 @@ export function QuestionPage() {
         carry_on_with_ai: <CarryOnButton bank={bank} branch={draftBranch} path={path} />,
         improve: <ImproveButton bank={bank} paths={set.length ? set : [path]} />,
         edit,
+        // Before it goes in, not after: it was only at the foot of the versions' menu (T58, 2026-12-31).
+        what_changed: count && shown ? () => setComparing(shown) : false,
         // The draft's own file, before it is in the bank: a teacher in a hurry wants it in Moodle now (blind test, 2026-12-28).
         download_for_moodle: <MoodleDownload target={{ kind: "questions", bank, paths: set.length ? set : [path], branch: draftBranch }} />,
       }} />
@@ -325,7 +327,7 @@ export function QuestionPage() {
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
                   draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch}
                   discard={view === "draft" && draftBranch ? () => setDiscarding(true) : undefined} />
-                {comparing ? <VersionChangesDialog bank={bank} path={path} index={comparing.index} draft={comparing.draft} onClose={() => setComparing(null)} /> : null}
+                {comparing ? <VersionChangesDialog bank={bank} path={path} commit={comparing.commit} draft={comparing.draft} onClose={() => setComparing(null)} /> : null}
                 {discarding && draftBranch ? <DiscardDraftDialog bank={bank} branch={draftBranch} name={title} onlyPath={newInSet ? path : ""} onClose={() => setDiscarding(false)}
                   onStarted={() => navigate(newInSet ? draftHref(bank, nextInSet) : item ? questionHref(bank, path) : hrefFor("questions", { bank }))} /> : null}
               </div>

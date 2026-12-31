@@ -803,7 +803,7 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
         </div>
         {showRoad ? <div className="road-row"><Road current={roadAt} passed={roadAt === "check"} made="hand" end={end} /></div> : null}
         {ended ? steps : null}
-        {comparing && versions?.[newest] ? <VersionChangesDialog bank={bank} path={path} index={versions[newest].index} draft={false} onClose={() => setComparing(false)} /> : null}
+        {comparing && versions?.[newest] ? <VersionChangesDialog bank={bank} path={path} commit={versions[newest].commit} draft={false} onClose={() => setComparing(false)} /> : null}
         {ended ? <DescriptionCheck bank={bank} checks={descriptionChecks} /> : null}
         {kept.back && (dirty || shortWords) ? <BroughtBackLine at={kept.back.at} clashes={kept.back.clashes}
           onThrowAway={() => { dispatch({ type: "restoreAll" }); setShortForm(EMPTY_FORM); kept.forget(); }} /> : null}

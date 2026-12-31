@@ -470,6 +470,8 @@ def test_a_preview_goes_on_the_sitting_and_the_agent_hears_of_it_once(tmp_path):
     record = next(e["data"] for e in _events(client, sitting_id)[1] if e["data"].get("event") == "question_preview" and e["data"]["seq"] == by_commit)
     assert record["details"]["version_number"] == 1
     assert client.post(f"/api/sittings/{sitting_id}/preview", json={**asked, "commit": "gone"}).status_code == 409
+    gone = client.get("/api/banks/Bank/versions/changes", params={"path": RELATIVE_PATH, "commit": "gone"})
+    assert gone.status_code == 404 and "Open the question again" in gone.json()["detail"]
     unknown = client.post(f"/api/sittings/{sitting_id}/preview", json={"bank_name": "Elsewhere", "relative_path": "q.xml"})
     assert unknown.status_code == 404
     _, events = _events(client, sitting_id)

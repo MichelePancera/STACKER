@@ -1733,10 +1733,10 @@ def create_app(
         return {"versions": listed_versions(found)}
 
     @app.get("/api/banks/{bank_name}/versions/changes")
-    def version_changes(bank_name: str, path: str, index: int, request: Request,
+    def version_changes(bank_name: str, path: str, request: Request, index: int = -1, commit: str = "",
                         allowed: Allowed = Depends(guard("bank.read", "bank"))):
         """
-        What is different between the version at `index` (its place in /versions) and the one before it: for a draft, the
+        What is different between the version `commit` (or at `index`, its place in /versions) and the one before it: for a draft, the
         bank's current one. {"number", "against", "parts", "others"} (agents/version_changes.py).
         """
         from agents.question_bank import read_version_xml
@@ -1744,6 +1744,7 @@ def create_app(
         try:
             found = _browser(request, allowed.workspace).versions(bank_name, path)
             listed = listed_versions(found)
+            index = next((v["index"] for v in listed if v["commit"] == commit), -1) if commit else index
             if not 0 <= index < len(listed):
                 raise HTTPException(404, "That version isn't there any more. Open the question again.")
             before = next((v for v in listed[index + 1:] if not v["draft"]), None)

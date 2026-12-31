@@ -19,6 +19,9 @@ the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app d
 
 ## Still stops people (rounds 42 to 53, 2026-12-31)
 
+- **Rounds 62 and 63** (16 visits: 12 done, 4 partly; would use it: 6 yes, 10 maybe). Asked for now: taking one change of a proposal and not another (T29); a sight of a whole bank's health, for 400 old
+  questions (T58: it is Analyze, which they never opened); the exported file beside the original (T28); "what goes to the AI, and where is my work kept" in one plain place (T57, T58);
+  the Assistants page, too much at once (T57, T58); a question that had no deployed variants gets six from Improve, said in half a line (T29).
 - **An ugly variant in several questions** (T56): only one of them was mended.
 - **Two questions at once** (T18): the chat and the pill mix the two; which is which isn't said.
 - **A graph with a point to drag** (T08) was written, then lost to another change; not tried again.
