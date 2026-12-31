@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "stacker": {
-      "command": "python",
+      "command": "${STACKER_PYTHON:-python}",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/server.py"
       ],

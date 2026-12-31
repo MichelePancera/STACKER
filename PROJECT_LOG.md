@@ -103,6 +103,9 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
 - **Eight testers, round 60** (13¢): none said no, seven would open STACKER next time and one Moodle. What was put right: *the teacher was promised "variant 1 is x²+5x+6" twice and saw 2x²+10x−12*. The Author believed STACK can't choose a variant's
   values; it can (`stack_seed`). A promise the question doesn't keep is sent back to it by the code, with the way to keep it (`agents/promised_values.py`), so it holds with any model and costs its prompt nothing. Considered: forbidding the Planner to promise (the teacher asks for that
   example, and it can be had). Also: *Try every variant* says how it went, where the offer was; an Improve says what it did in words and folds the STACK code; "the question's text changed" only when a student would see it; and who said they write STACK questions gets every field, as in Moodle, on a new question too (the expert who chose Moodle never saw that the variables and PRTs were one press away).
+- *"Fix STACKER's skills to agree with STACKER as it is."* Analyze from Claude Code still tried every variant at once, the 47 minutes the app had stopped asking for: two first, and `check` with `every` for the others, when the person wants them. The
+  improvement skills no longer send anybody to the browser tests or to Ben's pipeline, have the testers' impressions asked for and the curious ones sent, say that a push is looked at where it arrives and on GitHub's run, and hold every change to a hundred
+  people and to the Mac. The plugin starts with `python`, which a Mac doesn't have: `STACKER_PYTHON` names another. Considered: `python3` for everybody (on Windows it opens the Microsoft Store).
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

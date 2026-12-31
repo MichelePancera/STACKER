@@ -28,6 +28,8 @@ people's Moodles can do; `master` is what STACK's documentation site shows; `dev
    - the sheets (`reference/stack-docs/cheat-sheets/`, a row in `MANIFEST.md` for a new one) and STACKER's own `documentation/`. **Same change, always**:
      a feature the sheets don't name doesn't exist for the assistants, one the documentation doesn't name doesn't exist for people.
    - Write the version beside anything newer than the oldest STACK our users may have ("from STACK 4.14"): older ones often ignore it in silence.
+   - if the release moves in `stack-api/`, the STACK the app installs on people's own computers moves with it (`stack-local/`): the same release and the same
+     Maxima, or the same question gets two answers;
 5. **Write an issue for the rest** in `docs/stack_upstream/issues_to_file.md`: moving the STACK-API's image, a new page or block, a change to a bank's
    questions, anything that needs Michele's choice. What it is, what it gives, what breaks, your recommendation. File it on Forgejo
    (`IDEMSInternational/STACKER`) when Michele says so, then delete it from the file. A fault of STACK's own stays a draft there: the person files it.

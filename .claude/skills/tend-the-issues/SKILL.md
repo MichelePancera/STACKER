@@ -14,6 +14,7 @@ app's users reported on the GitHub mirror (`gh issue list -R MichelePancera/STAC
    - *The same as another*: propose joining them.
    - *Needs a decision*: write the question, the options and your recommendation, in three lines.
    - *No longer wanted*: propose closing, with the reason. Don't close it yourself.
+   - *Kept only as a record* (what was decided and why, closed at once): leave it.
 3. **Never** turn an issue into a bigger feature than it asks for.
 4. Move what a newcomer would feel into `evals/next.md`.
 

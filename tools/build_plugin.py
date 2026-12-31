@@ -127,6 +127,9 @@ To change a skill or add one: `definitions/skills/` in STACKER, then a pull requ
    your clone's folder.
 3. `/reload-plugins`, or start Claude Code again.
 
+It starts with the command `python`. Where that isn't the Python with STACKER's packages (a Mac has only `python3`, or you made a
+`.venv`), set `STACKER_PYTHON` to the right one before you start Claude Code: `export STACKER_PYTHON="$PWD/.venv/bin/python"`.
+
 ## Use
 
 - Ask to work on a question in one of your banks, or to talk to STACKER's Guide: the `stacker` skill runs a
@@ -214,7 +217,7 @@ def files() -> dict:
             "homepage": "https://git.idems.international/IDEMSInternational/STACKER",
         }, indent=2) + "\n",
         os.path.join(PLUGIN_DIR, ".mcp.json"): json.dumps({"mcpServers": {SERVER: {
-            "command": "python", "args": ["${CLAUDE_PLUGIN_ROOT}/server.py"],
+            "command": "${STACKER_PYTHON:-python}", "args": ["${CLAUDE_PLUGIN_ROOT}/server.py"],
             "env": {"STACKER_HOME": "${STACKER_HOME:-}"},
         }}}, indent=2) + "\n",
         os.path.join(PLUGIN_DIR, "server.py"): _SERVER,

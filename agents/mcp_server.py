@@ -191,7 +191,8 @@ TOOLS = [
          "count": {"type": "integer", "description": "review_apply: replies this call (default 10)."},
          "wait": {"type": "integer", "description": "check: seconds to wait for news (default 60); the check goes on in the background."},
          "workers": {"type": "integer", "description": "check: questions at once (default: up to 16 on a local STACK-API, 2 on another)."},
-         "max_seeds": {"type": "integer", "description": "start: check at most this many variants a question (default: all)."},
+         "max_seeds": {"type": "integer", "description": "start: at most this many variants a question, `every` included (default: all)."},
+         "every": {"type": "boolean", "description": "check: the other random variants too, of the questions that passed on the first two. Only if the person wants it."},
          "size": {"type": "integer", "description": "review_batches: questions a batch (default: split so up to 10 subagents read at once)."},
          "describe": {"type": "string", "enum": ["none", "missing", "all"],
                       "description": ("review_batches: the same reading writes description files: for the questions "

@@ -17,7 +17,7 @@ Keep the person told; the work is in the background, so the chat is all they see
 - Never end a message while work runs without saying what is running and what comes next.
 
 1. **Choose.** `start` with `bank` (a name; `list_banks` gives them) or `path`; `only` narrows (`["Unit 3"]`, `["*eigen*"]`). Say what was chosen. Then `check` once: the free check starts in the background now.
-   Over 300 questions: offer `max_seeds` 5 (about half the time on HELM; a fault on the other variants goes unseen).
+   It tries two random variants of each question. The others wait for step 5; over 300 questions, offer `max_seeds` 5 as their limit.
 2. **Groups first (the bank organizer).** Ask for a course outline if they have one. `organize` (with `outline`), one subagent (sonnet) as it says; back, `organize_apply`.
    - Show the groups: `groups`. Each is a `sequence` (an order a student meets) or a `set` (no order, e.g. the questions left over). The person approves or changes them; their changes go back with `groups` and `text`. Groups are agreed before anything that reads them.
 3. **Ask once, then run everything at once.** In one message, about the parts that use their subscription (say how many questions and groups):
@@ -35,8 +35,10 @@ Keep the person told; the work is in the background, so the chat is all they see
    - after `group_review_apply`: `study` with the outline (opus), the set as teaching; back: `study_apply`.
    Replies listed to ask again: one more subagent with what to fix.
 4. **The check, meanwhile.** `check` again and again until it says done; after each call one short line: where it stands, each `new:` kind with its example. `stop` if the person wants it stopped. Then `bank_view`.
+   On a STACK shared with others the check is slow, a few questions a minute: say so at the start. One of the person's own (`STACK_API_URL`) is many times faster.
 5. **Report**, when everything started is done: `summary`, shown as it comes. The headline counts only real problems. As teaching comes first: say in two or three sentences of your own what the set does for a student and the one change that would help most, then what must be fixed. By group shows what each group's reviewer found and what the group is missing.
    Then `report`: the same as a page (report.html in the run). Give its link; if you can publish a private page, publish it and give that link too.
+   Last, if `check` said that some questions have more variants: what two can miss, and the offer to try them all (`check` with `every`), free, while you go on with step 6.
 6. **Decide.** Finding by finding, worst first, with a marker `[3/9] F3`: `finding` for its questions, then the person's choice with `decide`:
    - `batch`: fix it in the batch (the default for anything that needs writing);
    - fix it here instead, for a small mechanical fix: `working_copy`, edit, `recheck`, then `decide` fixed; worse than before: `working_copy` with `reset`;

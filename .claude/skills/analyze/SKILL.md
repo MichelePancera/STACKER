@@ -8,9 +8,9 @@ definitions/skills/analyze/SKILL.md (the plugin copies it); tests/test_bank_anal
 
 Read `definitions/skills/analyze/SKILL.md` and follow it.
 
-Here the steps run as a command, not as the `analyze` tool: `python -m agents.bank_analysis <action>`, every argument an option of the same name, e.g.:
+Here the steps run as a command, not as the `analyze` tool: `python -m agents.bank_analysis <action>`, every argument an option of the same name. Use the repo's own Python if there is one (`.venv/bin/python`, on Windows `.venv\Scripts\python`); on a Mac with none, `python3`. E.g.:
 - `python -m agents.bank_analysis start --bank calculus --only "*limits*"`
-- `python -m agents.bank_analysis check --run <run>` (the check goes on in the background; each call waits up to a minute for news)
+- `python -m agents.bank_analysis check --run <run>` (the check goes on in the background; each call waits up to a minute for news; `--every` for the other random variants)
 - `python -m agents.bank_analysis review_batches --run <run> --describe missing`
 - `python -m agents.bank_analysis decide --run <run> --finding F3 --path "*" --choice batch`
 - `python -m agents.bank_analysis groups --run <run> --text "<the edited groups>"`

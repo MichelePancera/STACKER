@@ -19,6 +19,6 @@ Read `../improve-stacker/ground_rules.md`. Work on one road at a time, from the 
    Remove what the new road replaces: two ways to do the same thing are one more thing to understand.
 5. **On each screen left**: one main button, one place that says what is happening, words a teacher uses. Things for experts go one step away.
 6. **Check that the same can be asked in the chat**, in one message.
-7. Update the page's entry in `pages.json`, its `next/` states, its help page, and the browser test.
+7. Update the page's entry in `pages.json`, its `next/` states, its help page, its line in `control_hints.json`, and the Python tests.
 
 Done when the walk shows fewer clicks, nobody lost a decision they wanted, and the numbers before and after are in the round's page.
