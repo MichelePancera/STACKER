@@ -107,6 +107,15 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   improvement skills no longer send anybody to the browser tests or to Ben's pipeline, have the testers' impressions asked for and the curious ones sent, say that a push is looked at where it arrives and on GitHub's run, and hold every change to a hundred
   people and to the Mac. The plugin starts with `python`, which a Mac doesn't have: `STACKER_PYTHON` names another. Considered: `python3` for everybody (on Windows it opens the Microsoft Store).
 - **The STACK for Windows had no certificates**, so a question that takes a library from the internet (`stack_include`, `stack_include_contrib`) failed there and nowhere else. Found before it was published, by asking it and the STACK in Docker the same 60
+- **Eight testers, round 61** (21¢, no error of the app): four finished, four in part; one would use it now, seven maybe; next time six would open STACKER
+  and two Moodle. What was put right:
+  *a function that doesn't exist* typed by an expert was "ready to add": neither Maxima nor STACK complains, and what is built on it comes out wrong. The
+  check by hand and Analyze now stop there and name the one meant ("did you mean rand_with_prohib?"). It is the check the authors already had, so one code.
+  *A question without tests whose box refuses its own model answer* passed: STACK's default test said NULL and it was read as nothing to say.
+  *"What do you want to do?"* opened over the Questions list of people who had just chosen it: taken away, not moved, since the Overview asks the same in its page.
+  *Try several answers at once* gives each response tree its own mark and words. *Bring in from Moodle* shows what a new version changes, line by line, before
+  it is pressed. *"In your bank now"* stands on the card of a question written in the chat, whose older words still say it is a draft; rewriting what an
+  assistant said was the other way, and a conversation should stay as it was. *Every variant tried: 0* counted only deployed ones.
   questions of STACK's library; now 60 of 60 alike, at the same speed. The 28 questions it was tried on before included none of that kind.
 - GitHub's run of the tests goes in four parts: whole, it took 19 minutes of the 20 it has.
 

@@ -186,7 +186,7 @@ def _known_by(xml: str) -> tuple:
 
 def already_here(found: list, bank) -> dict:
     """
-    {number: {"path", "same", "what": [the parts the file has otherwise]}} for the questions the bank already has:
+    {number: {"path", "same", "what": [the parts the file has otherwise], "parts" and "others": how (version_changes)}} for the questions the bank already has:
     by ID number, else by name when no other question here, or in the file, has that name. Reads the bank only.
     """
     from agents import question_bank
@@ -215,9 +215,11 @@ def already_here(found: list, bank) -> dict:
         try:
             told = changes(here[path], question_bank.stored_form(xml, bank.path))
         except (ValueError, SyntaxError):   # one of the two can't be compared: shown as different, to look at
-            return {"path": path, "same": False, "what": []}
-        what = [part["name"] for part in told["parts"]] + [o for o in told["others"] if not o.startswith("the STACK version")]
-        return {"path": path, "same": not what, "what": what}
+            return {"path": path, "same": False, "what": [], "parts": [], "others": []}
+        others = [o for o in told["others"] if not o.startswith("the STACK version")]
+        what = [part["name"] for part in told["parts"]] + others
+        # Line by line too: "New version · question text" didn't say what the bank's one would lose (T28, 2026-12-31).
+        return {"path": path, "same": not what, "what": what, "parts": told["parts"], "others": others}
     return {number: against(number) for number in known}
 
 

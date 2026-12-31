@@ -40,7 +40,6 @@ import { useTyped } from "../shell/useTyped";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, batchApi, documentApi, setApi, workApi, type SetRow } from "../api";
-import { markOverviewSeen } from "../shell/Overview";
 import { editHref, shortDate, useBankQuestions } from "../bankData";
 import { LAST_ROAD, NewRoads, ROADS, type RoadChoice } from "../components/NewRoads";
 import { BringInButton } from "../work/BringIn";
@@ -131,7 +130,6 @@ export function NewQuestionPage() {
   /* At once: the Guide writes or changes it itself, checked by STACK, with no practice
      students (agents/guide_work.py). Its page opens by itself when the draft is there. */
   const startQuick = async () => {
-    markOverviewSeen();  // it opened over the question being written, on the way through Questions (live try, 2026-12-28)
     setBusy(true);
     setFailure(null);
     const words = description.trim();

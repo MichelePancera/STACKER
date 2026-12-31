@@ -352,6 +352,16 @@ def test_it_tries_two_variants_and_offers_the_others_with_their_time(bank, monke
     assert shown["all_tried"]["questions"] == 3 and shown["all_tried"]["variants"] >= 3 * 30 and shown["all_tried"]["wrong"] == 0
 
 
+def test_a_random_question_with_no_variant_of_its_own_counts_the_ones_it_was_tried_on(tmp_path, monkeypatch):
+    """"Every random variant was tried: 0" (T48, 2026-12-31): such a question is tried on seeds of our own."""
+    path = tmp_path / "q.xml"
+    path.write_text("<quiz><question type=\"stack\"><questionvariables><text>a: rand(9);</text></questionvariables></question></quiz>", encoding="utf-8")
+    monkeypatch.setattr(runs.bank_analysis, "left_to_try", lambda info, results: [])
+    info = {"questions": [{"path": "q", "xml": str(path)}]}
+    said = runs._all_tried(info, {"every": True}, {"q": {"path": "q", "level": 0, "all_variants": True}})
+    assert said["questions"] == 1 and said["variants"] > 1
+
+
 def test_a_server_that_stops_answering_never_writes_over_what_was_found(bank, monkeypatch):
     _many_variants(bank)
     calls = []

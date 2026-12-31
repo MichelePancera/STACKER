@@ -23,6 +23,7 @@ can't answer (the draft doesn't render, a test double with no render), this
 says nothing: the STACK-API check that follows reports what is wrong.
 """
 
+import difflib
 import re
 
 from agents.forbidden_names import _STRING_OR_COMMENT, _maxima_stretches, maxima_names
@@ -83,8 +84,21 @@ def _with_probe(xml: str, names: list) -> str:
     return re.sub(r"(<questiontext[^>]*>\s*<text>(?:<!\[CDATA\[)?)", lambda m: m.group(1) + probe, xml, count=1)
 
 
-def unknown_function_problems(fields_text: str, xml: str, client) -> list:
-    """One line per name the question calls that the engine says is no function; [] when it can't tell."""
+# Lisp's own names, and what they are called in Maxima: close spelling would name the wrong one.
+_MEANT = {"floatp": "floatnump"}
+
+
+def meant(name: str) -> str:
+    """The function of Maxima's or STACK's that `name` was probably meant to be, "" when none is close: one that `name` only writes longer
+    (`rand_with_prohibited_values`, typed by an expert from memory, T27, 2026-12-31), or nearly the same letters."""
+    if name in _MEANT:
+        return _MEANT[name]
+    shorter = [known for known in KNOWN_FUNCTIONS - FORBIDDEN_FUNCTIONS if len(known) > 7 and name.startswith(known)]
+    return max(shorter, key=len) if shorter else next(iter(difflib.get_close_matches(name, KNOWN_FUNCTIONS - FORBIDDEN_FUNCTIONS, 1, 0.85)), "")
+
+
+def unknown_functions(fields_text: str, xml: str, client) -> list:
+    """[(name, where it is first called)] for each name the question calls that the engine says is no function; [] when it can't tell."""
     calls = called_names(fields_text)
     if not calls or client is None:
         return []
@@ -101,9 +115,25 @@ def unknown_function_problems(fields_text: str, xml: str, client) -> list:
     answers = [answer.strip() for answer in found.group(1).split(",")]
     if len(answers) != len(names):
         return []
+    return [(name, calls[name]) for name, answer in zip(names, answers) if answer == "false"]
+
+
+def unknown_function_problems(fields_text: str, xml: str, client) -> list:
+    """One line for each, for an author to put right."""
     return [
-        f"`{name}(` in {calls[name]}: neither Maxima nor STACK has a function {name}, and Maxima "
+        f"`{name}(` in {where}: neither Maxima nor STACK has a function {name}, and Maxima "
         f"doesn't stop on it: the call stays as written and anything built on it is never true. "
-        f"Use the function you meant, or define it in the question."
-        for name, answer in zip(names, answers) if answer == "false"
+        f"{f'Did you mean `{meant(name)}`?' if meant(name) else 'Use the function you meant, or define it in the question.'}"
+        for name, where in unknown_functions(fields_text, xml, client)
     ]
+
+
+def unknown_functions_in(xml: str, client) -> list:
+    """The same for a whole question, in words for the person: the hand editor's check and Analyze."""
+    from agents.human_edit import fields_text_from_xml
+    try:
+        found = unknown_functions(fields_text_from_xml(xml), xml, client)
+    except ValueError:   # a question the fields can't show: STACK's own check is all there is
+        return []
+    return [f"There is no function {name} in Maxima or STACK{f': did you mean {meant(name)}?' if meant(name) else '.'} "
+            "Maxima doesn't stop on it: it leaves the call as it is written, and what is built on it comes out wrong." for name, _ in found]

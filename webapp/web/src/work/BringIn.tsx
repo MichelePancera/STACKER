@@ -19,6 +19,7 @@ import { hrefFor } from "../shell/pages";
 import { useCompose } from "../chat/chatWindow";
 import { useChat } from "../chat/useChat";
 import { Badge, Button, Dialog, ErrorCard, useToast } from "../components/ui";
+import { Different } from "./VersionChanges";
 import { forgetBankWork } from "./workData";
 
 const FROM_FILE = "\u0000file";
@@ -202,6 +203,11 @@ export function BringInDialog({ bank, categories, onClose, file: given, onAdded 
                         : result?.tried ? <Badge tone={result.works ? "success" : "warning"}>{result.works ? "Works" : "Has a problem"}</Badge>
                           : trying || come > TRIED_HERE ? null : <span className="muted small">Not tried</span>}
                     </label>
+                    {q.here && !q.here.same && !copies && q.here.parts.length ? (
+                      <details className="bring-in__problem small"><summary>What changes in your bank’s one</summary>
+                        <Different parts={q.here.parts} />
+                        <p className="muted">The one in your bank now stays in its History.</p></details>
+                    ) : null}
                     {result?.tried && !result.works ? (
                       <div className="bring-in__problem small">
                         <details><summary>What STACK says</summary><p className="bring-in__words">{result.words}</p></details>

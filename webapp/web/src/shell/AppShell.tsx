@@ -224,7 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {bare ? null : <DockSlot />}
         </div>
       </KeepProvider>
-      {overview.shown && !bare ? <OverviewDialog first={overview.shown === "first"} onClose={overview.close} onAbout={overview.open} /> : null}
+      {overview.shown && !bare ? <OverviewDialog onClose={overview.close} /> : null}
       <AddingTray />
       {bare ? null : <WordHints />}
     </div>

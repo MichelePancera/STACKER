@@ -49,14 +49,6 @@
       "yes": "Yes", "yes_says": "Questions open with every field, as in Moodle: variables, response trees, tests.",
       "no": "No, or only a little", "no_says": "Questions open with their text, the right answer and the feedback. The rest is one click away.",
       "later": "It decides how much of a question’s form you see at first. Settings › Display changes it."
-    },
-    "first": {
-      "title": "What do you want to do?",
-      "one": "Make a question", "one_says": "Describe it and the AI writes and tests it, or write it yourself.",
-      "several": "Make several together", "several_says": "A set on one topic, or a sheet of exercises.",
-      "browse": "See the questions in the bank", "browse_says": "Read, try, change or download them for Moodle.",
-      "ask": "Just ask", "ask_says": "Say it in the chat, in your own words.",
-      "look": "Look around first"
     }
   },
 

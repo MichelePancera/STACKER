@@ -359,6 +359,12 @@ def check_sorted(relative: str, xml_path: str, plan_path: str, client, bank_root
     quality/results.jsonl (tools/build_community_bank.py, tools/community_duplicates.py).
     """
     record = check_one(relative, xml_path, plan_path, client, bank_root, own_tests_only=True, max_seeds=max_seeds)
+    if record["level"] >= 0:
+        from agents.unknown_functions import unknown_functions_in
+        with open(xml_path, encoding="utf-8") as f:
+            unknown = unknown_functions_in(f.read(), client)
+        if unknown:   # first: the rest is most often what comes of it
+            record.update(level=max(record["level"], 2), failed=unknown + record["failed"])
     if record["level"] == 2 and all(_HOUSE_RULE.search(m) for m in record["failed"]):
         record["level"] = HOUSE_RULES
     elif record["level"] == 2 and any(_RUNTIME_ERROR.search(m) for m in record["failed"]):
@@ -462,6 +468,7 @@ def first_finding(record) -> str:
 # The kinds of finding, in plain words, so the chat says "7 questions: the syntax hint is a right answer" once
 # instead of 7 lines. Read from the community banks' 1,551 results (2026-11-30). First match wins.
 KINDS = [
+    (r"^There is no function", "it calls a function STACK doesn't have"),
     # Named before the model answer, which gets no marks only because nothing runs (the planted course, 2026-12-29).
     (r"errors at runtime", "the question stops with an error"),
     (r"Render failed|did not run the test|upgrade/validation error|the check crashed", "doesn't run in STACK"),
@@ -1879,6 +1886,8 @@ _UNIT_PRINTED = re.compile(r"(?:(\w[\w ]*): )?a coefficient 0 or ±1 printed: (`
 def plain_words(detail: str) -> str:
     """STACK's message as one plain phrase: what went wrong, in a line a teacher reads at a glance."""
     text = re.sub(r"\s+", " ", detail or "").strip()
+    if text.startswith("There is no function"):
+        return re.split(r"(?<=[?.]) ", text, maxsplit=1)[0]
     test = _TEST_FAILED.search(text)
     if "test case(s) failed" in text and test:
         number, prt, got, expected = test.groups()

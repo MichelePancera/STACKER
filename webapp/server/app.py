@@ -110,6 +110,7 @@ from agents.interface_decision import DECISION_MARKER
 from agents.navigation_request import NAVIGATION_MARKER, NavigationRequest
 from agents.question_banks import resolve_bank
 from agents.session import new_session, use_session
+from agents.unknown_functions import unknown_functions_in
 from webapp.server import foundations
 from webapp.server import model_list
 from webapp.server.conversations import (
@@ -2175,6 +2176,28 @@ def _status(editor: dict) -> dict:
     return {"kind": status[0], "message": status[1]}
 
 
+_SEED = re.compile(r"^Seed (\S+): ")
+
+
+def _in_short(messages: list) -> list:
+    """
+    STACK's messages for the person who wrote the question: the first variant that fails in full, the others counted (the table
+    under them shows each), without the marks of a web page in them. An assistant still reads them all, as they are.
+    """
+    first, others, seeds, tidy = None, 0, 0, []
+    for message in messages:
+        seed = _SEED.match(message)
+        if seed:
+            seeds += 1
+            first = first or seed.group(1)
+        if seeds > 1 and (seed or message.startswith("  ")):
+            others += 1 if seed else 0
+            continue
+        message = re.sub(r"</?[a-z][^>]*>", "", message).strip().replace("Test case , ", "The model answers (the question has no test of its own), ")
+        tidy.append(message.replace("got score None", "got no mark").replace(", penalty None (expected 0)", ""))
+    return tidy + ([f"{others} other variant{'s' if others != 1 else ''} fail{'s' if others == 1 else ''} too."] if others else [])
+
+
 def _check_to_add(xml: str) -> dict:
     """_check, for Add to bank: this very question having just passed, or being checked now, that is the answer (agents/checked_already.py)."""
     return _check(xml, again=False)
@@ -2192,8 +2215,13 @@ def _check(xml: str, again: bool = True) -> dict:
     if result.connection_error:
         return {"passed": False, "unreachable": True, "messages": [str(result.connection_error)], "observations": [],
                 "failing_tests": [], "tried": tests_tried(xml, None)}
+    # Alone, when there are any: whatever else STACK found is most often only what comes of it.
+    unknown = unknown_functions_in(xml, client)
+    if unknown:
+        return {"passed": False, "unreachable": False, "messages": unknown, "observations": [], "failing_tests": [],
+                "tried": tests_tried(xml, getattr(result, "test_response", None))}
     return {
-        "passed": bool(result.passed), "unreachable": False, "messages": [str(m) for m in result.messages],
+        "passed": bool(result.passed), "unreachable": False, "messages": _in_short([str(m) for m in result.messages]),
         # Each in the engine's own numbers (QtestObservation.describe), as the Planner review quotes them.
         "observations": [o.describe() for o in (result.observations or [])],
         # The tests that fail, in words, for Add to bank's refusal (agents/own_tests.py).

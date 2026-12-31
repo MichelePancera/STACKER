@@ -1217,7 +1217,7 @@ export const moodleApi = {
 export interface FileQuestion {
   number: number; name: string; kind: string; category: string; problem: string;
   /* The question of the bank it is, and what the file has otherwise; null when the bank has none like it. */
-  here: { path: string; same: boolean; what: string[] } | null;
+  here: { path: string; same: boolean; what: string[]; parts: VersionChanges["parts"]; others: string[] } | null;
 }
 export const bringInApi = {
   read: (bank: string, xml: string) => call<{ questions: FileQuestion[] }>("POST", `${bankPath(bank)}/bring-in/read`, { xml }),

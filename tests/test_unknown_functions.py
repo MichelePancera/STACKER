@@ -96,3 +96,23 @@ def test_stacks_real_intervals_are_known():
     """They have a display and no definition, so the engine says "no function" (T50, 2026-12-30)."""
     fields = FIELDS + "\nQUESTIONVARIABLES:\nta: oo(1, inf);\ntb: %union(cc(1,2), oc(3,4), co(5,6));\ntc: notafunction(2);\n"
     assert {"oo", "cc", "oc", "co"}.isdisjoint(called_names(fields))
+
+
+def test_the_function_meant_is_named():
+    """An expert typed two names from memory; STACK said nothing, and the app said "ready to add" (T27, 2026-12-31)."""
+    from agents.unknown_functions import meant, unknown_functions_in
+    assert meant("rand_with_prohibited_values") == meant("rand_with_prohibited") == "rand_with_prohib"
+    assert meant("floatp") == "floatnump" and meant("my_very_own_thing") == ""
+    xml = re.sub(r"(<questionvariables>\s*<text>(?:<!\[CDATA\[)?)", lambda m: m.group(1) + "a: rand_with_prohibited(-5,5,[0]);\n",
+                 apply_fields_to_xml("", FIELDS_FORMAT_EXAMPLE, "q"), count=1)
+    assert "rand_with_prohibited" in xml
+    said = unknown_functions_in(xml, _Engine(missing={"rand_with_prohibited"}))
+    assert len(said) == 1 and said[0].startswith("There is no function rand_with_prohibited in Maxima or STACK: did you mean rand_with_prohib?")
+
+
+def test_a_failed_check_is_said_shortly_and_without_the_marks_of_a_page():
+    """Thirty variants failing for one reason were thirty paragraphs with HTML in them (T27, 2026-12-31)."""
+    from webapp.server.app import _in_short
+    said = _in_short(["Seed 7: does not pass", "  Test case , PRT prt1: got score None", "Seed 8: does not pass", "  <b>the same</b>", "Seed 9: does not pass", "  again"])
+    assert not any("<" in line or "None" in line for line in said), said
+    assert said[-1] == "2 other variants fail too."

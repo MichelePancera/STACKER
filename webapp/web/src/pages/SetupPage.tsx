@@ -20,7 +20,6 @@ import { nextState, verbOf } from "../components/nextActions";
 import { BankAdder, BanksProblem, ChoiceCards, KeyForm, reloadSettings, useDesktopSettings } from "../settings/parts";
 import { WhereStackRuns } from "../settings/stackHere";
 import { useScreen } from "../chat/useChat";
-import { markOverviewSeen } from "../shell/Overview";
 import { hrefFor } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
 import { BringInDialog } from "../work/BringIn";
@@ -38,8 +37,6 @@ export function SetupPage() {
   const navigate = useNavigate();
   useEffect(() => { document.title = `Welcome · ${APP_NAME}`; }, []);
   useScreen({ page: "other" });
-  // The start asks what the person wants to do, so the first bank page doesn't ask it again (shell/Overview.tsx).
-  useEffect(() => { if (available) markOverviewSeen(); }, [available]);
   const go = (to: Step) => navigate(hrefFor("setup", { step: to }));
   // Setup is marked done first, so Home no longer sends the person back here.
   const enter = (to: string) => settingsApi.setupDone().then(() => { reloadSettings(); navigate(to, { replace: true }); }, () => navigate(to, { replace: true }));

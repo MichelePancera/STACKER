@@ -1072,3 +1072,14 @@ def test_stacks_vague_error_names_the_box_with_no_model_answer(monkeypatch):
     xml = "<input><name>ans1</name><tans>ta1</tans></input><input><name>ans2</name><tans><![CDATA[]]></tans></input>"
     _, error = StackApiClient(base_url="http://fake").render(f"<quiz><question>{xml}</question></quiz>")
     assert "ans2" in error and "ans1" not in error and "model answer" in error
+
+
+def test_the_model_answer_its_own_box_refuses_fails_the_check():
+    """
+    A question with no test gets one of STACK's own, without a number. When the box refuses the model answer that test says
+    NULL: taken for one that expects no mark, the question was "Checked, ready to add" with 0 of 10 right (T27, 2026-12-31).
+    """
+    from agents.stack_api_client import _is_blocking_mismatch
+    refused = {"score": None, "expectedscore": 1, "penalty": None, "expectedpenalty": 0, "answernote": "", "expectedanswernote": "NULL"}
+    assert _is_blocking_mismatch(refused, "")
+    assert not _is_blocking_mismatch(refused, "2")

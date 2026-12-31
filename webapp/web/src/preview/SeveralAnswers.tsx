@@ -19,7 +19,9 @@ const SETTLED = 2000;   // ms without a change before they are marked again: the
 type Inputs = Record<string, { samplesolution?: Record<string, unknown>; render?: string }>;
 /* One answer tried, as a question test says it: what goes in each box, and how each tree ended. */
 export type TriedAnswer = { typed: string; answers: Record<string, string>; ended: Record<string, { note: string; score: number; penalty: number } | null> };
-type Row = { tried?: TriedAnswer; typed: string; mark?: string; tone?: string; says?: string };
+/* `parts`: for a question of several trees, each one's own mark and words (T31, 2026-12-31: one total, and "Correct answer, well
+ * done." twice in a row, said nothing about which part a student had lost). */
+type Row = { tried?: TriedAnswer; typed: string; mark?: string; tone?: string; says?: string; parts?: { name: string; mark: string; says: string }[] };
 
 /* The boxes one types in, or none when one of them is something else. */
 export function typedBoxes(reply: StackReply | null): string[] {
@@ -47,8 +49,16 @@ const whyRefused = (reply: StackReply) =>
 function read(typed: string, reply: StackReply): Row {
   if (!reply.isgradable) return { typed, mark: "Not marked", tone: "warning", says: "Not accepted as typed: the student loses nothing, and is told why." };
   const total = Number((reply.scoreweights as { total?: number } | undefined)?.total ?? 1), score = Number(reply.score ?? 0);
-  const said = [textOf(reply.specificfeedback).replace(/\[\[feedback:\w+\]\]/g, ""), ...Object.values((reply.prts ?? {}) as Record<string, unknown>).map(textOf)].filter(Boolean).join(" ");
-  return { typed, mark: `${(score * total).toFixed(2)} of ${total.toFixed(2)}`, tone: score >= 0.9999 ? "ok" : score > 0 ? "warning" : "bad", says: said };
+  const general = textOf(reply.specificfeedback).replace(/\[\[feedback:\w+\]\]/g, "").trim();
+  const trees = Object.entries((reply.prts ?? {}) as Record<string, unknown>);
+  const weights = (reply.scoreweights ?? {}) as Record<string, number>;
+  const results = (reply.prtresults ?? {}) as Record<string, { score: number | null }>;
+  const parts = trees.length < 2 ? undefined : trees.map(([name, html]) => {
+    const got = results[name]?.score, of = Number(weights[name] ?? 0) * total;
+    return { name, says: textOf(html), mark: got === null || got === undefined ? "not marked" : of ? `${(Number(got) * of).toFixed(2)} of ${of.toFixed(2)}` : "" };
+  });
+  const said = parts ? general : [general, ...trees.map(([, html]) => textOf(html))].filter(Boolean).join(" ");
+  return { parts, typed, mark: `${(score * total).toFixed(2)} of ${total.toFixed(2)}`, tone: score >= 0.9999 ? "ok" : score > 0 ? "warning" : "bad", says: said };
 }
 
 const endedOf = (reply: StackReply): TriedAnswer["ended"] =>
@@ -128,7 +138,9 @@ export function SeveralAnswers({ previewId, seed, language, boxes, onKeep, memor
           <table className="marking"><thead><tr><th scope="col">Answer</th><th scope="col">Mark</th><th scope="col">What the student is told</th></tr></thead>
             <tbody>{rows.map((r, i) => (
               <tr key={i}><td><code>{r.typed}</code></td><td>{r.mark ? <span className={r.tone === "warning" ? "small" : `${r.tone} small`}>{r.mark}</span> : <span className="muted small">…</span>}</td>
-                <td className="small"><Told text={r.says ?? ""} /></td></tr>))}</tbody></table>
+                <td className="small">{r.parts?.map((p) => (
+                  <p key={p.name}><b>{p.name}</b>{p.mark ? ` · ${p.mark}` : ""}{p.says ? <>: <Told text={p.says} /></> : null}</p>))}
+                  <Told text={r.says ?? ""} /></td></tr>))}</tbody></table>
         ) : null}
         {onKeep && tried.length && !running && !stale ? (
           <div><Button size="sm" icon="plus" onClick={() => onKeep(tried)}>{tried.length === 1 ? "Keep it as a question test" : `Keep these ${tried.length} as question tests`}</Button></div>
