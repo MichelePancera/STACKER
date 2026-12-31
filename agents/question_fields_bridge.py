@@ -378,6 +378,11 @@ def _parse_edit(text: str, old_model: Optional[QuestionModel], has_inputs: bool)
         return fields
 
 
+def _tags_twice(xml: str) -> bool:
+    tags = re.findall(r"\[\[\s*feedback:\s*(\w+)\s*\]\]", xml)
+    return len(tags) != len(set(tags))
+
+
 def apply_fields_to_xml(old_xml: str, new_fields_text: str, question_title: str) -> str:
     """
     Map an edited fields-text back to XML — the write half of the bridge.
@@ -423,4 +428,7 @@ def apply_fields_to_xml(old_xml: str, new_fields_text: str, question_title: str)
         if lost > 0:   # a new question without its pictures is worse than no change (2026-12-29)
             raise ValueError(f"This change can't be written without losing {'a picture' if lost == 1 else f'{lost} pictures'} "
                              "of this question, so it isn't made. Change it in Moodle, then bring it in again.")
+    if _tags_twice(xml) and not _tags_twice(old_xml):
+        from agents.moodle_import_defaults import one_tag_each
+        xml = one_tag_each(xml)
     return apply_settings(xml, new_fields.settings)  # last, on whichever road wrote it; what it leaves out stays

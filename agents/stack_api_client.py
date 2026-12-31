@@ -50,7 +50,7 @@ from typing import Optional
 from dotenv import load_dotenv
 import requests
 
-from agents import checked_already, moodle_refuses
+from agents import checked_already, moodle_refuses, stack_answers
 from agents.moodle_import_defaults import explicit_specificfeedback
 from agents.display_check import display_problems, split_display_problems
 from agents.syntax_hint_check import hint_problems, hinted_inputs, latex_hint_problems, xml_submitting_hints
@@ -752,7 +752,15 @@ class StackApiClient:
 
     def render(self, xml: str) -> tuple:
         """POST /render. Returns (response_dict, error_message)."""
-        return self._post("render", {"questionDefinition": xml})
+        if not stack_answers.one_variant(xml):
+            return self._post("render", {"questionDefinition": xml})
+        asked = "render\n" + xml   # a /test of the same words is another answer
+        known = stack_answers.known(self.base_url, asked)
+        if known:
+            return known, None
+        data, error = self._post("render", {"questionDefinition": xml})
+        stack_answers.keep(self.base_url, asked, data)
+        return data, error
 
     def test(self, xml: str) -> tuple:
         """
@@ -769,7 +777,11 @@ class StackApiClient:
             if watcher and watcher.stopped():
                 watcher.cut = True
                 return None, "Stopped before every variant was tried."
-            answer = self._post("test", {"questionDefinition": _xml_with_seeds(xml, seeds) if len(groups) > 1 else xml}, timeout=TEST_TIMEOUT_SECONDS)
+            question = _xml_with_seeds(xml, seeds) if len(groups) > 1 else xml
+            known = stack_answers.known(self.base_url, question)
+            answer = (known, None) if known else self._post("test", {"questionDefinition": question}, timeout=TEST_TIMEOUT_SECONDS)
+            if not known:
+                stack_answers.keep(self.base_url, question, answer[0])
             if watcher and "Could not reach" in (answer[1] or ""):
                 watcher.lost = watcher.lost or answer[1]
             if watcher:

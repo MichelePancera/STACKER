@@ -197,7 +197,7 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
     title, old = question_title(info, item["path"]), place.current_xml
     result = guide_work._written(request, bank, title, old, only_that=True)
     if not result.succeeded:
-        raise ValueError(guide_work._not_written(result))
+        raise ValueError(guide_work.not_written_plainly(result))
     chosen = {line.split(":", 1)[0] for line in item["what"]}
     tries = [t for t in _tries(folder, item["path"]) if t["finding"] in chosen]
     said, still = _second_look(result.final_xml, tries)
@@ -263,7 +263,7 @@ def _write(run: str, folder: str, bank, item: dict, saving, draft: list) -> dict
     request = "\n".join(filter(None, [item["request"], item["why"] and f"Why the set needs it: {item['why']}", _like_the_set(run)]))
     result = guide_work._written(request, bank, title)
     if not result.succeeded:
-        raise ValueError(guide_work._not_written(result))
+        raise ValueError(guide_work.not_written_plainly(result))
     xml = apply_settings(result.final_xml, f"NAME: {' '.join(title.split())}")
     category = _category(run, folder, item["group"])
     with reserved_new_question_path(save_path_for(category, file_name_for(title, set())), bank_root=bank.path, layout=bank.layout) as path:

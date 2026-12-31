@@ -183,3 +183,6 @@
 .ov-fold__title { font-size: 1rem; font-weight: 600; flex: none; }
 .ov-fold__says { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-fold__body { padding: var(--s2) var(--s5) var(--s5); }
+
+/* The first question, on the page and not over it (shell/Overview.tsx). */
+.knows-stack { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s3) var(--s5); }

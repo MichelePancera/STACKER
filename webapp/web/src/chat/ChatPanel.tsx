@@ -903,7 +903,11 @@ function CopyMessage({ text }: { text: string }) {
 }
 
 /* A line of a message: **bold**, `code`, and STACK's words with their hover line (shell/WordHints.tsx). */
-export function inline(text: string, line = text): ReactNode[] {
+/* "It isn't in the bank yet" stays in the chat after it is (three testers of three, 2026-12-31): said so that it holds before and after. */
+const NOT_YET = /\b(?:It|This)(?: is not|'s not|’s not| isn't| isn’t) in (?:the|your) bank yet\b/g;
+
+export function inline(said: string, line = said): ReactNode[] {
+  const text = said.replace(NOT_YET, "It goes in the bank when you press Add to bank");
   const out: ReactNode[] = [];
   // \x60 is the backquote: written so, the file's backquotes all pair up as template strings, which
   // the word check (tests/test_page_registry.py) relies on to tell words on screen from code.

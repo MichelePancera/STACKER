@@ -38,6 +38,7 @@ import { useAiReady } from "../chat/aiParts";
 import { useScreen } from "../chat/useChat";
 import { useDesktopSettings } from "../settings/parts";
 import { BANK_CHANGED } from "../shell/agentNavigation";
+import { KnowsStack } from "../shell/Overview";
 import { hrefFor, lastBank } from "../shell/pages";
 import { APP_NAME } from "../shell/appName";
 import { AnalyzeButton } from "../work/Analyze";
@@ -132,11 +133,13 @@ export function OverviewPage() {
           actions={<Button onClick={retryList}>Try again</Button>} details={listError.detail} />
       ) : null}
 
+      <KnowsStack />
       {!questions.length ? null : aiReady ? <><AskBox bank={bank} /><WaysToStart bank={bank} /></> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
 
       <div className="card ov-folds">
         <About bank={bank} overview={overview} />
         <Categories bank={bank} questions={questions} loading={loading} />
+        <WhoSees address={overview.data?.web_address ?? ""} known={!!overview.data} />
         <Settings key={reads} bank={bank} />
         <Fold id="ov-history" title="This bank so far" says={[
           activity?.started ? `since ${shortDate(activity.started)}` : "",
@@ -169,6 +172,22 @@ function Fold({ id, title, says, className, children }:
         <div className="ov-fold__body">{children}</div>
       </details>
     </section>
+  );
+}
+
+/* Who sees the questions and where they are: six testers of six asked, and nothing answered (2026-12-31). */
+function WhoSees({ address, known }: { address: string; known: boolean }) {
+  return (
+    <Fold id="ov-who" title="Who sees these questions" says={!known ? "" : address ? "whoever has access to the bank on GitHub" : "only you: they are on this computer"}>
+      <ul className="stack-s">
+        <li><b>Your bank.</b> {address ? <>Its questions are files kept on <a href={address} target="_blank" rel="noreferrer">GitHub ↗</a>, with a copy on this computer. Whoever may open that page sees them; if it is public, that is everybody. Who may is chosen there.</>
+          : "Its questions are files on this computer. Nobody else has them until you put the bank on GitHub or send them a file."}</li>
+        <li><b>Your students.</b> Nobody sees anything until you download questions for Moodle and import them there. The app isn't connected to your Moodle.</li>
+        <li><b>The AI.</b> When you ask it for something, what you write, and the questions and files it works on, go to the provider whose key you saved. If you ask for nothing, nothing is sent. <Link to="/settings/keys">AI keys</Link></li>
+        <li><b>STACK.</b> To show or check a question, it goes to the STACK server you use, on this computer or shared. <Link to="/settings/stack">STACK</Link></li>
+        <li><b>Everybody.</b> Only a question you make a community question goes to the open bank, for others to use. Private is the usual choice.</li>
+      </ul>
+    </Fold>
   );
 }
 

@@ -398,7 +398,7 @@ def main() -> int:
             # from ? ---
             def overview():
                 first = page.get_by_role("dialog", name="What do you want to do?")
-                knows = page.get_by_role("dialog", name="Have you written STACK questions before?")
+                knows = page.get_by_role("region", name="Have you written STACK questions before?")
                 dialog = page.get_by_role("dialog", name="About STACKER")
                 page.goto(base + "/setup/start")
                 expect(page.locator("main")).to_be_visible()
@@ -971,7 +971,7 @@ def main() -> int:
                 f.get_by_role("button", name="Fill in correct answers").click()
                 f.get_by_role("button", name="Check").click()
                 expect(f.locator(".mark")).to_contain_text("Mark")
-                page.get_by_role("button", name=re.compile(r"^Version 3 of 3")).click()
+                page.get_by_role("button", name=re.compile(r"^History: version 3 of 3")).click()
                 page.get_by_role("menuitemradio", name=re.compile("^Version 1")).click()
                 expect(page).to_have_url(re.compile(r"\?v=1$"))
                 expect(page.get_by_text("You're looking at version 1, not the current one.")).to_be_visible()
@@ -988,7 +988,7 @@ def main() -> int:
                 page.go_back()
                 expect(page).to_have_url(re.compile(r"\?v=1$"))
                 page.get_by_role("button", name="Go to current").click()
-                expect(page.get_by_role("button", name=re.compile(r"^Version 3 of 3 · current"))).to_be_visible()
+                expect(page.get_by_role("button", name=re.compile(r"^History: version 3 of 3"))).to_be_visible()
             run.check("question: variants, an older version, back to current", variants_and_versions)
 
             def edit_keeps_the_preview():
@@ -1450,7 +1450,7 @@ def main() -> int:
                 page.get_by_role("button", name="Throw them away").click()
                 # Back to the page it was opened from: the question.
                 expect(page).to_have_url(re.compile(r"/questions/algebra/expand_a_square/expand_a_square\.xml"))
-                expect(page.get_by_role("button", name=re.compile(r"^Version 2 of 2 · current"))).to_be_visible()
+                expect(page.get_by_role("button", name=re.compile(r"^History: version 2 of 2"))).to_be_visible()
                 expect(frame(page).locator(".frame-content[data-shown] > .que")).to_contain_text("Multiply out")
                 # How it is marked, read where the question is, with no editor (two STACK experts, 2026-12-30).
                 marked = page.locator("details", has=page.get_by_text("How it is marked"))
@@ -1461,7 +1461,7 @@ def main() -> int:
                 run.shot("question-how-it-is-marked")
                 marked.locator("summary").click()
                 # What this version changed, and that nothing else did (tester T28, 2026-12-29).
-                page.get_by_role("button", name=re.compile(r"^Version 2 of 2")).click()
+                page.get_by_role("button", name=re.compile(r"^History: version 2 of 2")).click()
                 page.get_by_role("menuitem", name="What changed in version 2").click()
                 compared = page.get_by_role("dialog", name="Version 2, against version 1")
                 expect(compared.locator(".is-now").first).to_contain_text("Multiply out", timeout=15_000)

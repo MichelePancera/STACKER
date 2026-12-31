@@ -195,6 +195,8 @@ For each round:
 
 ### STACK-API (`stack_api_client.py`, `STACK_API_URL`, default `localhost:3080`)
 
+What STACK answered about one variant is kept a week on this computer, `/test` and `/render` (`stack_answers.py`, `STACK_ANSWERS_FILE`): the same request is asked once.
+
 - **`POST /render`:**
   - `check_question` on one seed;
   - the unknown-functions probe;

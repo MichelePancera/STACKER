@@ -13,10 +13,13 @@ The **Overview** is a [bank](../glossary.md#bank)'s main page. The bank's name a
 - **Are they all right?** takes its place while there is no AI key: STACK checks the whole bank or a category for free, and [the report](analysis.md) says what to fix.
 - **Three other ways to make questions**, under the box: **Several together** ([a set or a quiz](set.md), written side by side), **From a document** ([an exercise sheet](document.md), whose exercises you choose from) and **Write it myself** ([the form](blank_question.md), free and without AI).
 
-Below the box there are four lines, each with a few words on what is inside. Click one to open it.
+The first time, a line above the box asks **Have you written STACK questions before?** The answer decides how much of a question's form you see at first; **Settings › Display** changes it.
+
+Below the box there are five lines, each with a few words on what is inside. Click one to open it.
 
 - **About this bank**: the bank's description. It is the bank's README file, the same one GitHub shows on the bank's page, so everyone who opens the bank sees the same description.
 - **Questions by category**: a bar for each top category, the most questions first. Pointing at a bar lists its subcategories. A bar opens [the bank's questions](questions.md) with that category shown.
+- **Who sees these questions**: where the questions are kept and who can read them: your colleagues, your students, the AI, the STACK server and everybody else.
 - **Settings**: the bank's own settings, the same for everyone who uses the bank (they are kept in the bank, on GitHub):
     - **STACK version on your Moodle**: the version of STACK on the Moodle the bank's questions go to, or **Not set**. Every question saved in the bank, and every file from **Download for Moodle**, carries it. It matters because Moodle runs a question's [question tests](../glossary.md#question-tests) only when the question carries its STACK version; from STACK 4.15 its other checks report a question without one too. It also decides how detailed those tests can be: from STACK 4.13 a test checks every [answer note](../glossary.md#answer-note) on the way through the marking, before that only the last one. When the bank holds questions exported from your Moodle, a line under the list says which version they carry and how many do, with a button to use it. To find the version yourself, ask your Moodle's administrator, or see [STACK's testing page](https://docs.stack-assessment.org/en/STACK_question_admin/Testing/).
     - **Feedback for each part**: **Next to its answer box** (each part's feedback right under the part the student answered) or **All together after the question** (every part's feedback in one place, below the whole question).

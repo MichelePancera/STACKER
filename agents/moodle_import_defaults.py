@@ -247,6 +247,30 @@ _TAGGED = re.compile(r"\[\[\s*feedback:\s*(\w+)\s*\]\]")
 _SPECIFIC = re.compile(r"<specificfeedback\b.*?</specificfeedback>", re.DOTALL)
 
 
+def _one_tag_each_in(question: str) -> str:
+    if "[[lang" in question:   # each language has its own
+        return question
+    seen = set()
+
+    def once(tag):
+        if tag.group(1) in seen:
+            return ""
+        seen.add(tag.group(1))
+        return tag.group(0)
+    for part in (_QUESTIONTEXT, _SPECIFIC):   # beside its box first: that is where the student looks
+        question = part.sub(lambda m: _TAGGED.sub(once, m.group(0)), question, count=1)
+    return question
+
+
+def one_tag_each(xml: str) -> str:
+    """
+    Each tree's [[feedback:...]] once, the first kept: in the question text, then in the specific feedback. An author who
+    puts it beside the box can't see the one the question had below, so it was told of a fault it couldn't mend, three
+    times, and Improve ended with nothing (tester T58, 2026-12-31).
+    """
+    return _STACK_QUESTION.sub(lambda m: _one_tag_each_in(m.group(0)), xml)
+
+
 def _explicit_tags_in(question: str) -> str:
     found = _QUESTIONTEXT.search(question)
     if not found:

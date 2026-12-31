@@ -49,7 +49,7 @@ def _in_the_bank(world):
 def test_a_change_is_saved_as_a_draft_shown_and_never_in_the_bank(world):
     _in_the_bank(world)
     reply = guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
-    assert reply.startswith("Done:") and "NOT in the bank" in reply and "What changed" in reply
+    assert reply.startswith("Done:") and "is a draft" in reply and "What changed" in reply
     assert "1+1" in read_question_file(RELATIVE_PATH, bank_root=world.bank.path)
     place = guide_work._places(RELATIVE_PATH, "", world.bank)[0]
     assert place.branch_name and "2+2" in place.current_xml

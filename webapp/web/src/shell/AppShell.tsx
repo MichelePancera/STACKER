@@ -55,7 +55,7 @@ import { PREVIEW_ID } from "../preview/previewPlace";
 import { StudentPreview } from "../preview/StudentPreview";
 
 const noop = () => undefined;
-import { KnowsStack, OverviewDialog, useOverview } from "./Overview";
+import { OverviewDialog, useOverview } from "./Overview";
 import { WordHints } from "./WordHints";
 import { ModelAndCost } from "./ModelAndCost";
 import { NewVersion } from "./NewVersion";
@@ -222,7 +222,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {bare ? null : <DockSlot />}
         </div>
       </KeepProvider>
-      {overview.shown && !bare ? (overview.shown === "stack" ? <KnowsStack onAnswer={overview.answer} /> : <OverviewDialog first={overview.shown === "first"} onClose={overview.close} onAbout={overview.open} />) : null}
+      {overview.shown && !bare ? <OverviewDialog first={overview.shown === "first"} onClose={overview.close} onAbout={overview.open} /> : null}
       <AddingTray />
       {bare ? null : <WordHints />}
     </div>

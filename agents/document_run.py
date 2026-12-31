@@ -372,7 +372,7 @@ def make(run: str, bank) -> None:
         question = chosen[line["key"]]
         result = guide_work._written(request_for(question, state["vary"]), bank, question["name"])
         if not result.succeeded:
-            raise ValueError(guide_work._not_written(result))
+            raise ValueError(guide_work.not_written_plainly(result))
         path, branch = draft.save(question["name"], state["category"], result.final_xml, f"From {_named(state['material'])}: {question['name']}")
         _writing.keep(folder, branch=branch)
         # With the numbers kept, the sheet's own answer can be marked too: the teacher may doubt it (T15, 2026-12-30).

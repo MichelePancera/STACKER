@@ -30,6 +30,7 @@ import { Button } from "./ui";
 /* What the button says, and what it writes in the box. */
 const EXAMPLES = [
   ["one question", "Write a question on the derivative of a product, with random numbers"],
+  ["multiple choice", "Write a multiple-choice question on the domain of a function, with a reason for each wrong choice"],
   ["three, easy to hard", "Make three short questions on fractions, from easy to hard"],
   ["what is missing here", "What is in this bank, and what is missing?"],
 ];

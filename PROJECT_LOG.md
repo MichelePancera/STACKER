@@ -69,9 +69,19 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   variants only (it would have missed that one), and STACK on every computer (Docker is too much to ask of a newcomer).
 - In the same run the server stopped answering, and three good results were written over: two became "couldn't be checked", and one, whose answers were never tried, "nothing to say". What was known
   now stays, and after two questions with no answer the step ends and says so.
+- *"Avoid useless rechecks."* STACK's answer about a variant is kept a week on this computer (`agents/stack_answers.py`), so ten variants after three ask for seven, "Try every variant" for the other twenty, and a
+  bank nobody changed is analysed again almost at once. The key is the whole request; answers with a complaint in them aren't kept. The question as drawn is kept the same way, unless STACK picks the variant or it has pictures. Measured on IDEMS's server, one
+  question of ten variants, again and unchanged: 42 seconds before, 2 now. Considered: a cache of whole questions (`checked_already` is one, for
+  Add to bank): it saves nothing when the number of variants changes.
 - *"Why do I find these at once, and you and the testers don't?"* Our testers had analysed six questions at most, on a STACK of our own, with a task to finish and the page's text to read. So: the glance
   (`tools/glance.py`), one picture a reader, no task, nine questions (what is happening, is it over, how long, what does it cost, what do you do now...), held against what was true. Tried on the pictures
   Michele sent that day, it found again what they had found, and two things more: "21 min 52 s" doesn't say whether it is gone or left ("so far" now), and "Put the 3 right" under "1 to fix" ("the 3 you chose").
+- *"Testers who are only curious."* Two personas with no task: one with a vague idea of STACK, one an expert, both with a vague idea of this (T57, T58; three runs each). All six would open STACKER next time, one of six
+  would already use it with students. What stopped them, and what changed: nobody could tell who sees their questions ("Who sees these questions", on the Overview); nobody found the earlier versions of a question, which
+  were behind "Version 3 of 3 · current" ("History: version 3 of 3", and "History" also on a first version, saying why it is empty); the first question about STACK was a window over the page (now a line on it; considered:
+  not asking, but Michele wants it asked); "It isn't in the bank yet" stayed in the chat after it was (said so that it holds before and after); an Improve failed over a doubled [[feedback:prt1]] the author couldn't
+  see (the code takes the second out) and said so in words meant for the Guide (a page has its own now); three asked whether it makes multiple-choice questions (an example under the box does).
+  Not yet: all six were lost on the Assistants page, a diagram of a dozen boxes; and what an Improve costs isn't said before it starts.
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

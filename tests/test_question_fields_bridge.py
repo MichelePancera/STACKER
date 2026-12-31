@@ -6,6 +6,7 @@ the de-escaped content of every editable field, and round-trips.
 """
 
 import os
+import re
 
 import pytest
 
@@ -115,3 +116,33 @@ def test_a_node_moodle_would_refuse_still_shows_as_editable():
 <sans>ans1</sans><tans>ta</tans><trueanswernote>prt_ans1-1-T</trueanswernote></node></prt>
 </question></quiz>"""
     assert prt_spec_is_faithful(parse_question_xml(xml).prts[0])
+
+
+def test_a_feedback_tag_put_beside_the_box_takes_the_place_of_the_one_below():
+    """Improve failed three times over a tag its author couldn't see, in the specific feedback (tester T58, 2026-12-31)."""
+    from agents import moodle_refuses
+    from agents.author_fields import FIELDS_FORMAT_EXAMPLE
+    from agents.moodle_import_defaults import explicit_specificfeedback, one_tag_each
+    from agents.question_fields_bridge import apply_fields_to_xml
+    xml = explicit_specificfeedback(apply_fields_to_xml("", FIELDS_FORMAT_EXAMPLE, "Worked example"))
+    inline = re.search(r"\[\[feedback:\w+\]\]", re.search(r"<questiontext.*?</questiontext>", xml, re.S).group(0))
+    tag = inline.group(0) if inline else re.search(r"\[\[feedback:\w+\]\]", xml).group(0)
+    bare = xml.replace(tag, "")
+    below = re.sub(r"<specificfeedback[^>]*>.*?</specificfeedback>", lambda _: f'<specificfeedback format="html"><text>{tag}</text></specificfeedback>', bare, flags=re.S)
+    assert below.count(tag) == 1
+    fields = render_fields_view(parse_question_xml(below))
+    box = re.search(r"\[\[validation:\w+\]\]", fields).group(0)
+    changed = apply_fields_to_xml(below, fields.replace(box, f"{box} {tag}", 1), "Worked example")
+    assert changed.count(tag) == 1 and tag in re.search(r"<questiontext.*?</questiontext>", changed, re.S).group(0)
+    assert not [p for p in moodle_refuses.problems(changed) if "feedback:" in p]
+    two = "[[lang code='en']][[feedback:prt1]][[/lang]][[lang code='it']][[feedback:prt1]][[/lang]]"
+    several = below.replace(tag, two)
+    assert one_tag_each(several) == several, "each language has its own"
+
+
+def test_a_page_never_shows_the_words_meant_for_the_guide():
+    from types import SimpleNamespace
+    from agents.guide_work import not_written_plainly
+    said = not_written_plainly(SimpleNamespace(stopped_reason="", last_feedback="Moodle refuses this question.\n\n[STOPPED EARLY: Author's fields\nretry.]"))
+    assert "Moodle refuses this question." in said and "nothing was changed" in said
+    assert not any(word in said for word in ("STOPPED", "start_", "Author", "tool", "Offer"))

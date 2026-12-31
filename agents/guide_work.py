@@ -797,6 +797,16 @@ def _not_written(result) -> str:
             + (result.last_feedback or "")[:1500])
 
 
+def not_written_plainly(result) -> str:
+    """The same for a person's eyes, on a page: _not_written talks to the Guide, and a tester read its tools' names (T58, 2026-12-31)."""
+    if result.stopped_reason == "api_unreachable":
+        return "STACK isn't answering, so nothing could be checked. Nothing was changed: try again later."
+    said = re.sub(r"\[STOPPED EARLY.*?\]", "", result.last_feedback or "", flags=re.S).strip()
+    first = " ".join(said.split("\n\n")[0].split())
+    return ("The AI tried, and STACK still refused what it wrote, so nothing was changed. Try again, or put it right by hand with Edit."
+            + (f" What STACK said: {first[:300]}{'…' if len(first) > 300 else ''}" if first else ""))
+
+
 def _kept_unfinished(path: str, branch: str, xml: str, result, bank) -> str:
     """A new question that doesn't pass yet, kept and shown: what the Guide says of it."""
     _show(path, branch, xml, bank)
@@ -822,7 +832,7 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", ne
     _show(path, branch, xml, bank, moved)
     tried = new and try_afterwards([(path, xml, "")], branch, bank)
     failing = _failing_tests(result)
-    parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user), NOT in the bank. Checked: STACK builds it"
+    parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user). Checked: STACK builds it"
              + (". " if failing else ", and its own question tests (the right answer, other ways to write it, usual mistakes) end where they say. ")
              + "It is on the user's screen now, to try. Say in two or three lines what you made or changed, naming any choice you "
              "made for them (not that it isn't in the bank yet: the page says so, and the words would stay when it is); "

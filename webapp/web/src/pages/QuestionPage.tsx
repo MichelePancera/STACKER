@@ -315,12 +315,12 @@ export function QuestionPage() {
                     button={(open, toggle) => (
                       <Button size="sm" kind="quiet" icon="clock" onClick={toggle} expanded={open} haspopup="menu">
                         {shown.draft ? "Draft · not in your bank yet"
-                          : isLatest ? `Version ${shown.number} of ${count} · current` : `Version ${shown.number} of ${count}`}
+                          : isLatest ? `History: version ${shown.number} of ${count}` : `History: version ${shown.number} of ${count}, an older one`}
                         <Icon name="chev-down" />
                       </Button>
                     )}
                   />
-                ) : null}
+                ) : count === 1 && view === "bank" ? <Button size="sm" kind="quiet" icon="clock" disabled reason="This is its first version. Each change you add to the bank is kept here, and you can go back to any.">History</Button> : null}
                 <QuestionMenu bank={bank} path={path} planTo={planHref(bank, path, onDraft ? draftBranch : null)}
                   shown={shown ? { words: shown.draft ? "The draft, not in your bank yet" : `Version ${shown.number}${isLatest ? ", the current one" : ""}`, commit: shown.commit } : null}
                   draftUrl={onDraft ? draftItem?.url : undefined} draftBranch={view === "draft" ? null : draftItem?.branch}
