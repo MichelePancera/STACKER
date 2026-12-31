@@ -685,6 +685,12 @@ def left_to_try(info: dict, results: dict) -> list:
     return [q for q in info["questions"] if left(results.get(q["path"], {}))]
 
 
+def _one_more(path: str, first_look: int) -> bool:
+    """Whether the question has one variant more than the first look tries, or fewer: tried too, sooner than asked about (T24, 2026-12-31: "only 2 of its 3")."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return 0 < f.read().count("<deployedseed>") <= first_look + 1
+
+
 LOST_IN_A_ROW = 2             # questions STACK didn't answer on, one after the other: it is the server
 
 
@@ -732,6 +738,8 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
         token = following.set(watcher)
         try:
             variants = min(most or first_look, first_look) if first_look else most
+            if first_look and not most and _one_more(q["xml"], first_look):
+                variants = 0
             record = check_sorted(q["path"], q["xml"], q["plan"], client, info.get("version_root") or None, variants)
             if first_look and variants != most and record["level"] != -1:
                 with open(q["xml"], encoding="utf-8") as f:

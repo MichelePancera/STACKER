@@ -352,6 +352,15 @@ def test_it_tries_two_variants_and_offers_the_others_with_their_time(bank, monke
     assert shown["all_tried"]["questions"] == 3 and shown["all_tried"]["variants"] >= 3 * 30 and shown["all_tried"]["wrong"] == 0
 
 
+def test_a_question_with_three_variants_is_tried_on_the_three(bank, monkeypatch):
+    """Two were tried and the third was asked about: a click for one variant (T24, 2026-12-31)."""
+    _many_variants(bank, n=3)
+    monkeypatch.setattr("agents.stack_api_client.StackApiClient._post", lambda self, *_, **__: ({"results": {}}, None))
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _passes)
+    monkeypatch.setattr(runs, "_client", lambda: __import__("agents.stack_api_client", fromlist=["x"]).StackApiClient(base_url="https://stack.example.org"))
+    assert _ended(runs.begin("Bank"))["more"] is None
+
+
 def test_a_random_question_with_no_variant_of_its_own_counts_the_ones_it_was_tried_on(tmp_path, monkeypatch):
     """"Every random variant was tried: 0" (T48, 2026-12-31): such a question is tried on seeds of our own."""
     path = tmp_path / "q.xml"

@@ -182,7 +182,7 @@ export function RulesPage() {
         <div className="page-head__title">
           <h1 className="t-h1">Rules</h1>
           <p className="muted prose">What the assistants follow on top of their own instructions, in layers. Where two disagree,
-            the later one in your order wins; the assistant tells you the first time that happens. Each assistant's own
+            the lower one in your order wins; the assistant tells you the first time that happens. Each assistant's own
             instructions are under <Link to={hrefFor("agents")}>Instructions</Link>, where you can change any part for yourself.
             An issue's own rules are the issue and its plan, on the issue's page.</p>
         </div>

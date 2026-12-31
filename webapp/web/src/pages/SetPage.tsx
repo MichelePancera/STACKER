@@ -246,6 +246,7 @@ function Question({ q, n, of, bank, run, busy, act, move, inBank, add, planned }
         <span className="set-one__n">{planned ? n : `${n} of ${of}`}</span>
         <h2 className="set-one__name">{inline(q.name)}</h2>
         {inBank && !working ? <span className="small muted row-s"><Icon name="check" /><span>In your bank</span></span> : null}
+        {busy === `out ${q.id}` ? <span className="small muted row-s" role="status"><span className="spinner" aria-hidden="true" /><span>Leaving it out…</span></span> : null}
         {before && !working ? <Button size="sm" kind="quiet" icon="undo" loading={busy === `back ${q.id} ${before}`} loadingLabel="Putting it back…" title="Puts this question back as it was before"
           onClick={() => act(`back ${q.id} ${before}`, () => setApi.back(bank, run, q.id, before))}>Undo the last change</Button> : null}
         {items.length ? <MenuButton id={`set-${q.id}`} right items={items} button={(open, set) => <IconButton icon="more" label={`More for ${q.name}`} expanded={open} onClick={set} />} /> : null}
