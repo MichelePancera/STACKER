@@ -22,7 +22,7 @@ RUNTIME_DATA = [
     # itself carries only compiled code). Kept in step with my_code.code_steps() by tests/test_my_code.py.
     "agents/author_scope_check.py", "agents/forbidden_names.py", "agents/call_arity.py",
     "agents/integration_constant.py", "agents/silent_marks.py", "agents/form_only_marks.py",
-    "agents/matrix_feedback.py", "agents/answers_too_early.py", "agents/answer_forms.py",
+    "agents/matrix_feedback.py", "agents/answers_too_early.py", "agents/promised_values.py", "agents/answer_forms.py",
 ]
 
 # Libraries installed on a developer's machine that PyInstaller would pull in

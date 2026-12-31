@@ -24,7 +24,7 @@ nothing of the build loop or the pipelines.
 from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
-from agents import (answer_forms, answers_too_early, author_scope_check, call_arity, check_lists, forbidden_names, form_only_marks,
+from agents import (answer_forms, answers_too_early, author_scope_check, call_arity, check_lists, forbidden_names, form_only_marks, promised_values,
                     integration_constant, matrix_feedback, silent_marks)
 
 # What each kind of step does, as the page says it.
@@ -224,6 +224,11 @@ _STEPS = [
          "sends_back", "local", "agents.answer_forms", "earlier_answer_problems",
          {"author": _AUTHOR, "one_form": _FORM, "small_steps": _WRITER},
          run=_check(answer_forms, "earlier_answer_problems", "existing", "topic")),
+    Step("promised_values", "Variant 1 as promised",
+         "Values the plan gives to variant 1, which the question draws at random like all the others.",
+         "sends_back", "local", "agents.promised_values", "promised_values_problems",
+         {"author": _AUTHOR, "one_form": _FORM},
+         run=_check(promised_values, "promised_values_problems", "existing", "topic")),
     Step("assembly", "Put together as a question",
          "The fields become the question's XML, keeping on an edit what the change doesn't touch; a PRT or test "
          "written wrongly, or an answer test that doesn't exist, is named.",
@@ -327,7 +332,7 @@ STEPS = {step.name: replace(step, can_switch_off=step.name in HOUSE_RULES) for s
 # The local checks run from the list, in order (authoring_loop.local_checks, between reading the fields and
 # putting them together); and Small steps' two lists (always, and on the final draft only).
 OUR_LOCAL_CHECKS = ["scope", "forbidden_names", "arity", "integration_constant", "silent_marks", "form_only",
-                    "matrix_feedback", "answers_too_early", "earlier_answer"]
+                    "matrix_feedback", "answers_too_early", "earlier_answer", "promised_values"]
 SMALL_STEPS_ALWAYS = ["scope", "forbidden_names", "arity"]
 SMALL_STEPS_FINAL = ["integration_constant", "silent_marks", "form_only", "matrix_feedback", "answers_too_early", "earlier_answer"]
 

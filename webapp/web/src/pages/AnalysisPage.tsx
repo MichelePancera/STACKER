@@ -31,7 +31,7 @@ import { chosenWords } from "../work/Analyze";
 import { StudentPreview } from "../preview/StudentPreview";
 import { APP_NAME } from "../shell/appName";
 import { forgetBankWork } from "../work/workData";
-import { isOpen, isSettled, Now, OtherVariants, Part, PART_WORDS, plural, Row, shareDone, stepsOf, type Acts } from "../work/findings";
+import { AllTried, isOpen, isSettled, Now, OtherVariants, Part, PART_WORDS, plural, Row, shareDone, stepsOf, type Acts } from "../work/findings";
 import { ImproveView } from "../work/ImproveView";
 import { hrefFor, nameThisAddress } from "../shell/pages";
 
@@ -169,6 +169,7 @@ export function AnalysisPage() {
           </div>
         ) : null}
         {view.more && !running ? <OtherVariants more={view.more} busy={busy === "every"} go={() => { void act("every", () => analysisApi.go(bank, run, undefined, true)); }} /> : null}
+        {view.all_tried ? <AllTried done={view.all_tried} /> : null}
       </section>
 
       {view.fixes.items.length ? (

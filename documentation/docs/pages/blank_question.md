@@ -7,7 +7,7 @@ page: blank_question
 You reach this page from **+ New question** › **Write it myself**, from **Write it myself, without AI** on the [Overview](overview.md), or from **Write it myself** on a draft with nothing written in it. It has two forms, and no AI in either. (With **Quick**, the AI fills it in: [below](#while-the-ai-writes-it).)
 
 - **Short form**: you write the text and the right answer, and the question is made as you type.
-- **All the fields**: [the editor](editor.md), laid out like Moodle's own form, for what the short form can't say.
+- **All the fields**: [the editor](editor.md), laid out like Moodle's own form, with the question variables and the response trees (PRTs), for what the short form can't say. The page opens on it if you said that you have written STACK questions before (**Settings › Display** changes it).
 
 ![The short form: What the student reads, The numbers that change, The right answer with a usual mistake, and the student preview beside it.](../assets/screens/blank_question.png)
 

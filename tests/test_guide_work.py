@@ -49,7 +49,7 @@ def _in_the_bank(world):
 def test_a_change_is_saved_as_a_draft_shown_and_never_in_the_bank(world):
     _in_the_bank(world)
     reply = guide_work.execute("write_now", {"relative_path": RELATIVE_PATH, "request": "use 2+2"}, world.bank)
-    assert reply.startswith("Done:") and "is a draft" in reply and "What changed" in reply
+    assert reply.startswith("Done:") and "is written" in reply and "What changed" in reply
     assert "1+1" in read_question_file(RELATIVE_PATH, bank_root=world.bank.path)
     place = guide_work._places(RELATIVE_PATH, "", world.bank)[0]
     assert place.branch_name and "2+2" in place.current_xml
@@ -102,7 +102,7 @@ def test_a_new_question_gets_its_name_and_a_free_path(world):
     _in_the_bank(world)
     reply = guide_work.execute("write_now", {"category": "algebra", "name": "Add two numbers", "request": "add",
                                              "user_language": "Italian"}, world.bank)
-    assert "'algebra/add_two_numbers.xml' is a draft" in reply
+    assert "'algebra/add_two_numbers.xml' is written" in reply
     assert "else in Italian" in world.asked[0][0]
     place = guide_work._places("algebra/add_two_numbers.xml", "", world.bank)[0]
     assert read_setting(place.current_xml, "name") == "Add two numbers"
@@ -114,7 +114,7 @@ def test_the_top_of_the_bank_is_no_category_and_not_a_folder(world):
     _in_the_bank(world)
     for number, words in enumerate(("Top", "The top of the bank (no category)")):
         reply = guide_work.execute("write_now", {"category": words, "name": f"Add {number}", "request": "add"}, world.bank)
-        assert f"'add_{number}.xml' is a draft" in reply
+        assert f"'add_{number}.xml' is written" in reply
 
 
 def test_what_doesnt_pass_is_not_saved_and_the_guide_hears_why(world):

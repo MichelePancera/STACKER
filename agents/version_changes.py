@@ -12,8 +12,7 @@ over: "nothing else is different" is said only when it is so. Both versions are 
 
 import difflib
 import re
-
-from lxml import etree
+from xml.etree import ElementTree
 
 from agents.moodle_import_defaults import make_import_safe
 from agents.human_edit import changed_sections, fields_text_from_xml, friendly_section_name, sections_from_fields_text
@@ -75,8 +74,7 @@ def _text_of(said: tuple) -> str:
 
 def _elements(xml: str) -> dict:
     """{element name: what each says, in order} of the question in the file, what is standard left out."""
-    parser = etree.XMLParser(remove_blank_text=True, remove_comments=True, resolve_entities=False, strip_cdata=True)
-    root = etree.fromstring(xml.encode("utf-8"), parser)
+    root = ElementTree.fromstring(xml.encode("utf-8"))
     question = next((q for q in root.iter("question") if q.get("type") == "stack"), root)
     found: dict = {}
     for child in question:

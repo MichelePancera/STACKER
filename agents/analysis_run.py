@@ -353,6 +353,21 @@ def _more(info: dict, results: dict) -> Optional[dict]:
     return {"questions": len(left), "tried": bank_analysis.FIRST_LOOK, "minutes": round(seconds / _variants_at_once(client) / 60)}
 
 
+def _all_tried(info: dict, state: dict, results: dict) -> Optional[dict]:
+    """
+    What trying every variant came to, once it was asked for and done: {questions, variants, wrong}. The offer went away
+    when it ended and nothing said how it went (T05, 2026-12-31).
+    """
+    whole = [q for q in info["questions"] if results.get(q["path"], {}).get("all_variants") and results[q["path"]]["level"] >= 0]
+    if not state.get("every") or not whole or bank_analysis.left_to_try(info, results):
+        return None
+    variants = 0
+    for q in whole:
+        with open(q["xml"], encoding="utf-8", errors="replace") as f:
+            variants += f.read().count("<deployedseed>")
+    return {"questions": len(whole), "variants": variants, "wrong": sum(1 for q in whole if results[q["path"]]["level"] >= 2)}
+
+
 def _many(results: dict) -> int:
     return sum(1 for r in results.values() if r.get("first_look") or r.get("all_variants") or r.get("some_variants"))
 
@@ -455,7 +470,7 @@ def view(run: str) -> dict:
         "read": len(bank_analysis._jsonl(os.path.join(folder, "review.jsonl"))),
         "many_variants": many, "variants_left": len(bank_analysis.left_to_try(info, results)),
         "now": [{"name": titles[p], "share": share} for p, share in list(bank_analysis.now_checking.get(run, {}).items()) if p in titles] if going else [],
-        "more": None if going else _more(info, results),
+        "more": None if going else _more(info, results), "all_tried": None if going else _all_tried(info, state, results),
         "step": step(run, folder, info, state, results) if going else "",
         "minutes_left": _minutes_left(run, folder, len(bank_analysis.left_to_try(info, results))) if going and state.get("every") else None,
         "ai": state["ai"], "running": going, "stopping": going and _stops[run].is_set(), "parts": parts,

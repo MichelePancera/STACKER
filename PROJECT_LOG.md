@@ -98,6 +98,11 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   servers: a hundred apps checking whole banks at night would leave none for who is working. Considered: the computer's idleness instead of the app's (somebody writing in Word is not away, but one question at a time doesn't slow them).
 - *"A green tick that little by little covers the whole bank"* (`agents/checked_marks.py`). Hollow for some variants, full for all, "Look at this" where STACK found something. A mark is of the exact question, so any change clears it, and every check leaves
   one. Kept on this computer, not in the bank: there each check would be a commit. Considered: one tick for both (two variants aren't all, and the tick would say they are).
+- **An installer built on 30 or 31 December would not have opened.** A new module imported lxml, which our computers had by chance and no list named; GitHub's own run of the tests had said so for a day (124 errors) and only local runs were
+  being read. The standard library does the same job now, and `tests/test_requirements.py` reads every import. Considered: adding lxml to the list (8 MB more in every installer, for one comparison). GitHub's run is read after every push from now on.
+- **Eight testers, round 60** (13¢): none said no, seven would open STACKER next time and one Moodle. What was put right: *the teacher was promised "variant 1 is x²+5x+6" twice and saw 2x²+10x−12*. The Author believed STACK can't choose a variant's
+  values; it can (`stack_seed`). A promise the question doesn't keep is sent back to it by the code, with the way to keep it (`agents/promised_values.py`), so it holds with any model and costs its prompt nothing. Considered: forbidding the Planner to promise (the teacher asks for that
+  example, and it can be had). Also: *Try every variant* says how it went, where the offer was; an Improve says what it did in words and folds the STACK code; "the question's text changed" only when a student would see it; and who said they write STACK questions gets every field, as in Moodle, on a new question too (the expert who chose Moodle never saw that the variables and PRTs were one press away).
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

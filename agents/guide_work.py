@@ -832,10 +832,10 @@ def _saved(path: str, branch: str, xml: str, result, bank, changed: str = "", ne
     _show(path, branch, xml, bank, moved)
     tried = new and try_afterwards([(path, xml, "")], branch, bank)
     failing = _failing_tests(result)
-    parts = [f"Done: '{path}' is a draft (branch_name '{branch}', for your tools, never for the user). Checked: STACK builds it"
+    parts = [f"Done: '{path}' is written (branch_name '{branch}', for your tools, never for the user). Checked: STACK builds it"
              + (". " if failing else ", and its own question tests (the right answer, other ways to write it, usual mistakes) end where they say. ")
              + "It is on the user's screen now, to try. Say in two or three lines what you made or changed, naming any choice you "
-             "made for them (not that it isn't in the bank yet: the page says so, and the words would stay when it is); "
+             "made for them (where it is kept, a draft or the bank, is on the page, which stays right when it changes: leave it out); "
              "then that they can add it to the bank (merge_branch_to_main, when they say so), ask for "
              "another change" + (". Practice students are trying it now, and the chat shows what they find by itself: don't "
                                  "announce a result, or offer to start them." if tried else

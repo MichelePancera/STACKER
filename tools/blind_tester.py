@@ -161,6 +161,16 @@ def run(persona: str, base_url: str, out: str, files: str = "", resume: str = ""
         raise SystemExit(f"claude failed ({done.returncode}): {done.stderr[-800:]}")
     answer = json.loads(done.stdout)
     report = _report_from(answer.get("result") or "")
+    # One comma or quote out of place lost a whole visit's report (T05 and T30, 2026-12-31): asked for once more, without its app.
+    if report is None and "{" in (answer.get("result") or "") and answer.get("session_id"):
+        again = [part for part in command if part not in ("--resume", resume)] if resume else command
+        mended = subprocess.run([*again, "--resume", answer["session_id"]], input="Your report isn't valid JSON. Don't use the app again: send the "
+                                "same report once more, as one valid JSON object and nothing else.", capture_output=True, text=True,
+                                encoding="utf-8", cwd=empty, creationflags=NO_WINDOW)
+        try:
+            report = _report_from(json.loads(mended.stdout).get("result") or "")
+        except ValueError:
+            pass
     with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as f:
         json.dump(report if report is not None else {"unparsed": answer.get("result")}, f, indent=2, ensure_ascii=False)
     return {"session_id": answer.get("session_id"), "turns": answer.get("num_turns"),
