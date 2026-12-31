@@ -15,10 +15,11 @@ import { draftHref, editHref, questionHref } from "../bankData";
 import { AtWork, Stages } from "../components/AtWork";
 import { BackLink, Button, Icon } from "../components/ui";
 import { StudentPreview } from "../preview/StudentPreview";
+import { useImproveCost } from "../settings/models";
 import { hrefFor } from "../shell/pages";
 import { AddToBank } from "./AddToBank";
 import { DiscardDraftDialog } from "./bankDialogs";
-import { isSettled, Now, PART_WORDS, plural, Row, type Acts } from "./findings";
+import { isSettled, Now, OtherVariants, PART_WORDS, plural, Row, type Acts } from "./findings";
 import { findDraft } from "./todo";
 import { Different } from "./VersionChanges";
 import { personName, useDrafts } from "./workData";
@@ -36,6 +37,7 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
   const [again, setAgain] = useState(false);
   const one = view.total === 1;
   const it = one ? "it" : "them";
+  const cost = useImproveCost();
   const items = view.fixes.items;
   const done = items.filter((i) => i.state === "done");
   const failed = items.filter((i) => i.state === "failed");
@@ -87,6 +89,7 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
         <AtWork title={things ? `Looking: ${plural(things, "thing")} to improve so far` : `Looking for what could be better in ${it}`} since={view.started} cost={view.cost_usd}
           action={<Button kind="stop" size="sm" icon="stop" loading={view.stopping} loadingLabel="Stopping…" onClick={() => { void act("stop", () => analysisApi.stop(bank, run)); }}>Stop</Button>}>
           <Now view={view} />
+          <p className="small muted">Nothing is changed yet: you choose first, and see about what the changes cost.</p>
         </AtWork>
       ) : (
         <section className={seeing ? "card card--pad imp-verdict is-done" : "card card--pad imp-verdict"} aria-label="How it stands">
@@ -100,6 +103,12 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
           {stopped ? <Button size="sm" loading={busy === "go"} onClick={() => { void act("go", () => analysisApi.go(bank, run)); }}>{view.parts.some((p) => p.state === "failed") ? "Try the rest again" : "Carry on"}</Button> : null}
         </section>
       )}
+
+      {view.more && !view.running && !making && !seeing ? (
+        <section className="card card--pad" aria-label="The other random variants">
+          <OtherVariants more={view.more} busy={busy === "every"} go={() => { void act("every", () => analysisApi.go(bank, run, undefined, true)); }} />
+        </section>
+      ) : null}
 
       <div className="imp">
         <div className="stack">
@@ -153,7 +162,7 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
         </div>
       ) : view.chosen ? (
         <div className="an-bar card card--pad spread">
-          <p className="small">{view.cannot_fix_here || (view.running ? "Still looking: more may come. The button wakes up when it is done." : `${things ? plural(things, "thing") : "A plan"} ticked${things && view.improve?.plans.some((p) => p.state === "write") ? ", and a plan to write" : ""}. Your bank stays as it is.`)}</p>
+          <p className="small">{view.cannot_fix_here || (view.running ? "Still looking: more may come. The button wakes up when it is done." : `${things ? plural(things, "thing") : "A plan"} ticked${things && view.improve?.plans.some((p) => p.state === "write") ? ", and a plan to write" : ""}. Your bank stays as it is.${cost(view.chosen)}`)}</p>
           <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false || view.running} reason={aiReady === false ? "It needs an AI key" : undefined}
             loading={busy === "fixNow"} loadingLabel="Starting…" onClick={fixNow}>{one ? "Improve it" : `Improve ${view.chosen === view.total ? "them all" : `these ${view.chosen}`}`}</Button>
         </div>

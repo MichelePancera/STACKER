@@ -511,6 +511,7 @@ class Following:
 
     def __init__(self, tried=lambda done, of: None, stopped=lambda: False):
         self.tried, self.stopped, self.cut, self.lost = tried, stopped, False, ""
+        self.asked: list = []   # a line for each variant STACK was really asked about (agents/stack_answers.py knows the others)
 
 
 following: contextvars.ContextVar = contextvars.ContextVar("following", default=None)
@@ -781,6 +782,8 @@ class StackApiClient:
             known = stack_answers.known(self.base_url, question)
             answer = (known, None) if known else self._post("test", {"questionDefinition": question}, timeout=TEST_TIMEOUT_SECONDS)
             if not known:
+                if watcher:
+                    watcher.asked.append(1)
                 stack_answers.keep(self.base_url, question, answer[0])
             if watcher and "Could not reach" in (answer[1] or ""):
                 watcher.lost = watcher.lost or answer[1]

@@ -10,6 +10,8 @@ The Assistants page shows the [assistants](../glossary.md#assistants) that write
 
 ## What it shows
 
+The page opens **As a list**: a card for each assistant, with its name, what it does, its model and its thinking effort. That is all you need to change one. **As a diagram, for experts** shows the same assistants as boxes joined by arrows, with the code between them and how the pipeline works step by step; the page remembers which you chose. The boxes, the canvas, the marks, the side panel, **How it works** and **Who passes what**, below, are in the diagram.
+
 - **A tab for each pipeline**: **Careful**, **Analyze**, **Small steps**, **Finest**, **Ben system (demonstration)**, and any you [made yourself](../tasks/make-your-own-pipeline.md). The one new questions use is marked **In use**. Opening a tab only shows that pipeline; it changes nothing. Under the tabs, what the pipeline does in a sentence, and whether it is in use.
 - **The boxes**: one per assistant, from left to right in the order the work flows, joined by arrows. Each arrow says what passes along it. An arrow over the top skips an assistant; one underneath goes back to an earlier one.
 - **The canvas** the boxes sit on: at 100% they run past the right edge. Drag it to move around; hold Ctrl and turn the wheel to zoom where the pointer is.
@@ -57,6 +59,7 @@ The jobs: the **Guide** answers in the chat and hands work on; the **Coordinator
 
 ## Buttons
 
+- **As a list** / **As a diagram, for experts**: the two ways to show the assistants.
 - A pipeline's tab: shows its boxes, arrows and how it works.
 - **Use this one**, under a pipeline that isn't in use: from then on, the questions you start are planned and built with it, and it is chosen wherever **How should it work?** is asked. Quick, chosen there, has no pipeline.
 - **Make a copy to change**: a pipeline of your own, marked **Yours**, that starts as this one. See [Make your own way of working](../tasks/make-your-own-pipeline.md).

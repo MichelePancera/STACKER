@@ -309,6 +309,8 @@ body.is-resizing iframe { pointer-events: none; }
 .pipe-node__role { margin: 0; }
 .pipe-node__picks { display: flex; gap: var(--s1); flex-wrap: wrap; }
 .pipe-node__picks .select { flex: 1 1 auto; min-width: 0; }
+.pipe-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s3); }
+.pipe-list .pipe-node__role { flex: 1 1 auto; }
 .pipe-arrows { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 2px; }
 .pipe-arrows li.is-off { color: var(--muted); }
 /* The pipeline shown, under its tabs, and How it works (2026-11-09): how it plans and builds, side by side

@@ -2688,6 +2688,11 @@ def main() -> int:
                 page.goto(base + "/banks/Stand-in%20bank/questions")
                 open_assistants()
                 expect(page.get_by_role("heading", name="Assistants", exact=True)).to_be_visible()
+                # It opens as a list of cards; the drawing is one press away, and stays chosen (2026-12-31).
+                expect(page.get_by_role("button", name="As a list")).to_have_attribute("aria-pressed", "true")
+                expect(page.locator(".pipe-view")).to_have_count(0)
+                expect(page.locator(".pipe-node")).to_have_count(12)
+                page.get_by_role("button", name="As a diagram").click()
                 boxes = page.locator(".pipe-node")
                 # Ours: the Guide, the Coordinator, the Planner, the Reference picker, the docs finder and reader,
                 # the AI author, the two students and the Description keeper (definitions/pipelines/standard/pipeline.json;
@@ -2705,7 +2710,7 @@ def main() -> int:
                 # Outside the desktop app the boxes have no switch, model or effort, and the intro doesn't promise
                 # them; each box's Instructions names its assistant; the place is underlined as the others are
                 # (the walk round, 2026-10-30).
-                expect(page.get_by_text("Switch one on or off")).to_have_count(0)
+                expect(page.get_by_text("some a switch")).to_have_count(0)
                 expect(page.get_by_text("set by this server's .env file")).to_be_visible()
                 expect(page.get_by_role("link", name="Instructions for the Planner")).to_be_visible()
                 expect(top_link("Settings")).to_have_class(re.compile(r"\bis-on\b"))

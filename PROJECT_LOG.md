@@ -69,6 +69,13 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   variants only (it would have missed that one), and STACK on every computer (Docker is too much to ask of a newcomer).
 - In the same run the server stopped answering, and three good results were written over: two became "couldn't be checked", and one, whose answers were never tried, "nothing to say". What was known
   now stays, and after two questions with no answer the step ends and says so.
+- *"Ten variants are still a lot. I would do 1 or 2, say what we risk missing, and let the user do the variants too."* So: two variants of each question, everywhere, and the report is finished. Under it, how many
+  were tried, what that can miss (a division by zero, two options alike, a right answer refused with certain numbers), and **Try every variant** with the time it would take, worked out from what these same
+  questions took. The ten variants and the five minutes of this morning are gone: a rule for shared servers only was one more thing to explain. Considered: one variant (a question whose marking holds for one set of
+  numbers would always pass). The price: in Michele's 28 questions the one fault that needed more was on the fifth variant, so it would now be found only by who asks.
+- *Improve said its cost only while spending it* (two curious testers of three). Its button says what looking costs, and "Improve it" what the changes cost, on the models chosen; an analysis's Fix it too.
+- *The Assistants page lost all six curious testers.* It opens as a list of cards: name, what it does, model. The drawing, the marks and the steps are under "As a diagram, for experts", remembered. Considered:
+  simplifying the drawing (experts use it), and folding it under the list (every control twice on the page).
 - *"Avoid useless rechecks."* STACK's answer about a variant is kept a week on this computer (`agents/stack_answers.py`), so ten variants after three ask for seven, "Try every variant" for the other twenty, and a
   bank nobody changed is analysed again almost at once. The key is the whole request; answers with a complaint in them aren't kept. The question as drawn is kept the same way, unless STACK picks the variant or it has pictures. Measured on IDEMS's server, one
   question of ten variants, again and unchanged: 42 seconds before, 2 now. Considered: a cache of whole questions (`checked_already` is one, for

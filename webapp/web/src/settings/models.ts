@@ -37,6 +37,12 @@ export function inCents(usd: number): string {
   return usd <= 0 ? "nothing" : usd < 0.005 ? "under 1¢" : usd < 0.995 ? `${Math.round(usd * 100)}¢` : `$${usd.toFixed(2)}`;
 }
 
+/* What changing questions with the AI usually costs on the models chosen, said beside the button that starts it: " It costs about 6¢ for these 3." */
+export function useImproveCost(): (many: number) => string {
+  const usual = useModels()?.typical.improve?.usd;
+  return (many) => (usual === undefined || !many ? "" : ` It costs ${usual * many < 0.005 ? "" : "about "}${inCents(usual * many)}${many > 1 ? ` for these ${many}` : ""}.`);
+}
+
 export const modelName = (all: AssistantsView, id: string) => all.models.find((m) => m.id === id)?.name ?? id;
 /* The models at work now, by name, each once. */
 export const modelsInUse = (all: AssistantsView) => [...new Set(all.agents.filter((a) => a.enabled).map((a) => a.model))];

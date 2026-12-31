@@ -26,12 +26,12 @@ import { inline } from "../chat/ChatPanel";
 import { BackLink, Button, ErrorCard, Icon, useToast } from "../components/ui";
 import { WrittenList } from "../components/WrittenList";
 import { AtWork } from "../components/AtWork";
-import { inCents } from "../settings/models";
+import { inCents, useImproveCost } from "../settings/models";
 import { chosenWords } from "../work/Analyze";
 import { StudentPreview } from "../preview/StudentPreview";
 import { APP_NAME } from "../shell/appName";
 import { forgetBankWork } from "../work/workData";
-import { isOpen, isSettled, Now, Part, PART_WORDS, plural, Row, shareDone, stepsOf, type Acts } from "../work/findings";
+import { isOpen, isSettled, Now, OtherVariants, Part, PART_WORDS, plural, Row, shareDone, stepsOf, type Acts } from "../work/findings";
 import { ImproveView } from "../work/ImproveView";
 import { hrefFor, nameThisAddress } from "../shell/pages";
 
@@ -76,6 +76,7 @@ export function AnalysisPage() {
   const putRight = view?.fixes.items.filter((i) => i.state === "done").length ?? 0;
   useEffect(() => { if (putRight) forgetBankWork(bank); }, [putRight, bank]);
 
+  const fixCost = useImproveCost();
   const act = async (what: string, go: () => Promise<AnalysisView>) => {
     setBusy(what);
     setProblem(null);
@@ -109,6 +110,7 @@ export function AnalysisPage() {
   // What STACK itself refuses is to be fixed: with nothing chosen yet, the bar at the foot offers all of it in one press.
   const mustFix = view.findings.filter((f) => f.level === "fix" && isOpen(f));
   const questionsToFix = new Set(mustFix.flatMap((f) => f.questions.filter((q) => !isSettled(q)).map((q) => q.path))).size;
+  const cost = fixCost(view.chosen || questionsToFix);
   // "I don't know what happens if I press it before the end" (Michele, 2026-12-31).
   const meanwhile = running && !view?.cannot_fix_here ? " No need to wait for the analysis: it goes on beside this, and what it finds later you can fix afterwards." : "";
   const fixAll = () => act("fixNow", async () => {
@@ -166,12 +168,7 @@ export function AnalysisPage() {
               onClick={() => act("ai", () => analysisApi.go(bank, run, true))}>Have the AI try them</Button>
           </div>
         ) : null}
-        {view.more && !running ? (
-          <div className="spread">
-            <p className="small muted">{`${plural(view.more.questions, "question")} ${view.more.questions === 1 ? "was" : "were"} tried on a few random variants, not on all: your STACK server is shared, and slow. All of them would take about ${plural(view.more.minutes, "minute")}, and cost nothing.`}</p>
-            <Button size="sm" loading={busy === "every"} onClick={() => act("every", () => analysisApi.go(bank, run, undefined, true))}>Try every variant</Button>
-          </div>
-        ) : null}
+        {view.more && !running ? <OtherVariants more={view.more} busy={busy === "every"} go={() => { void act("every", () => analysisApi.go(bank, run, undefined, true)); }} /> : null}
       </section>
 
       {view.fixes.items.length ? (
@@ -227,7 +224,7 @@ export function AnalysisPage() {
       {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
       {view.chosen && !view.fixes.running ? (
         <div className="an-bar card card--pad spread">
-          <p className="small">{view.cannot_fix_here || "The AI changes only what was found and STACK checks each one. They come in one draft: your bank stays as it is until you add them."}{meanwhile}</p>
+          <p className="small">{view.cannot_fix_here || "The AI changes only what was found and STACK checks each one. They come in one draft: your bank stays as it is until you add them."}{cost}{meanwhile}</p>
           <div className="btn-group">
             <Button kind="quiet" size="sm" disabled={!!view.cannot_fix_here} loading={busy === "batch"} loadingLabel="Making the list…" onClick={() => { void asBatch(); }}
               title="A batch: you agree a plan with the AI for each question, practice students try it, and you review it. Slower. It makes an issue in your bank.">Go through them one by one</Button>
@@ -240,7 +237,7 @@ export function AnalysisPage() {
         <div className="an-bar card card--pad spread">
           <div>
             <p><b>{questionsToFix === 1 ? "1 question needs fixing" : `${questionsToFix} questions need fixing`}</b></p>
-            <p className="small">{view.cannot_fix_here || "The AI changes only what was found, STACK checks it, and it comes as a draft: your bank stays as it is until you add it."}{meanwhile}</p>
+            <p className="small">{view.cannot_fix_here || "The AI changes only what was found, STACK checks it, and it comes as a draft: your bank stays as it is until you add it."}{cost}{meanwhile}</p>
           </div>
           <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false} reason={aiReady === false ? "It needs an AI key" : undefined}
             loading={busy === "fixNow"} loadingLabel="Starting…" onClick={() => { void fixAll(); }}>{questionsToFix === 1 ? "Fix it with the AI" : `Fix the ${questionsToFix} with the AI`}</Button>

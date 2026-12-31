@@ -31,6 +31,9 @@
  * Since 2026-12-29 any pipeline can be copied, and the copy changed right here, saved as a file and brought in
  * elsewhere (pages/MyPipeline.tsx, agents/my_pipelines.py): in one of the person's own, a box's switch, model and
  * effort are that pipeline's, and so are the instructions its name opens.
+ * Since 2026-12-31 it opens as a list, a row for each assistant with what it does and its model: six curious testers of six
+ * were lost in the drawing ("a wall of jargon", "for nerds"). As a diagram, one press away and remembered, is the rest: the
+ * graph with its marks, How it works, and who passes what.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -88,6 +91,9 @@ function inPipeline(agents: AgentInstructions[], pipeline: PipelineView): AgentI
   });
 }
 
+const DRAWN = "assistants-as-diagram";
+const drawnLast = () => { try { return localStorage.getItem(DRAWN) === "yes"; } catch { return false; } };
+
 type Loaded = { agents: AgentInstructions[]; inUse: PipelineInUse; all: PipelineView[]; problem: string; models: AssistantModel[] };
 
 export function PipelinePage() {
@@ -98,6 +104,9 @@ export function PipelinePage() {
   const [chooseProblem, setChooseProblem] = useState("");
   // The place whose side panel is open: a box ("author") or an arrow ("author>planner"), issue #66.
   const [opened, setOpened] = useState<string | null>(null);
+  // A link to a step (the chat's See it) opens in the diagram, where the steps are.
+  const [drawn, setDrawn] = useState(() => drawnLast() || params.has("step") || params.has("list"));
+  const draw = (yes: boolean) => { setDrawn(yes); setOpened(null); try { localStorage.setItem(DRAWN, yes ? "yes" : ""); } catch { /* it opens as a list next time */ } };
   const assistants = useAssistants();
   // The instructions counted in the boxes are the shown pipeline's own, when it has some.
   const viewed = params.get("view") ?? "";
@@ -164,7 +173,7 @@ export function PipelinePage() {
     if (!shown?.steps || (!wantedStep && !wantedList)) return;
     const found = shown.steps.places.find((p) => p.groups.some((g) => g.steps.some((s) =>
       s.name === wantedStep || s.lists.some((l) => l.name === wantedList))));
-    if (found) setOpened(found.at);
+    if (found) { setDrawn(true); setOpened(found.at); }
   }, [shown, wantedStep, wantedList]);
   const placeName = (at: string) => at.includes(">") ? at.split(">").map(name).join(" → ") : name(at);
   const skips = plan?.arrows.filter((a) => a.kind === "skip").length ?? 0;
@@ -178,10 +187,9 @@ export function PipelinePage() {
           <h1 className="t-h1">Assistants</h1>
           {/* The boxes have their switch, model and effort only in the desktop app (the walk round of 2026-10-30:
               on the web the intro promised controls no box showed). */}
-          <p className="muted prose">The assistants, how each one passes the work on, and the code between them.
-            {assistants.available ? <> Switch one on or off, or change its model or thinking effort, right in its box: this is
-              the one place to change them, and new conversations use them.</> : null}
-            {" "}A name opens what that assistant is told.
+          <p className="muted prose">Who works on your questions. It works as it is: change something only if you want to.
+            {assistants.available ? <> Each has its AI model, how hard it thinks, and some a switch: new conversations use what you choose.</> : null}
+            {" "}Press a name to read or change what that assistant is told. Rules they all follow are under <b>Rules</b>, above.
             {assistants.available === false ? <> Their models and thinking efforts are set by this server's .env file.</> : null}</p>
           {inUse?.problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{inUse.problem} These are ours.</span></p> : null}
         </div>
@@ -222,6 +230,11 @@ export function PipelinePage() {
 
       {agents && plan && shown ? (
         <>
+          <div className="modes__row" role="group" aria-label="How to show them">
+            <button type="button" className="mode" aria-pressed={!drawn} onClick={() => draw(false)}>As a list</button>
+            <button type="button" className="mode" aria-pressed={drawn} onClick={() => draw(true)}>As a diagram, for experts</button>
+          </div>
+          {drawn ? <>
           {/* A canvas per pipeline: switching tabs starts the new graph at its own place and zoom. */}
           {/* The side panel opens beside the graph, in the page (a panel over the window's edge would cover
               the chat): the canvas narrows, and the boxes stay where they are. */}
@@ -237,7 +250,6 @@ export function PipelinePage() {
           </div>
           <MarksKey listed={shown.steps?.listed ?? false} />
           <HowItWorks pipeline={shown} />
-          <OwnSettings key={shown.name} pipeline={shown} models={data?.models ?? []} change={change} />
           <details className="stack-s pipe-fold">
             <summary><h2 className="t-h3">Who passes what</h2></summary>
             <ul className="pipe-arrows">
@@ -250,6 +262,12 @@ export function PipelinePage() {
             </ul>
             <p className="muted small">The arrows can't be changed here yet: they show how the app passes the work along.</p>
           </details>
+          </> : (
+            <div className="pipe-list">
+              {agents.map((a) => <Node key={a.agent} pipeline={shown} models={data?.models ?? []} change={change} agent={a} assistants={assistants} />)}
+            </div>
+          )}
+          <OwnSettings key={shown.name} pipeline={shown} models={data?.models ?? []} change={change} />
           <ForAllAssistants assistants={assistants} />
         </>
       ) : null}
@@ -619,8 +637,8 @@ function Canvas({ children }: { children: ReactNode }) {
    happens while it is off), its model and effort, and how many of its parts are your own. */
 function Node({ pipeline, models, change, agent, assistants, place, open, onOpen, ref }: {
   pipeline: PipelineView; models: AssistantModel[]; change: ChangeIt;
-  agent: AgentInstructions; assistants: Assistants; place?: PipelinePlace; open: boolean; onOpen: (at: string) => void;
-  ref: (el: HTMLElement | null) => void;
+  agent: AgentInstructions; assistants: Assistants; place?: PipelinePlace; open?: boolean; onOpen?: (at: string) => void;
+  ref?: (el: HTMLElement | null) => void;
 }) {
   // In one of the person's own pipelines, the box is the pipeline's; elsewhere, what they set for everything.
   const own = !pipeline.ours, row = own ? null : assistants.row(agent.agent);
@@ -648,7 +666,7 @@ function Node({ pipeline, models, change, agent, assistants, place, open, onOpen
       <div className="spread">
         <Link className="small" to={href} aria-label={`Instructions for the ${agent.name}${mine ? `, ${mine} of them ${own ? "this pipeline's" : "yours"}` : ""}`}>
           Instructions{mine ? ` · ${mine} ${own ? "its own" : "yours"}` : ""}</Link>
-        {place ? <PlaceMark place={place} title={agent.name} open={open} onOpen={onOpen} inBox /> : null}
+        {place && onOpen ? <PlaceMark place={place} title={agent.name} open={!!open} onOpen={onOpen} inBox /> : null}
       </div>
     </article>
   );

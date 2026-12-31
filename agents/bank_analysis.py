@@ -661,25 +661,22 @@ def check_next(run: str, client, count: int = 12, workers: int = 4, home: Option
     return "\n".join(lines)
 
 
-# The first look's variants (Michele, 2026-12-29: "Give the user a fast result"). A check's time grows with a
-# question's variants, and forty library questions had 27 each on average: the first answers came after a minute and a
-# half. Three show most faults; every variant is then tried on what passed.
-FIRST_LOOK = 3
+# The random variants every question is tried on; the others are tried only when the person asks (Michele, 2026-12-31: "ten
+# are a lot. I would do 1 or 2, say what we risk missing, and let the user do the variants too"). Two: with one, a question
+# whose marking holds for one set of numbers only would pass. On a shared server all 30 of 28 questions took 41 minutes, and
+# found one thing more, on the fifth.
+FIRST_LOOK = 2
 
 now_checking: dict = {}   # run -> {a question on STACK at this moment: how much of it is done, 0 to 1}, for the page
 
 
-def left_to_try(info: dict, results: dict, every: bool = False) -> list:
-    """The questions that passed a first look on a few variants, whose others were not tried yet; `every`: also those tried on some more, not on all."""
+def left_to_try(info: dict, results: dict) -> list:
+    """The questions that passed on a few variants, whose others were not tried ("some_variants": runs of 2026-12-31, which went on to ten)."""
     def left(r: dict) -> bool:
-        return bool(r) and r["level"] < 2 and bool(r.get("first_look") or every and r.get("some_variants"))
+        return bool(r) and r["level"] < 2 and bool(r.get("first_look") or r.get("some_variants"))
     return [q for q in info["questions"] if left(results.get(q["path"], {}))]
 
 
-# A STACK server that is shared answers about four requests at once however many are sent (measured on IDEMS's, 2026-12-31:
-# four took 12 s, eight 31 s). All 30 variants of 28 questions took 41 minutes there and found one thing, on the fifth variant.
-SHARED_VARIANTS = 10          # as many as a build's check tries
-SHARED_MINUTES = 5            # and no longer than this for the whole set; the person can ask for the rest
 LOST_IN_A_ROW = 2             # questions STACK didn't answer on, one after the other: it is the server
 
 
@@ -689,14 +686,13 @@ def is_shared(base_url: str) -> bool:
 
 
 def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped=lambda: False,
-         first_look: int = 0, at_most: int = 0, every: bool = False) -> None:
+         first_look: int = 0) -> None:
     """
     Check every question of the run not checked yet, `workers` at once, until none is left: the background worker's
     job (`check` starts it), so the engine never waits for the chat. A record is written as each question ends.
     `stopped()`: asked before each question and each variant; true, no other is checked, and a question cut short is left
     for the next time. `first_look`: on that many variants at most, the shortest questions first; called again without it,
-    the ones that passed are tried on all their variants, or on `at_most`, the quickest first; `every`: those stopped at
-    `at_most` too. When STACK doesn't answer, what was known of a question stays, and after LOST_IN_A_ROW it says so and ends.
+    the ones that passed are tried on all their variants, the quickest first. When STACK doesn't answer, what was known of a question stays, and after LOST_IN_A_ROW it says so and ends.
     """
     folder, info = _load(run, home)
     results_path = os.path.join(folder, "results.jsonl")
@@ -705,7 +701,7 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
     if first_look:
         todo.sort(key=lambda q: os.path.getsize(q["xml"]))
     else:
-        todo += sorted(left_to_try(info, done, every), key=lambda q: done[q["path"]].get("seconds") or 0)
+        todo += sorted(left_to_try(info, done), key=lambda q: done[q["path"]].get("seconds") or 0)
     lost = {"row": 0}
     lock, busy = threading.Lock(), now_checking.setdefault(run, {})
 
@@ -713,8 +709,6 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
         if stopped() or lost["row"] >= LOST_IN_A_ROW:
             return
         most = info.get("max_seeds") or 0
-        if at_most and not first_look:
-            most = min(most or at_most, at_most)
         from agents.stack_api_client import Following, following
 
         def tried(done, of):
@@ -737,9 +731,8 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
                 if cap_seeds(xml, first_look) != xml:
                     record["first_look"] = True
             elif q["path"] in done:
-                with open(q["xml"], encoding="utf-8") as f:
-                    xml = f.read()
-                record["some_variants" if most and most != (info.get("max_seeds") or 0) and cap_seeds(xml, most) != xml else "all_variants"] = True
+                record["all_variants"] = True
+            record["asked"] = len(watcher.asked)   # how much of its time was STACK's: the rest was known already
         finally:
             following.reset(token)
             with lock:

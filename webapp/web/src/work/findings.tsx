@@ -9,7 +9,7 @@ import { Button, Icon } from "../components/ui";
 
 export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export const PART_WORDS: Record<AnalysisPart["id"], string> = {
-  check: "Checked on STACK", variants: "More random variants tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Each topic reviewed", missing: "What is missing", teaching: "Studied as teaching",
+  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Each topic reviewed", missing: "What is missing", teaching: "Studied as teaching",
 };
 /* The parts in the order they tend to end, for the eye; making the groups and reviewing them is one step to the person. */
 const STEPS: AnalysisPart["id"][] = ["check", "groups", "group_review", "missing", "reading", "teaching", "variants"];
@@ -58,7 +58,7 @@ export function Now({ view }: { view: AnalysisView }) {
   const lines = [
     at("check") && (names ? `STACK is typing the model answers and the usual slips into ${names}.` : "STACK is starting on the questions."),
     at("variants") && view.now.length > 0 && `Now on ${view.now.slice(0, 3).map((q) => `${q.name} (${Math.round(q.share * 100)}%)`).join(", ")}${view.now.length > 3 ? ` and ${view.now.length - 3} more` : ""}.`,
-    at("variants") && `${view.minutes_left ? `About ${plural(view.minutes_left, "minute")} left. ` : ""}What you read below holds for the first three variants of each question. STACK is trying more of them, in case one behaves differently: it is free, and anything new is added to the report.`,
+    at("variants") && `${view.minutes_left ? `About ${plural(view.minutes_left, "minute")} left. ` : ""}STACK is trying the other random variants, in case one behaves differently. It is free, and anything new is added to the report.`,
     at("groups") && "The AI is sorting the questions into groups by topic.",
     at("reading") && "The AI is typing answers a student might give, right and wrong. STACK marks them, and a second reader looks at every mark that seems unfair.",
     at("group_review") && "The AI is reading each group as a set: the order, the repeats.",
@@ -66,6 +66,20 @@ export function Now({ view }: { view: AnalysisView }) {
     at("teaching") && "The AI is studying the whole set as teaching: what a student learns from it, and what is never asked.",
   ].filter((l): l is string => !!l);
   return <ul className="an-now small muted">{lines.map((l) => <li key={l}>{l}</li>)}</ul>;
+}
+
+/* Said once the rest is done: how many variants were tried, what that can miss, and the way to try them all (Michele, 2026-12-31). */
+export function OtherVariants({ more, busy, go }: { more: NonNullable<AnalysisView["more"]>; busy: boolean; go: () => void }) {
+  const many = more.questions > 1;
+  return (
+    <div className="spread">
+      <div className="stack-s">
+        <p className="small"><b>{many ? `${more.questions} questions have more random variants` : "It has more random variants"}.</b> {`Only ${more.tried} of ${many ? "each" : "them"} were tried.`}</p>
+        <p className="small muted">{`What this can miss: a question that goes wrong only with certain numbers, such as a division by zero, two options that come out the same, or a right answer marked wrong. The students who get those numbers would meet it. Trying them all is free, takes ${more.minutes < 1 ? "less than a minute" : `about ${plural(more.minutes, "minute")}`}, and you can stop at any time.`}</p>
+      </div>
+      <Button size="sm" loading={busy} onClick={go}>Try every variant</Button>
+    </div>
+  );
 }
 
 /* One question under one finding: tick it, look at it, or say it is fine. */

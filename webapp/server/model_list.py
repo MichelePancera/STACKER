@@ -29,6 +29,9 @@ TYPICAL_TOKENS = {
     # Analyze with the AI, for each question looked at: Michele's category of 28 (2026-12-31), its whole cost shared among them.
     "analysis": {"bank_organizer": (143, 45, 19, 0), "gaps_reader": (361, 307, 0, 0), "group_reviewer": (6546, 668, 82, 41),
                  "analysis_reviewer": (6754, 3155, 0, 444), "marking_judge": (1033, 139, 0, 0), "teaching_reader": (704, 329, 35, 0)},
+    # Improve, for each question: what looking takes, and what making the changes takes, with its description (14 runs of the testers, 2026-12-29 to 31).
+    "improve_look": {"analysis_reviewer": (380, 1600, 0, 830), "marking_judge": (840, 400, 0, 0)},
+    "improve": {"author": (1100, 4000, 0, 7000), "description_keeper": (1550, 1100, 0, 0)},
 }
 
 # For each key: the model that costs least and still writes good questions, and the strongest one.

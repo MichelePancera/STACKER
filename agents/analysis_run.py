@@ -42,7 +42,6 @@ _lock = threading.Lock()
 _threads: dict = {}   # run -> its thread
 _named: dict = {}     # a run's folder -> its questions' names
 _stops: dict = {}     # run -> the Event that stops it
-_ends: dict = {}      # run -> when it stops trying more variants by itself (time.monotonic), on a shared server
 
 
 class Stopped(Exception):
@@ -86,7 +85,7 @@ def begin(bank: str, only: Optional[list] = None, ai: bool = False, outline: str
 
 
 def go(run: str, ai: Optional[bool] = None, every: bool = False) -> None:
-    """Start it, or carry it on; `ai`: the parts that use the person's AI wanted from now on; `every`: every variant, however long it takes."""
+    """Start it, or carry it on; `ai`: the parts that use the person's AI wanted from now on; `every`: the other random variants too, which it tries only when asked."""
     folder, _ = bank_analysis._load(run)
     if ai is not None:
         _keep(folder, lambda s: s.update(ai=ai))
@@ -159,19 +158,13 @@ def _all(run: str, folder: str, stopping: threading.Event) -> None:
         return ""
 
     def every_variant() -> str:
-        # Half as many at once: the person goes on using their computer. On a shared server, one: two went no faster.
-        client, every = _client(), bool(_state(folder).get("every"))
-        server = getattr(client, "base_url", "")
-        short = bank_analysis.is_shared(server) and not every
-        ends = _ends[run] = time.monotonic() + bank_analysis.SHARED_MINUTES * 60 if short else None
-        bank_analysis.work(run, client, workers=max(1, bank_analysis.default_workers(server) // 2), every=every,
-                           at_most=bank_analysis.SHARED_VARIANTS if short else 0,
-                           stopped=lambda: stopping.is_set() or bool(ends) and time.monotonic() > ends)
+        client = _client()
+        bank_analysis.work(run, client, workers=_variants_at_once(client), stopped=stopping.is_set)
         return ""
 
     def on_stack() -> None:
         part("check", check)
-        if not _state(folder)["ai"]:
+        if _state(folder).get("every") and not _state(folder)["ai"]:
             part("variants", every_variant)
 
     def with_ai() -> None:
@@ -198,7 +191,13 @@ def _all(run: str, folder: str, stopping: threading.Event) -> None:
             with_ai()
         checking.join()
         # With the AI, its answers are tried before the other variants: they say more, and both wait on STACK.
-        part("variants", every_variant)
+        if _state(folder).get("every"):
+            part("variants", every_variant)
+
+
+def _variants_at_once(client) -> int:
+    """Questions tried on all their variants at once: half as many as usual, since the person goes on using their computer. On a shared server, one: two went no faster."""
+    return max(1, bank_analysis.default_workers(getattr(client, "base_url", "")) // 2)
 
 
 def _client():
@@ -324,28 +323,30 @@ def cost(run: str) -> float:
 
 def _minutes_left(run: str, folder: str, left: int) -> Optional[int]:
     """How long the variants still to try take, from the ones already done; None until two are."""
-    took = [r["seconds"] for r in bank_analysis._results(folder).values() if (r.get("all_variants") or r.get("some_variants")) and r.get("seconds")]
+    took = [r["seconds"] for r in bank_analysis._results(folder).values() if r.get("all_variants") and r.get("seconds")]
     if len(took) < 2 or not left:
         return None
     under_way = list(bank_analysis.now_checking.get(run, {}).values())
     minutes = sum(took) / len(took) * max(0.0, left - sum(under_way)) / max(1, len(under_way)) / 60
-    if _ends.get(run):
-        minutes = min(minutes, (_ends[run] - time.monotonic()) / 60)
     return max(1, round(minutes))
 
 
-def _more(info: dict, state: dict, results: dict) -> Optional[dict]:
-    """What wasn't tried on every variant when a shared server's time was up: {questions, minutes}, for the person to ask for."""
-    left = bank_analysis.left_to_try(info, results, every=True)
-    if (state["parts"].get("variants") or {}).get("state") not in (DONE, FAILED) or not left:
+def _more(info: dict, results: dict) -> Optional[dict]:
+    """The questions tried on a few variants and not on all: {questions, tried, minutes}, for the person to ask for the rest.
+
+    The time is worked out from what these questions took, where STACK was really asked: four variants go at once, so all of
+    them take less than so many times two. The 28 of 2026-12-31 took 41 minutes on IDEMS's server; this says 36."""
+    left = bank_analysis.left_to_try(info, results)
+    if not left or any(q["path"] not in results for q in info["questions"]):
         return None
-    known = [r["seconds"] / (bank_analysis.FIRST_LOOK if r.get("first_look") else bank_analysis.SHARED_VARIANTS)
-             for r in results.values() if r.get("seconds") and (r.get("first_look") or r.get("some_variants"))]
-    variants = 0
+    client = _client()
+    took = [r["seconds"] for r in results.values() if r.get("seconds") and r.get("first_look") and r.get("asked", 1)]
+    each = sum(took) / len(took) if took else 20.0 if bank_analysis.is_shared(getattr(client, "base_url", "")) else 1.5
+    seconds = 0.0
     for q in left:
         with open(q["xml"], encoding="utf-8", errors="replace") as f:
-            variants += f.read().count("<deployedseed>") or 10
-    return {"questions": len(left), "minutes": max(1, round(variants * sum(known) / max(1, len(known)) / 60))}
+            seconds += each * max(1.0, (f.read().count("<deployedseed>") - bank_analysis.FIRST_LOOK) / 6)
+    return {"questions": len(left), "tried": bank_analysis.FIRST_LOOK, "minutes": round(seconds / _variants_at_once(client) / 60)}
 
 
 def _many(results: dict) -> int:
@@ -367,9 +368,9 @@ def step(run: str, folder: str, info: dict, state: dict, results: dict) -> str:
         return "Still working: the AI is reading the questions"
     many = _many(results)
     left = len(bank_analysis.left_to_try(info, results))
-    if not left:
+    if not left or not state.get("every"):
         return "Finishing the report"
-    return f"The report is ready. Still trying more random variants: {many - left} of {many} questions done"
+    return f"The report is ready. Trying every random variant: {many - left} of {many} questions done"
 
 
 def view(run: str) -> dict:
@@ -426,14 +427,14 @@ def view(run: str) -> dict:
     fixed = sum(1 for p, done in settled.items() if done and p not in worst)
     fine = max(0, sum(1 for p, r in results.items() if p not in worst and r["level"] != -1) - fixed)
     reviewed = bank_analysis._group_review(folder)
-    # The questions with more variants than the first look tries; none, and that part isn't worth a line.
+    # The questions with more variants than the first look tries; none, or not asked for, and that part has no line.
     many = _many(results)
     parts = []
     for name in IMPROVE_PARTS if state.get("improve") else PARTS if state["ai"] else PARTS[:2]:
         # An analysis from before the study, or a pipeline of the person's own without it: no line waiting for ever.
         if name == "teaching" and not state["parts"].get(name) and not (going and bank_analysis.has_agent("teaching_reader")):
             continue
-        if name == "variants" and len(results) == len(info["questions"]) and not many:
+        if name == "variants" and (not state.get("every") or len(results) == len(info["questions"]) and not many):
             continue
         now = state["parts"].get(name) or {"state": WAITING, "said": ""}
         # A part left running by a restart of the app isn't running: it waits for Go on.
@@ -450,9 +451,9 @@ def view(run: str) -> dict:
         "read": len(bank_analysis._jsonl(os.path.join(folder, "review.jsonl"))),
         "many_variants": many, "variants_left": len(bank_analysis.left_to_try(info, results)),
         "now": [{"name": titles[p], "share": share} for p, share in list(bank_analysis.now_checking.get(run, {}).items()) if p in titles] if going else [],
-        "more": None if going else _more(info, state, results),
+        "more": None if going else _more(info, results),
         "step": step(run, folder, info, state, results) if going else "",
-        "minutes_left": _minutes_left(run, folder, len(bank_analysis.left_to_try(info, results))) if going else None,
+        "minutes_left": _minutes_left(run, folder, len(bank_analysis.left_to_try(info, results))) if going and state.get("every") else None,
         "ai": state["ai"], "running": going, "stopping": going and _stops[run].is_set(), "parts": parts,
         "headline": _words(counted[FIX], counted[DOUBT], counted[BETTER], fine, len(results), len(info["questions"]), fixed),
         "counts": {**counted, "fine": fine, "fixed": fixed}, "level_of": worst,

@@ -50,11 +50,11 @@ def test_the_free_check_runs_alone_unless_the_ai_is_asked_for(bank, monkeypatch)
     monkeypatch.setattr(a, "ask_agent", lambda *_: pytest.fail("nothing may be billed"))
     shown = _ended(runs.begin("Bank"))
     assert (shown["checked"], shown["total"], shown["ai"]) == (3, 3, False)
-    assert [(p["id"], p["state"]) for p in shown["parts"]] == [("check", runs.DONE), ("variants", runs.DONE)]
+    assert [(p["id"], p["state"]) for p in shown["parts"]] == [("check", runs.DONE)]
     assert shown["headline"] == "Of 3: 3 with nothing to say."
 
 
-def test_a_first_look_on_a_few_variants_then_every_variant_of_what_passed(bank, monkeypatch):
+def test_a_few_variants_and_all_of_them_only_when_asked(bank, monkeypatch):
     seeds = "".join(f"<deployedseed>{n}</deployedseed>" for n in range(1, 21))
     for name in ("q1", "q2"):
         path = bank / "b" / "questions" / "U1" / name / f"{name}.xml"
@@ -68,6 +68,10 @@ def test_a_first_look_on_a_few_variants_then_every_variant_of_what_passed(bank, 
                                warnings=[], observation=SimpleNamespace(problems=bad))
     monkeypatch.setattr("agents.authoring_loop.check_with_engine", check)
     shown = _ended(runs.begin("Bank"))
+    assert sorted(n for q, n in tried if q != "q3") == [a.FIRST_LOOK] * 2 and [p["id"] for p in shown["parts"]] == ["check"], "it ends there"
+    assert not runs.listing("Bank")[0]["unfinished"] and shown["more"]["tried"] == a.FIRST_LOOK
+    runs.go(shown["run"], every=True)
+    shown = _ended(shown["run"])
     counts = [(q, n) for q, n in tried if q != "q3"]
     assert sorted(counts[:2]) == [("q1", a.FIRST_LOOK), ("q2", a.FIRST_LOOK)], "all of them first, on a few variants"
     assert [q for q, n in counts[2:]] == ["q2"] and counts[2][1] >= 20, "the one that failed isn't tried again"
@@ -97,12 +101,14 @@ def test_with_only_the_variants_left_it_says_the_report_is_ready_and_how_far_it_
     monkeypatch.setattr("agents.authoring_loop.check_with_engine", check)
     monkeypatch.setattr(a, "default_workers", lambda *_: 2)
     run = runs.begin("Bank")
+    _ended(run)
+    runs.go(run, every=True)
     for _ in range(400):
         shown = runs.view(run)
         if any(q["share"] > 0 for q in shown["now"]) and shown["variants_left"] == 3 and shown["checked"] == 3:
             break
         time.sleep(0.01)
-    assert shown["step"] == "The report is ready. Still trying more random variants: 0 of 3 questions done"
+    assert shown["step"] == "The report is ready. Trying every random variant: 0 of 3 questions done"
     assert runs.listing("Bank")[0]["step"] == shown["step"], "In progress says the same"
     runs.stop(run)
     half_way.set()
@@ -323,24 +329,25 @@ def _passes(xml, client, root, say=None):
     return SimpleNamespace(check_result=SimpleNamespace(passed=True, messages=[], connection_error=""), warnings=[], observation=SimpleNamespace(problems=[]))
 
 
-def test_on_a_shared_server_it_tries_ten_variants_and_the_person_may_ask_for_all(bank, monkeypatch):
-    """47 minutes for 28 questions on IDEMS's server (Michele, 2026-12-31)."""
+def test_it_tries_two_variants_and_offers_the_others_with_their_time(bank, monkeypatch):
+    """47 minutes for 28 questions on IDEMS's server, and ten variants were still a lot (Michele, 2026-12-31)."""
     _many_variants(bank)
     calls = []
     monkeypatch.setattr("agents.stack_api_client.StackApiClient._post", lambda self, *_, **__: (calls.append(1), ({"results": {}}, None))[1])
     monkeypatch.setattr("agents.authoring_loop.check_with_engine", _passes)
     monkeypatch.setattr(runs, "_client", lambda: __import__("agents.stack_api_client", fromlist=["x"]).StackApiClient(base_url="https://stack.example.org"))
     shown = _ended(runs.begin("Bank"))
-    assert len(calls) == 3 * (a.FIRST_LOOK + a.SHARED_VARIANTS)
-    assert shown["variants_left"] == 0 and shown["more"]["questions"] == 3
+    assert len(calls) == 3 * 2 and shown["more"] == {"questions": 3, "tried": 2, "minutes": shown["more"]["minutes"]}
+    # What 28 questions took there: 23 s each on the first few variants, 41 minutes on all thirty.
+    folder, info = a._load(shown["run"])
+    slow = {q["path"]: {"path": q["path"], "level": 0, "first_look": True, "seconds": 23.0, "asked": 4} for q in info["questions"]}
+    assert 3 <= runs._more(info, slow)["minutes"] <= 7
+    # Answered from what was known, a question says nothing of how long STACK takes.
+    quick = {path: {**r, "seconds": 0.1, "asked": 0} for path, r in slow.items()}
+    assert runs._more(info, quick)["minutes"] >= 3
     runs.go(shown["run"], every=True)
     shown = _ended(shown["run"])
-    assert len(calls) == 3 * (a.FIRST_LOOK + a.SHARED_VARIANTS + 30) and shown["more"] is None
-    # Its time up, it ends by itself, and is done: nothing to carry on, only the offer.
-    monkeypatch.setattr(a, "SHARED_MINUTES", -1)
-    shown = _ended(runs.begin("Bank"))
-    assert shown["parts"][-1]["state"] == runs.DONE and shown["more"]["questions"] == 3
-    assert not runs.listing("Bank")[0]["unfinished"]
+    assert len(calls) == 3 * (2 + 30) and shown["more"] is None and shown["parts"][-1]["id"] == "variants"
 
 
 def test_a_server_that_stops_answering_never_writes_over_what_was_found(bank, monkeypatch):
@@ -353,7 +360,9 @@ def test_a_server_that_stops_answering_never_writes_over_what_was_found(bank, mo
     monkeypatch.setattr("agents.stack_api_client.StackApiClient._post", post)
     monkeypatch.setattr("agents.authoring_loop.check_with_engine", _passes)   # says "fine" though nothing was tried
     monkeypatch.setattr(a, "default_workers", lambda *_: 2)
-    shown = _ended(runs.begin("Bank"))
+    run = _ended(runs.begin("Bank"))["run"]
+    runs.go(run, every=True)
+    shown = _ended(run)
     assert shown["parts"][-1]["state"] == runs.FAILED and "stopped answering" in shown["parts"][-1]["said"]
     assert shown["unchecked"] == 0 and shown["variants_left"] == 3, "the first look's results hold"
 
