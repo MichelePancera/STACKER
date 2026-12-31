@@ -1,0 +1,71 @@
+# STACK for a Windows computer (stack-local/), built and then tried on a Windows that has never seen it: its answers, pictures and
+# widgets compared word for word with those of the STACK in Docker, then the installed app's first day through it. The same
+# trial as a Mac's (stack-on-mac.yml), so that both get the same (Michele, 2026-12-31). By hand, and when something of it changes on its branch.
+name: STACK on Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-stack]
+    paths: ["stack-local/*", "stack-api/**", ".github/workflows/stack-on-windows.yml", "tools/same_answers.py", "tools/try_local_stack.py", "agents/local_stack.py", "tests/stack_answers_expected.json.gz"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          docker compose -f stack-api/docker-compose.yml build stack
+          docker build -t stack-small stack-local
+          docker create --name out stack-small
+          docker export out | gzip -9 > stack.tar.gz
+          ls -l stack.tar.gz && sha256sum stack.tar.gz
+      - name: The questions it is tried with
+        run: |
+          git init -q questions && cd questions
+          git fetch -q --depth 1 --filter=blob:none https://github.com/maths/moodle-qtype_stack b61f3329002c1370f1fd457af602549c424f29a0
+          git sparse-checkout set samplequestions/stacklibrary && git checkout -q FETCH_HEAD
+          tar czf ../questions.tar.gz -C samplequestions stacklibrary
+      - uses: actions/upload-artifact@v5
+        with:
+          name: stack-windows
+          path: |
+            stack.tar.gz
+            questions.tar.gz
+          retention-days: 14
+
+  try:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v5
+        with:
+          name: stack-windows
+          path: got
+      - run: pip install --quiet -r requirements.txt
+      - name: What this Windows has
+        run: |
+          $env:WSL_UTF8 = "1"
+          wsl.exe --status; wsl.exe --version; wsl.exe --list --verbose; exit 0
+      - name: Put there by the app, asked the questions, used by Analyze, taken away
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          mkdir questions | Out-Null
+          tar xzf got/questions.tar.gz -C questions
+          if ($LASTEXITCODE) { exit 1 }
+          $env:LOCAL_STACK_FILE = "$PWD\got\stack.tar.gz"
+          python tools/try_local_stack.py questions/stacklibrary answers.json.gz
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: answers-windows
+          path: "*.json.gz"
+          if-no-files-found: ignore
