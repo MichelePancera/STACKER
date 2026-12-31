@@ -44,13 +44,14 @@ if [ ! -x "$work/bin/gnuplot" ]; then
   cp src/gnuplot "$work/bin/"
 fi
 
-if [ ! -x "$work/bin/php" ]; then
+# intl: STACK asks it which language to answer in, at every question. Without it no question worked (2026-12-31).
+if ! "$work/bin/php" -n -m 2>/dev/null | grep -x intl > /dev/null; then
   brew install --quiet pkgconf autoconf automake libtool cmake re2c bison   # else it fetches some itself, and that failed
-  mkdir -p "$work/src/php" && cd "$work/src/php"
+  rm -rf "$work/src/php" && mkdir -p "$work/src/php" && cd "$work/src/php"
   curl -fsSL -o spc "https://dl.static-php.dev/v3/spc-bin/$SPC/spc-macos-aarch64" && chmod +x spc
   cat > craft.yml <<YML
 php-version: $PHP
-extensions: "ctype,curl,dom,fileinfo,filter,iconv,mbstring,mbregex,opcache,openssl,phar,session,simplexml,tokenizer,xml,xmlreader,xmlwriter,zip,zlib"
+extensions: "ctype,curl,dom,fileinfo,filter,iconv,intl,mbstring,mbregex,opcache,openssl,phar,session,simplexml,tokenizer,xml,xmlreader,xmlwriter,zip,zlib"
 sapi:
   - cli
 YML
