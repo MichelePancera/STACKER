@@ -10,7 +10,7 @@ would accept. `python tools/evals.py left` lists what wasn't finished in its lat
 Four things come before real lecturers get it: everybody finishes; "would you use it?" answered yes and not maybe; a clean install and
 a real import in Moodle; an update tried from one published version to the next.
 
-## Would they use it? (rounds 47 to 53: 11 yes, 46 maybe, 0 no)
+## Would they use it? (rounds 47 to 54: 12 yes, 52 maybe, 1 no)
 
 What they set it against is Moodle's own form and a chat with an AI. Better than the form: the live preview, the variants side by side, many answers
 at once, the versions. Better than a chat: STACK really runs and marks. Worse: slower, wordier, more to learn. Tried on eight standard requests (log, 2026-12-31): Haiku in a

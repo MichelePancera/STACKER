@@ -283,6 +283,7 @@ function Opened({ q, bank, run, busy, act, add }: { add: ReactNode; q: SetQuesti
   return (
     <div className="stack-s">
       <StudentPreview prepared={prepared} error={error} onRetry={again} onExpired={again} versionKey={`${run}:${q.id}:${q.now}`} typedKey={`${run}:${q.id}`} inPlace />
+      {now?.others?.length ? <p className="small muted">The numbers change with each student. Others get {now.others.map((one, i) => <span key={i}>{i ? ", " : ""}{inline(one)}</span>)}.</p> : null}
       {q.tried && !q.findings.length ? <p className="small row-s"><Icon name="check" /><span>The practice students tried it and found nothing wrong.</span></p> : null}
       {q.findings.length ? (
         <div className="stack-s set-found">
@@ -346,9 +347,9 @@ function Said({ talk, pick }: { talk: SetView["talk"]; pick: (number: number) =>
           {t.state === "thinking" ? <p className="row-s"><span className="pulse pulse--live" aria-hidden="true" /><span>Reading it, up to a minute…</span></p>
             : t.state === "failed" ? <p className="field-error"><Icon name="alert" /><span>{t.answer}</span></p> : <p className="set-answer">{inline(t.answer || "Done.")}</p>}
           {t.taken_out?.length ? <p className="set-came"><span><Icon name="x" />Taken out: {t.taken_out.map((name, i) => <b key={i}>{i ? ", " : ""}{inline(name)}</b>)}</span></p> : null}
-          {t.came?.length ? <p className="set-came">{t.came.map((c) => <span key={c.what} className={`set-came__${c.what}`}>
+          {t.came?.length ? <p className="set-came">{t.came.map((c) => <span key={`${c.what} ${c.numbers[0]}`} className={`set-came__${c.what}`}>
             {c.what === "working" ? <span className="pulse pulse--live" aria-hidden="true" /> : <Icon name={c.what === "failed" ? "alert" : "check"} />}
-            <span>{c.numbers.length === 1 ? "Question" : "Questions"} {c.numbers.map((number, i) => <span key={number}>{i ? ", " : ""}<button type="button" className="linklike" data-explain="A question here" onClick={() => pick(number)}>{number}</button></span>)}: {CAME[c.what]}</span></span>)}</p> : null}
+            <span>{c.numbers.length === 1 ? "Question" : "Questions"} {c.numbers.map((number, i) => <span key={number}>{i ? ", " : ""}<button type="button" className="linklike" data-explain="A question here" onClick={() => pick(number)}>{number}</button></span>)}: {CAME[c.what]}{c.changed?.length ? ` (${c.changed.join(", ")})` : ""}</span></span>)}</p> : null}
         </div>
       ))}
     </div>

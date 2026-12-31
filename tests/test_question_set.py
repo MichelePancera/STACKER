@@ -427,7 +427,38 @@ def test_the_page_says_what_came_of_it_whatever_the_answer_claimed(made):
     made.bad = {"Sum two"}
     made.answers.append("SAY: Both are shorter now.\n=== CHANGE 1, 2\nshorter\n")
     s.say(run, made.bank, "1 and 2 shorter", "")
-    assert _ended(run)["talk"][-1]["came"] == [{"what": "done", "numbers": [1]}, {"what": "failed", "numbers": [2]}]
+    assert _ended(run)["talk"][-1]["came"] == [{"what": "done", "numbers": [1], "changed": ["the text"]}, {"what": "failed", "numbers": [2], "changed": []}]
+
+
+def test_done_says_which_parts_changed_and_a_first_writing_says_only_done():
+    """T08, 2026-12-31: "the assistant says done and it isn't"; what changed is read from the versions, not from its sentence."""
+    q = {"id": "q1", "state": "ready", "said": "", "now": 3, "versions": [
+        {"changed": ""}, {"changed": "Sections changed: QUESTIONTEXT, QTEST 1.\nPRT in a line of the difference"}, {"changed": "Sections added: SETTINGS; removed: INPUT ans2."}]}
+    assert s._came_of([q], {"q1": 1}) == [{"what": "done", "numbers": [1], "changed": ["the text", "the answer box", "the settings"]}]
+    assert s._came_of([q], {"q1": 2})[0]["changed"] == ["the answer box", "the settings"]
+    assert s._came_of([q], {"q1": 0})[0]["changed"] == []
+
+
+def test_what_replaces_a_question_left_out_stands_where_it_stood(made):
+    """T08, 2026-12-31: "replace the question I left out" put the new one last."""
+    run, _ = _begun(made)
+    s.leave_out(run, made.bank, "q2", True)
+    made.answers.append("SAY: Question 2 will subtract.\n=== ADD\nNAME: Take away\nASKS: subtract two numbers\n")
+    s.say(run, made.bank, "Replace the question I left out with a subtraction", "")
+    assert _names(_ended(run)) == ["Sum one", "Take away", "Sum three"]
+    made.answers.append("SAY: One more.\n=== ADD\nNAME: Last one\nASKS: multiply\n")
+    s.say(run, made.bank, "one more, on multiplying", "")
+    assert _names(_ended(run))[-1] == "Last one"
+
+
+def test_the_card_and_the_assistant_know_what_other_students_get(made, monkeypatch):
+    """T08, 2026-12-31: seeing one variant, a teacher asked three times for numbers that change; they did already."""
+    texts = {"1": "Factorise \\(x^2+x-30\\) in \\(x\\).", "2": "Factorise \\(x^2-9x+18\\) in \\(x\\).", "3": "Factorise \\(x^2+x-30\\) in \\(x\\)."}
+    from agents.stack_api_client import _DEPLOYED_SEED
+    monkeypatch.setattr(s, "_whole_text", lambda xml: texts[_DEPLOYED_SEED.findall(xml)[0]])
+    xml = "<question>" + "".join(f"<deployedseed>{n}</deployedseed>" for n in (1, 2, 3)) + "</question>"
+    assert s._others(xml, texts["1"]) == ["\\(x^2-9x+18\\)"]
+    assert s._others("<question></question>", texts["1"]) == []
 
 
 def test_a_question_can_be_put_first():
@@ -569,7 +600,7 @@ def test_one_taken_out_in_the_same_message_as_a_setting_stays_out_of_the_draft(m
     s.say(run, made.bank, "replace the second, and no praise")
     shown = _ended(run)
     held = questions_changed_on_branch(shown["branch"], bank_root=made.bank.path)
-    assert gone not in held and len(held) == 3 and _names(shown) == ["Sum one", "Sum three", "Sum four"]
+    assert gone not in held and len(held) == 3 and _names(shown) == ["Sum one", "Sum four", "Sum three"]
     assert next(q for q in shown["questions"] if q["out"])["now"] == 1, "nothing was done to it"
 
 

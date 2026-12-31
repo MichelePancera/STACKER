@@ -164,7 +164,18 @@ def deploy_checked_seeds(xml: str, client) -> str:
             continue
         seen.add(told_apart)
         kept.append(seed)
-    return with_deployed_seeds(xml, kept) if kept else xml
+    if not kept:
+        return xml
+    # The page, the preview and the lists show the first one: x^2 - 2 where x^2 + bx + c was asked for read as "not done",
+    # three times over (T08, 2026-12-31). So the variant that shows the most terms comes first; the others stay in order.
+    fullest = max(kept, key=lambda seed: notes[seed][2])
+    return with_deployed_seeds(xml, [fullest, *(seed for seed in kept if seed != fullest)])
+
+
+def _terms(shown: str) -> int:
+    """How many letters and numbers the formulas of a rendered question hold: a coefficient that came out 0 takes its term with it."""
+    formulas = re.findall(r"\\\((.*?)\\\)|\\\[(.*?)\\\]", shown, re.S)
+    return sum(len(re.findall(r"\d+|(?<![\\A-Za-z])[A-Za-z]", one or two)) for one, two in formulas)
 
 
 def choose_seeds(xml: str, client, candidates: int = CANDIDATE_SEEDS, keep: int = CHECK_SEEDS,
@@ -271,7 +282,7 @@ def _explain(tested: str, client, tried: list, kept: list, minimum: int, failure
         reasons = by_case[case]
         parts = []
         for why, seeds in reasons.items():
-            told, note = shown.get(seeds[0], (None, ""))
+            told, note = shown.get(seeds[0], (None, ""))[:2]
             note = note if told is not None else ""
             example = f"seed {seeds[0]}" + (f", {_shown(note)}" if note else "")
             parts.append(f"{why}" + (f", on {len(seeds)}" if len(reasons) > 1 else "") + f" (e.g. {example})")
@@ -388,7 +399,7 @@ def _rerun_alone(tested: str, failed: dict, client) -> dict:
 
 def _notes(tested: str, seeds: list, client) -> dict:
     """
-    {seed: (what tells it apart, the question note as a reader sees it)} from a render of each seed, four
+    {seed: (what tells it apart, the question note as a reader sees it, how many terms it shows)} from a render of each seed, four
     at a time. The note says which values were drawn; one left empty falls back on the question as shown,
     so two variants still differ only when what the student reads differs. A seed STACK can't render gets
     (None, why); an unreachable API raises _CannotTest.
@@ -409,7 +420,7 @@ def _notes(tested: str, seeds: list, client) -> dict:
                 continue
             # An empty note comes back as STACK's own sentence asking for one, the same for every seed.
             note = _plain(data.get("questionnote", "")) if has_note else ""
-            found[seed] = (note or "text: " + _plain(data.get("questionrender", "")), note)
+            found[seed] = (note or "text: " + _plain(data.get("questionrender", "")), note, _terms(data.get("questionrender", "")))
     return found
 
 

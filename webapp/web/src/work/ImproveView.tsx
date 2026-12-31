@@ -65,6 +65,7 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
   };
   const reasons = [...new Set(view.parts.map((p) => p.said).filter(Boolean))];
   const things = view.findings.flatMap((f) => f.questions.filter((q) => q.decision === "batch")).length;
+  const open = view.findings.flatMap((f) => f.questions.filter((q) => !isSettled(q))).length;   // said of them, ticked or not
   const back = one ? <BackLink to={view.improve?.drafts.length || done.length ? draftHref(bank, view.questions[0].file) : questionHref(bank, view.questions[0].file)} label="Question" />
     : <BackLink to={hrefFor("questions", { bank })} label="Questions" />;
 
@@ -90,9 +91,9 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
       ) : (
         <section className={seeing ? "card card--pad imp-verdict is-done" : "card card--pad imp-verdict"} aria-label="How it stands">
           <div className="stack-s">
-            <h2 className="t-h2">{seeing ? (one ? "Improved" : `${done.length} of ${items.length} improved`) : verdict(view, things)}</h2>
+            <h2 className="t-h2">{seeing ? (one ? "Improved" : `${done.length} of ${items.length} improved`) : verdict(view, things, open)}</h2>
             <p className="small muted">{seeing ? `Saved on a draft. Students still get your bank's version, until you add ${it}.`
-              : things || view.chosen ? "Take the tick away from what you don't want. Only what is ticked is changed, and STACK checks the result."
+              : things || open || view.chosen ? "Take the tick away from what you don't want. Only what is ticked is changed, and STACK checks the result."
                 : "Nothing was changed."}</p>
             {reasons.map((r) => <p className="small field-error" key={r}><Icon name="alert" /><span>{view.parts.filter((p) => p.said === r).map((p) => PART_WORDS[p.id]).join(", ")}: {r}</span></p>)}
           </div>
@@ -165,9 +166,10 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
   );
 }
 
-function verdict(view: AnalysisView, things: number): string {
+function verdict(view: AnalysisView, things: number, open: number): string {
   const plans = view.improve?.plans.filter((p) => p.state === "write").length ?? 0;
   if (things) return `${plural(things, "thing")} to improve${plans ? `, and ${plans === 1 ? "a plan" : `${plans} plans`} to write` : ""}`;
+  if (open) return `${plural(open, "suggestion")}, none ticked`;   // it said "nothing needs changing" once both ticks were taken away (T40, 2026-12-31)
   if (view.unchecked) return "STACK couldn't check all of it";
   if (view.parts.some((p) => p.state !== "done")) return "It stopped before it was done";
   const good = view.total === 1 ? "It works well: nothing needs changing" : "They work well: nothing needs changing";

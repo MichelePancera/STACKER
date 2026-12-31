@@ -36,6 +36,7 @@ import { verbLabel } from "../components/nextActions";
 import { Button, Dialog, Icon, useToast } from "../components/ui";
 import { beginAdding, finishAdding, forgetAdding, refuseAdding, useAdded, useIsAdding } from "./adding";
 import { forgetBankWork } from "./workData";
+import { forgetCount } from "./waiting";
 import { keepsPrivate, rememberPrivate, applySharing, rememberSharing, SharingChoice, sharingDoneWords, useSharing } from "./sharing";
 import type { Sharing } from "../api";
 
@@ -217,6 +218,8 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
         if (!here.current) toast(titles.length === 1 ? `${what} is in your bank now.` : "In your bank now.", true);
         else if (announce) toast("In your bank now.", true);
         finishAdding(key, result);
+        const bank = share?.bank ?? ("bank" in target ? target.bank : "");
+        if (bank) { forgetBankWork(bank); forgetCount(bank); }   // In progress still counted it (T33, T08, 2026-12-31)
         afterAdd(result);
         onDone?.(result);
       },

@@ -14,7 +14,7 @@ You can leave the page: the writing goes on. **Several together** lists the sets
 
 - **The questions**, in order, at the left. Under each name, where it is: being written, not written, something to look at, in your bank. Click one to see it.
 - **One question**, large, in the middle, with its answer boxes, to be tried as a student.
-- **What you asked**, at the right, as a conversation: each request, the answer, and under it which questions changed, which stayed as they were, which were taken out and which couldn't be changed, as it happens. A question's number there shows it.
+- **What you asked**, at the right, as a conversation: each request, the answer, and under it which questions changed and in what (the text, the numbers, the marking…), which stayed as they were, which were taken out and which couldn't be changed, as it happens. A question's number there shows it.
 - **How many are written**, and about how long the rest will take.
 - **Anything to look at** in a question that passed STACK's checks: a mark that isn't what its own test says, or what the practice students doubt.
 - **Why one wasn't written**, on the question, with **What STACK said** folded under it.

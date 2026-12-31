@@ -155,14 +155,35 @@ def _read_at_a_glance(text: str) -> str:
     return re.sub(r"[ \t]{2,}", " ", re.sub(r"\n\s*\n\s*", "\n", text)).strip()
 
 
+def _others(xml: str, shown: str) -> list:
+    """What stands in other variants where the first formula that differs stands in `shown`, up to three: a teacher who sees one variant asks for numbers that change (T08, 2026-12-31)."""
+    from agents.stack_api_client import _DEPLOYED_SEED
+    from agents.seed_choice import with_deployed_seeds
+    seeds = _DEPLOYED_SEED.findall(xml)[1:6]
+    mine, found = _FORMULA.findall(shown), []
+    if not mine or not seeds:
+        return []
+    with ThreadPoolExecutor(4) as pool:
+        texts = [_FORMULA.findall(text) for text in pool.map(lambda seed: _whole_text(with_deployed_seeds(xml, [seed])), seeds)]
+    texts = [formulas for formulas in texts if len(formulas) == len(mine)]
+    place = next((i for i in range(len(mine)) if any(formulas[i] != mine[i] for formulas in texts)), None)
+    if place is not None:
+        found = [one for one in dict.fromkeys(formulas[place] for formulas in texts) if one != mine[place] and len(one) < 200]
+    return found[:3]
+
+
+_FORMULA = re.compile(r"\\\(.*?\\\)|\\\[.*?\\\]", re.S)
+
+
 def _add_version(run: str, question: str, xml: str, what: str, changed: str = "", **said) -> None:
     text = _text(xml)
+    others = _others(xml, text)
 
     def add(state: dict) -> None:
         q = _of(state, question)
         n = len(q["versions"]) + 1
         _write_file(_version_file(run, question, n), xml)
-        q["versions"].append({"n": n, "from": q["now"], "what": what, "changed": changed[:8000], "text": text, "asks": said.get("asks", q["asks"]),
+        q["versions"].append({"n": n, "from": q["now"], "what": what, "changed": changed[:8000], "text": text, "others": others, "asks": said.get("asks", q["asks"]),
                               "at": datetime.now().isoformat(timespec="seconds")})
         q.update({"now": n, **said})
     _change(run, add)
@@ -780,6 +801,9 @@ def _message(run: str, words: str, about: str, at: int) -> str:
         elif not about:
             found = text_and_variables(fields, whole=True)
             lines.append(f"   Its text: {' '.join((found[0] if found else '').split())[:500]}")
+        now = q["versions"][q["now"] - 1]
+        if now.get("others"):
+            lines.append(f"   The variant the teacher sees: {' '.join(now['text'].split())[:300]} Other students get instead: {', '.join(now['others'])}")
     out = [q["name"] for q in state["questions"] if q["out"]]
     if out:   # "the one I dropped" was taken for the question that had its number since, and that one went (T08, 2026-12-29)
         lines.append(f"LEFT OUT by the teacher, with no number: {'; '.join(out)}")
@@ -903,6 +927,9 @@ def _only_about(reply: dict, number: int, words: str) -> list:
     return sorted(others)
 
 
+_REPLACED = re.compile(r"(?i)\breplace|\binstead of|\bin its place|\bsostitui|\bal posto|\bremplace|\bersetz|\breempla")
+
+
 def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
     """What the assistant said, done; what couldn't be, in words. Its numbers are those of the list it was given."""
     numbered = [q["id"] for q in _in_set(_read(run))]
@@ -939,6 +966,9 @@ def _do(run: str, bank, reply: dict, words: str, first: bool) -> list:
                     continue
                 after = ids([rest[0]["after"]])
                 at = 0 if rest[0]["after"] == FIRST else next((i + 1 for i, q in enumerate(state["questions"]) if after and q["id"] == after[0]), None)
+                if at is None and _REPLACED.search(words) and len(to_add) == 1:   # "replace the one I left out" went to the end (T08, 2026-12-31)
+                    left_out = [i for i, q in enumerate(state["questions"]) if q["out"] or q["id"] in gone]
+                    at = left_out[-1] + 1 if left_out else None
                 new.append(_added(state, _new(rest[0]["name"], rest[0]["asks"], given=rest[0]["given"], answer=rest[0].get("answer", "")), at))
             elif kind == "order":
                 _ordered(state, ids(rest[0]))
@@ -1210,15 +1240,30 @@ def question(run: str, bank, name: str, n: int = 0) -> str:
 # --- what the page shows -----------------------------------------------------------------------------------------
 
 def _came_of(questions: list, on: dict) -> list:
-    """[{"what": "working" | "done" | "same" | "failed", "numbers"}]: what came of the last thing said, from the questions themselves. `on`: {id: its version then}."""
+    """
+    [{"what": "working" | "done" | "same" | "failed", "numbers", "changed": the parts that changed, in words}]: what came of the last
+    thing said, from the questions themselves. `on`: {id: its version then}. The parts are said because "done" beside an answer that
+    promised more was read as a lie: "the assistant says done and it isn't" (T08, 2026-12-31).
+    """
     came: dict = {}
     for n, q in enumerate(questions, start=1):
         if q["id"] in on:
             what = ("working" if q["state"] in AT_WORK else "failed" if q["state"] == FAILED or q["said"] and not q.get("calm")
                     else "done" if q["now"] != on[q["id"]] else "same" if q["versions"] else "")
             if what:
-                came.setdefault(what, []).append(n)
-    return [{"what": what, "numbers": came[what]} for what in ("working", "done", "same", "failed") if what in came]
+                came.setdefault((what, _parts_changed(q["versions"][on[q["id"]]:q["now"]]) if what == "done" and on[q["id"]] else ()), []).append(n)
+    return [{"what": what, "numbers": numbers, "changed": list(parts)}
+            for (what, parts), numbers in sorted(came.items(), key=lambda one: (("working", "done", "same", "failed").index(one[0][0]), one[1]))]
+
+
+_PARTS = {"QUESTIONTEXT": "the text", "QUESTIONVARIABLES": "the numbers", "INPUT": "the answer box", "PRT": "the marking or its feedback",
+          "GENERALFEEDBACK": "the worked solution", "SETTINGS": "the settings", "HINT": "the hint"}
+
+
+def _parts_changed(versions: list) -> tuple:
+    """The parts these versions changed, in words, from the headline of each one's description (describe_fields_change)."""
+    said = " ".join(v.get("changed", "").split("\n", 1)[0] for v in versions)
+    return tuple(words for label, words in _PARTS.items() if re.search(rf"\b{label}\b", said))
 
 
 def _quiz_now(state: dict) -> dict:

@@ -50,6 +50,7 @@ _STANDARD = {**{key: default for key, _, default, _ in OPTIONS}, "isbroken": "0"
                 for how in ("correct", "partiallycorrect", "incorrect")}}
 _SETTINGS = {key for key, *_ in OPTIONS}
 _NAMED = ("prt", "node", "expected", "testinput", "input")   # their order says nothing: each has its name
+_ANY_ORDER = (*_NAMED, "deployedseed")
 
 
 def _said(element) -> tuple:
@@ -83,7 +84,7 @@ def _elements(xml: str) -> dict:
         if _text_of(said) == _STANDARD.get(child.tag, "") and not (child.tag not in _SETTINGS and _long(said)):
             continue
         found.setdefault(child.tag, []).append(said)
-    for tag in _NAMED:
+    for tag in _ANY_ORDER:
         if tag in found:
             found[tag].sort()
     return found

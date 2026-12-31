@@ -54,6 +54,16 @@ Not done: a French teacher still gets English around their question (the app's l
 Heard again and not done: Improve starts at one press, with no word of cost (T24); a quiz from some of a set's questions takes a press for each one left out (T41);
 two questions of one set naming the same point (h, k) and (x, y) (T08).
 
+**Round 54, and the first "no".** Seven of eight finished, in 1.6 to 4.3 minutes ($0.18 on Haiku). The demanding author (T08) didn't, and would not
+use it: "the assistant says done and it isn't". Read in its set's file, that was three things. (1) The variant on screen was a poor one: x^2 - 2 where
+x^2 + bx + c was asked for, x^2 = 0 in another, so the teacher asked three times for a b and a c that were there on nine variants of ten. A build now
+puts the variant that shows the most terms first, the author is told not to let a coefficient of the form asked for be 0, and a set's question says what
+other students get. Not chosen: hiding the poor variants (some are wanted, as "no real solutions"), or showing all ten (more to read; it is one press
+away). (2) The answer in the chat is written before the work. It stays so, since waiting a minute for a reply is worse, but under it the page now says
+what changed (the text, the numbers, the marking), read from the versions; and the assistant names no value the author will draw. A second AI reading each change against the request was left out: slower,
+billed, and it can be wrong too. (3) A question that replaces one left out stands in its place, not last. Also: In progress no longer counts what
+was just added, from any page; Improve with every suggestion unticked no longer says nothing needs changing.
+
 **Against a chat with an AI.** Testers set STACKER against Moodle's form and an ordinary chat, so eight standard requests (expand, add fractions, factorise,
 differentiate, solve, a line, a speed with its unit, an integral) went to three writers, one go each. Then the same 46 answers, right in several forms and wrong in
 the usual ways, were typed into each on ten variants, and the files went into a real Moodle.

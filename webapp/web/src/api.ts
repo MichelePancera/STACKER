@@ -1020,12 +1020,12 @@ export interface SetFinding { number: string; student_title: string; about: stri
 export interface SetQuestion {
   id: string; name: string; asks: string; out: boolean; file: string; now: number; in_bank: number; alone?: string; tried: boolean;
   state: "listed" | "waiting" | "writing" | "trying" | "ready" | "failed"; said: string; detail?: string; calm?: boolean; again?: object | null; look: string; text: string;   // look: while it is written; text: as a student reads it
-  versions: { n: number; from?: number; what: string; changed: string; at: string }[]; notes: string[]; findings: SetFinding[];
+  versions: { n: number; from?: number; what: string; changed: string; others?: string[]; at: string }[]; notes: string[]; findings: SetFinding[];
 }
 export interface SetView {
   run: string; bank: string; name: string; shared: string; category: string; deep: boolean; branch: string; created: string; running: boolean;
   stopping: boolean;   // Stop was pressed: what is being written is finished first
-  questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed"; came?: { what: "working" | "done" | "same" | "failed"; numbers: number[] }[]; taken_out?: string[] }[];
+  questions: SetQuestion[]; talk: { you: string; about: string; answer: string; state: "thinking" | "done" | "failed"; came?: { what: "working" | "done" | "same" | "failed"; numbers: number[]; changed?: string[] }[]; taken_out?: string[] }[];
   listing: string[]; wait_s: number; cost_usd: number;
   quiz: { name?: string; questions?: string[]; marks?: number[]; grade?: number };   // the quiz these are for, in its order; {} for none
 }

@@ -371,6 +371,19 @@ def test_a_question_with_no_note_keeps_every_variant_that_reads_differently():
     assert _DEPLOYED_SEED.findall(deploy_checked_seeds(no_note, Asking())) == ["1", "2", "3", "4", "5"]
 
 
+def test_the_variant_that_shows_every_term_comes_first():
+    """T08, 2026-12-31: x^2 + bx + c was asked for, the first variant read x^2 - 2, and the teacher asked for b and c three times."""
+    from agents.seed_choice import deploy_checked_seeds
+    shown = {1: r"\(x^2-2\)", 2: r"\(x^2-8\cdot x+3\)", 3: r"\(x^2+3\)"}
+
+    class Showing(FakeStack):
+        def render(self, xml):
+            data, error = super().render(xml)
+            seed = int(_DEPLOYED_SEED.findall(xml)[0])
+            return {**data, "questionrender": f"<p>Find the vertex of {shown.get(seed, shown[1])}</p>"}, error
+    assert _DEPLOYED_SEED.findall(deploy_checked_seeds(QUESTION, Showing()))[:4] == ["2", "1", "3", "4"]
+
+
 def test_the_variants_a_question_deploys_and_the_ones_that_come_out_alike(monkeypatch):
     """Two seeds that draw the same values give two students one question; the person who typed the seeds is told (tester T27, 2026-12-29)."""
     from agents import seed_choice
