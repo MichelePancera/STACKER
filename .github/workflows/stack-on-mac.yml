@@ -57,6 +57,7 @@ jobs:
           tar xzf "$HOME/work-stack/questions.tar.gz" -C "$RUNNER_TEMP/trial"
           mv "$HOME/work-stack" "$HOME/work-stack-away"
           sudo mv /opt/homebrew /opt/homebrew-away
+          sudo mv /Users/Shared/STACKER /Users/Shared/STACKER-away   # where it was built is where the app puts it
           LOCAL_STACK_FILE="$RUNNER_TEMP/trial/stack-mac.tar.gz" python tools/try_local_stack.py "$RUNNER_TEMP/trial/stacklibrary" answers.json.gz
       - name: Nothing of it left running
         if: always()
