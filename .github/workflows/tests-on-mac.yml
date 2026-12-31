@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [mac-stack]
+    paths: ["agents/**", "webapp/server/**", "tests/**", "bank_tools/**", ".github/workflows/tests-on-mac.yml"]
 
 jobs:
   tests:

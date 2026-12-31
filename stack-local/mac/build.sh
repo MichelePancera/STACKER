@@ -8,7 +8,10 @@ MAXIMA=5.44.0 SBCL=2.5.2 STACK_TAG=v4.13.0
 tools="$root/tools" stack="$root/stack" data="$root/data"
 mkdir -p "$tools" "$data/stack/plots" "$data/stack/tmp" "$data/stack/logs" "$root/src"
 
-brew install --quiet sbcl php composer gnuplot texinfo coreutils
+# PHP as the STACK in Docker has it: Homebrew's own is newer than what STACK's API can be installed with.
+PHP=8.4
+brew install --quiet sbcl "php@$PHP" composer gnuplot texinfo coreutils
+export PATH="$(brew --prefix "php@$PHP")/bin:$PATH"
 
 if [ ! -x "$tools/bin/maxima" ]; then
   cd "$root/src"
@@ -29,7 +32,7 @@ fi
 
 if [ ! -d "$stack" ]; then
   git clone -q --depth 1 --branch "$STACK_TAG" https://github.com/maths/moodle-qtype_stack "$stack"
-  (cd "$stack/api" && composer install --no-dev --quiet)
+  (cd "$stack/api" && php "$(command -v composer)" install --no-dev --quiet)
 fi
 cd "$stack/api"
 [ -f config.php ] || { ls; echo "no config.php: made from $(ls config*dist* 2>/dev/null)"; cp config.php.dist config.php 2>/dev/null || cp config_sample.txt config.php; }

@@ -26,11 +26,17 @@ jobs:
           restore-keys: maxima-${{ matrix.system }}-${{ runner.arch }}-
       - name: Build
         run: bash stack-local/mac/build.sh "$HOME/stackhere"
+      # Kept even when a later step fails: Maxima takes seven minutes to build.
+      - if: always() && steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/stackhere/tools
+          key: ${{ steps.kept.outputs.cache-primary-key }}
       - name: Start it, and ask it the 60 questions
         run: |
           set -uo pipefail
           cd "$HOME/stackhere/stack/api/public"
-          PHP_CLI_SERVER_WORKERS=4 php -d opcache.enable_cli=1 -S 127.0.0.1:3190 index.php > "$HOME/stackhere/php.log" 2>&1 &
+          PHP_CLI_SERVER_WORKERS=4 "$(brew --prefix php@8.4)/bin/php" -d opcache.enable_cli=1 -S 127.0.0.1:3190 index.php > "$HOME/stackhere/php.log" 2>&1 &
           sleep 3
           cd "$GITHUB_WORKSPACE"
           pip3 install --quiet --break-system-packages requests
