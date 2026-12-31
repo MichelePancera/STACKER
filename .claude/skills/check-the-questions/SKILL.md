@@ -1,6 +1,6 @@
 ---
 name: check-the-questions
-description: Measure whether STACKER's pipelines - ours, Small steps, Ben Davies's - make right, faithful questions, and whether a change made them better. Use after changing an agent's prompt, model, reference sheet, check or pipeline, or monthly.
+description: Measure whether STACKER's pipelines - Quick, Careful, Small steps - make right, faithful questions, and whether a change made them better. Use after changing an agent's prompt, model, reference sheet, check or pipeline, or monthly.
 ---
 
 Read `../improve-stacker/ground_rules.md` and `AUTHORING_RULES.md`.
@@ -30,12 +30,7 @@ a pass rate moves by chance: compare kinds of failure instead, and give the coun
 **A mistake an agent makes twice**: code that prevents it, if code can; otherwise one line in its prompt, as a draft for Michele.
 Don't add rules only Haiku needs. Every billed run is on Haiku; if a line should also be checked on Sonnet or Opus, ask Michele first (`--dear`).
 
-## Ben Davies's pipeline
-
-It must work as *his* kit does, not as ours. Compare `agents/ben_pipeline.py` with his own files in `external/ben-toolkit/`
-(`python tools/fetch_ben_kit.py --check`), and with `docs/ben_demo_pipeline.md` for what was left out on purpose:
-his roles in his order, his four checks run as his programs, his limits on rounds, what each role is given to read, and
-when it stops to ask. Then build one question with it and follow the transcript role by role. Read his public repo for what
-changed since our commit: tell Michele, don't move the commit yourself. Never copy his text into this repo.
+Ben Davies's pipeline stays in the app as it is: no runs, tests or changes unless Michele asks (2026-12-31). What it must match, if they do:
+`docs/ben_demo_pipeline.md`, and his files through `python tools/fetch_ben_kit.py --check`. Never copy his text into this repo.
 
 Report: better, worse or can't tell, with the counts, the cost, and one question worth looking at.

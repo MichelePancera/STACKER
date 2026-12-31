@@ -9,7 +9,7 @@ There are two walks. Do yours first: it is cheap and tells you what to ask the t
 
 ## Your own walk
 
-1. Start the test server on Haiku and open it in a browser at 1440 x 900 (Playwright, as `webapp/web/e2e/browser_test.py` does):
+1. Start the test server on Haiku and open it in a browser at 1440 x 900 (Playwright; this is a look, not the browser tests, which run only when Michele asks):
    `python -m webapp.server.teamstand --team <new folder outside the repo> --people robin --user robin --port 8960 --ai haiku`.
    Build the pages first (`npm run build` in `webapp/web`) and check STACK answers.
 2. Take a wish, not a feature. Decide what you would do **from the screenshot alone**, before reading any code.
@@ -28,6 +28,9 @@ runs of a task, call what you see a sign, not a result.
 
 Then sort each finding by reproducing it yourself: a **real problem**, the **tester's own clumsiness**, or
 **Haiku's answer** rather than the app's. Keep "I wanted X and there was no way" apart: those are wishes, not bugs.
+
+Ask for impressions too (the report has them): would they use it, why, and what they would open next time, STACKER, Moodle's form or an AI chat.
+"Maybe" with a reason is worth more than a yes. For what the eye takes in five seconds, `python tools/glance.py --out FOLDER moments.json`.
 
 ## Hand over
 

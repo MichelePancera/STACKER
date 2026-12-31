@@ -24,7 +24,7 @@ change its expectation, it is not a tidy-up. A bug found on the way gets its own
 branches, stashes or experiments.
 
 **Each step**: one idea, one commit, the affected tests green (`python tools/affected_tests.py --run`). At the end the full suite
-(`FULL_SUITE=1 python -m pytest -n auto -q`, in the background), the browser test if the pages changed, and one question
+(`FULL_SUITE=1 python -m pytest -n auto -q`, in the background), `npx tsc -b` if the pages changed, and one question
 built with the scripted road.
 
 Report lines before and after, what is now in one place instead of two, and any speed gained. Three real simplifications

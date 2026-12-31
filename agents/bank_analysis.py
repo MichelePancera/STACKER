@@ -776,7 +776,7 @@ def _worker_alive(folder: str) -> bool:
     return bool(pid) and _process_alive(pid)
 
 
-def _spawn_worker(run: str, home: Optional[str], workers: int) -> int:
+def _spawn_worker(run: str, home: Optional[str], workers: int, every: bool = False) -> int:
     """`work` in a process of its own, detached from this one: it goes on between the chat's calls. Its pid."""
     import subprocess
     import sys
@@ -790,34 +790,41 @@ def _spawn_worker(run: str, home: Optional[str], workers: int) -> int:
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     with open(os.path.join(folder, "worker.log"), "a", encoding="utf-8") as log:
         process = subprocess.Popen([sys.executable, "-m", "agents.bank_analysis", "work", "--run", run,
-                                    "--workers", str(workers)], cwd=PROJECT_ROOT, env=env, stdin=subprocess.DEVNULL,
+                                    "--workers", str(workers), *(["--every"] if every else [])], cwd=PROJECT_ROOT, env=env, stdin=subprocess.DEVNULL,
                                    stdout=log, stderr=log, creationflags=flags, start_new_session=os.name != "nt")
     return process.pid
 
 
-def check(run: str, wait: int = 60, workers: int = 0, home: Optional[str] = None, spawn=None) -> str:
+def check(run: str, wait: int = 60, workers: int = 0, home: Optional[str] = None, spawn=None, every: bool = False) -> str:
     """
     The check, in the background: starts the worker if none is running (`workers` at once, default_workers()), then
     waits up to `wait` seconds for a dozen more questions, and says what is new since the last call: how many checked,
-    the real problems so far, each kind of finding seen for the first time, and the time left.
+    the real problems so far, each kind of finding seen for the first time, and the time left. As in the app, on
+    FIRST_LOOK random variants of each question; `every`: then the others too, of the questions that passed (all of them at
+    once kept a bank of 28 waiting 47 minutes on a shared STACK; Michele, 2026-12-31).
     """
     folder, info = _load(run, home)
-    total = len(info["questions"])
-    start_count = len(_results(folder))
-    if start_count < total and not _worker_alive(folder):
+    start_count = _done(folder, info, every)
+    if start_count < len(info["questions"]) and not _worker_alive(folder):
         workers = workers or default_workers()
-        pid = (spawn or _spawn_worker)(run, home, workers)
-        write_json(_worker_file(folder), {"pid": pid, "workers": workers, "started": time.time(), "checked_then": start_count})
+        pid = (spawn or _spawn_worker)(run, home, workers, every)
+        write_json(_worker_file(folder), {"pid": pid, "workers": workers, "started": time.time(), "checked_then": start_count, "every": every})
     deadline = time.time() + max(0, wait)
     while time.time() < deadline:
-        checked = len(_results(folder))
-        if checked >= total or checked - start_count >= 12 or not _worker_alive(folder):
+        checked = _done(folder, info, every)
+        if checked >= len(info["questions"]) or checked - start_count >= 12 or not _worker_alive(folder):
             break
         time.sleep(2)
-    return _news(folder, info)
+    return _news(folder, info, every)
 
 
-def _news(folder: str, info: dict) -> str:
+def _done(folder: str, info: dict, every: bool) -> int:
+    """The questions with nothing left to try: on the first variants, or on `every` one."""
+    results = _results(folder)
+    return len(results) - (len(left_to_try(info, results)) if every else 0)
+
+
+def _news(folder: str, info: dict, every: bool = False) -> str:
     """What the check found since the last time this was said (reported.json keeps where that was)."""
     reported_path = os.path.join(folder, "reported.json")
     reported = {"count": 0, "kinds": []}
@@ -826,17 +833,18 @@ def _news(folder: str, info: dict) -> str:
     rows = _jsonl(os.path.join(folder, "results.jsonl"))
     results = {r["path"]: r for r in rows}
     total, known, names = len(info["questions"]), set(reported["kinds"]), short_names(info)
-    lines = [f"{len(results)}/{total} checked. " + _tally(results.values())]
+    done = _done(folder, info, every)
+    lines = [f"{done}/{total} checked{' on every variant' if every else ''}. " + _tally(results.values())]
     for record in rows[reported["count"]:]:
         for label in kinds_of(record):
             if label not in known:
                 known.add(label)
                 lines.append(f"new: {label} (`{names.get(record['path'], record['path'])}`)")
-    left = total - len(results)
+    left = total - done
     if left:
         if os.path.isfile(_worker_file(folder)):
             worker = read_json(_worker_file(folder))
-            done_since = len(results) - worker.get("checked_then", 0)
+            done_since = done - worker.get("checked_then", 0)
             if done_since > 0:
                 each = (time.time() - worker["started"]) / done_since
                 lines.append(f"About {_minutes(each * left)} left ({worker.get('workers')} at once).")
@@ -844,6 +852,10 @@ def _news(folder: str, info: dict) -> str:
                 lines.append("The check stopped before the end (see worker.log in the run's folder); `check` starts "
                              "it again where it stopped.")
     else:
+        others = len(left_to_try(info, results))
+        if others:
+            lines.append(f"{others} of them have more random variants than the {FIRST_LOOK} tried: a fault that shows only with certain numbers "
+                         "(a division by zero, two options alike) can still be there. `check` with `every` tries them all, if the person wants it.")
         lines.append("Done. Next: `bank_view`, then the model's reading if the person wants it.")
     write_json(reported_path, {"count": len(rows), "kinds": sorted(known)})
     return "\n".join(lines)
@@ -2403,7 +2415,7 @@ def step(args: dict, client) -> str:
                                int(args.get("limit") or 0), int(args.get("max_seeds") or 0)),
         "runs": lambda: runs(),
         "status": lambda: where_it_stands(run),
-        "check": lambda: check(run, int(args.get("wait") or 60), int(args.get("workers") or 0)),
+        "check": lambda: check(run, int(args.get("wait") or 60), int(args.get("workers") or 0), every=bool(args.get("every"))),
         "stop": lambda: stop(run),
         "bank_view": lambda: bank_view(run),
         "review_batches": lambda: review_batches(run, int(args.get("size") or 0), args.get("describe") or "none"),
@@ -2496,12 +2508,16 @@ def main(argv: Optional[list] = None) -> int:
         parser.add_argument(f"--{name}", type=int, default=0)
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--reset", action="store_true")
+    parser.add_argument("--every", action="store_true")
     args = vars(parser.parse_args(argv))
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")   # the findings quote STACK's words: arrows, ±
     from agents.stack_api_client import StackApiClient
     if args["action"] == "work":   # the background check's own process (`check` starts it)
-        work(args["run"], StackApiClient(), args["workers"])
+        client = StackApiClient()
+        work(args["run"], client, args["workers"], first_look=FIRST_LOOK)   # whatever was left of the first look, first
+        if args["every"]:
+            work(args["run"], client, args["workers"])
         return 0
     try:
         print(step(args, StackApiClient()))

@@ -19,7 +19,7 @@ import { useImproveCost } from "../settings/models";
 import { hrefFor } from "../shell/pages";
 import { AddToBank } from "./AddToBank";
 import { DiscardDraftDialog } from "./bankDialogs";
-import { isSettled, Now, OtherVariants, PART_WORDS, plural, Row, type Acts } from "./findings";
+import { AllTried, isSettled, Now, OtherVariants, PART_WORDS, plural, Row, type Acts } from "./findings";
 import { findDraft } from "./todo";
 import { Different } from "./VersionChanges";
 import { personName, useDrafts } from "./workData";
@@ -110,6 +110,8 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
         </section>
       ) : null}
 
+      {view.all_tried && !making && !seeing ? <section className="card card--pad" aria-label="The other random variants"><AllTried done={view.all_tried} /></section> : null}
+
       <div className="imp">
         <div className="stack">
           {view.questions.map((q) => {
@@ -193,8 +195,10 @@ function Outcome({ item }: { item: WrittenLine }) {
       {item.checked.length ? <ul className="imp-checked small">{item.checked.map((c) => <li key={c}><Icon name="check" />{c}</li>)}</ul> : null}
       {item.said ? <p className="small an-notyet"><Icon name="alert" /><span>{item.said}.</span></p> : null}
       {item.changes?.parts.length ? (
-        <div className="stack-s an-changes"><h3 className="t-h3">What changed</h3><Different parts={item.changes.parts} />
-          <p className="small muted">{item.changes.others.length ? `Also different: ${item.changes.others.join(", ")}.` : "Nothing else is different."}</p></div>
+        // The lines above say it in words: the code is there for whoever wants it (T05 and T58, 2026-12-31).
+        <details className="small an-changes" data-explain="What changed"><summary>{`What changed, line by line (${item.changes.parts.map((p) => p.name).join(", ")})`}</summary>
+          <div className="stack-s"><Different parts={item.changes.parts} />
+          <p className="small muted">{item.changes.others.length ? `Also different: ${item.changes.others.join(", ")}.` : "Nothing else is different."}</p></div></details>
       ) : null}
     </>
   );
@@ -229,7 +233,10 @@ function Compare({ view, path, after }: { view: AnalysisView; path: string; afte
   }, [bank, run, path, now, has, round]);
   const again = () => { setGot({}); setRound((r) => r + 1); };
   const names = after?.changes?.parts.map((p) => p.name.toLowerCase()) ?? [];
-  const seen = names.some((n) => n.includes("question text"));
+  // A feedback or validation tag moves nothing the student sees: "the text changed" over two equal pages read as a preview gone stale (T58, 2026-12-31).
+  const shows = (sign: string) => (after?.changes?.parts.find((p) => p.name.toLowerCase().includes("question text"))?.lines ?? [])
+    .filter(([s]) => s === sign).map(([, line]) => line.replace(/\[\[(?:feedback|validation):\w+\]\]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" ");
+  const seen = shows("-") !== shows("+");
   const seed = view.findings.flatMap((f) => f.questions).find((q) => q.path === path)?.seed ?? null;
   const q = view.questions.find((one) => one.path === path)!;
   return (

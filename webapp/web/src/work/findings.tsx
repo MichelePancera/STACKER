@@ -82,6 +82,14 @@ export function OtherVariants({ more, busy, go }: { more: NonNullable<AnalysisVi
   );
 }
 
+/* Trying them all has ended: what came of it, where the offer was. */
+export function AllTried({ done }: { done: NonNullable<AnalysisView["all_tried"]> }) {
+  return (
+    <p className="small"><Icon name={done.wrong ? "alert" : "check"} />{" "}<b>{`Every random variant was tried: ${done.variants}${done.questions > 1 ? ` in ${done.questions} questions` : ""}.`}</b>{" "}
+      {done.wrong ? `${done.questions > 1 ? `In ${plural(done.wrong, "question")} ` : ""}STACK found something to put right: it is in the list.` : "All of them work in STACK."}</p>
+  );
+}
+
 /* One question under one finding: tick it, look at it, or say it is fine. */
 export function Row({ finding, q, acts, name, look }: { finding: AnalysisFinding; q: AnalysisQuestion; acts: Acts; name?: boolean; look?: ReactNode }) {
   const opened = name && acts.open === `${finding.id} ${q.path}`;

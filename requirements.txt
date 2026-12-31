@@ -21,6 +21,8 @@ requests
 # Reads the text of PDF materials (agents/materials.py). BSD and pure Python;
 # PyMuPDF would be faster but is AGPL.
 pypdf==6.1.1
+# Makes the images of GitHub issues smaller (agents/issue_images.py). Streamlit brings it too, but the app has no Streamlit.
+pillow
 # The desktop app keeps AI keys in Windows Credential Manager through keyring
 # (webapp/server/settings.py, WindowsKeyStore); nothing else uses it.
 keyring

@@ -348,6 +348,8 @@ def test_it_tries_two_variants_and_offers_the_others_with_their_time(bank, monke
     runs.go(shown["run"], every=True)
     shown = _ended(shown["run"])
     assert len(calls) == 3 * (2 + 30) and shown["more"] is None and shown["parts"][-1]["id"] == "variants"
+    # How it went is said where the offer was (T05): it only went away.
+    assert shown["all_tried"]["questions"] == 3 and shown["all_tried"]["variants"] >= 3 * 30 and shown["all_tried"]["wrong"] == 0
 
 
 def test_a_server_that_stops_answering_never_writes_over_what_was_found(bank, monkeypatch):

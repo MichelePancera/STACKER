@@ -130,7 +130,7 @@ def test_the_guide_checks_an_attached_file_and_brings_it_in(bank, monkeypatch, s
     monkeypatch.setattr(guide_work, "_by_the_author", author)
     monkeypatch.setattr(guide_work, "_aside", lambda work: None)   # no practice students here
     reply = guide_work.execute("write_now", {"from_file": file_id, "number": 1, "category": "algebra", "request": "Moodle refuses it"}, info)
-    assert reply.startswith("Done:") and "is a draft" in reply
+    assert reply.startswith("Done:") and "is written" in reply
     assert asked[0][1] == "Sum of two" and "<question" in asked[0][2] and "STACK says of it" in asked[0][0]
 
 

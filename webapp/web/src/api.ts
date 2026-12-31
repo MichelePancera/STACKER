@@ -960,6 +960,7 @@ export interface AnalysisView {
   ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string; conclusion: string;
   many_variants: number; variants_left: number;
   now: { name: string; share: number }[];   // the questions STACK is working on at this moment, and how much of each is done
+  all_tried: { questions: number; variants: number; wrong: number } | null;   // every variant was asked for and tried: how it went
   more: { questions: number; tried: number; minutes: number } | null;   // tried on a few random variants, not on all: offered
   step: string; minutes_left: number | null;   // which step it is at, in words, while it runs
   counts: { fix: number; doubt: number; better: number; fine: number; fixed: number };

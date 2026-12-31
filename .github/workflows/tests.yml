@@ -18,6 +18,11 @@ on:
 
 jobs:
   tests:
+    # In four parts at once: whole, it took 19 minutes of the 20 it has (2026-12-31).
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -34,4 +39,5 @@ jobs:
           git config --global user.name "Tests"
           git config --global user.email "tests@example.com"
       - name: Run the tests
-        run: python -m pytest -n auto -q
+        shell: bash
+        run: python -m pytest -n auto -q $(ls tests/test_*.py | awk -v part=${{ matrix.part }} 'NR % 4 == part')

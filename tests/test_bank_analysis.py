@@ -518,9 +518,9 @@ def test_the_check_runs_in_the_background_and_each_call_says_what_is_new(tmp_pat
     run = re.search(r"Run `([^`]+)`", a.start(path=bank, max_seeds=4, home=home)).group(1)
     started = []
 
-    def spawn(run_name, home_dir, workers):   # the worker, here in this process
+    def spawn(run_name, home_dir, workers, every):   # the worker, here in this process
         started.append(workers)
-        a.work(run_name, None, workers, home_dir)
+        a.work(run_name, None, workers, home_dir, first_look=0 if every else a.FIRST_LOOK)
         return 0
     said = a.check(run, wait=0, workers=3, home=home, spawn=spawn)
     assert started == [3]
@@ -530,6 +530,26 @@ def test_the_check_runs_in_the_background_and_each_call_says_what_is_new(tmp_pat
     assert started == [3], "nothing left: no worker started" and "new:" not in again
     assert json.loads(open(f"{home}/{run}/run.json", encoding="utf-8").read())["max_seeds"] == 4
     assert a.stop(run, home) == "No check is running for this run."
+
+
+def test_from_claude_code_too_two_variants_first_and_the_others_when_asked(tmp_path, home, monkeypatch):
+    # The app tried two and offered the rest; the command still tried them all, 47 minutes on a shared server (2026-12-31).
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _engine(LEVELS))
+    seeds = "".join(f"<deployedseed>{n}</deployedseed>" for n in range(1, 9))
+    bank = _bank(tmp_path / "b", {"many": XML.replace("</question>", seeds + "</question>"), "one": XML})
+    run = re.search(r"Run `([^`]+)`", a.start(path=bank, home=home)).group(1)
+    asked = []
+
+    def spawn(run_name, home_dir, workers, every):
+        asked.append(every)
+        a.work(run_name, None, 1, home_dir, first_look=0 if every else a.FIRST_LOOK)
+        return 0
+    first = a.check(run, wait=0, workers=1, home=home, spawn=spawn)
+    assert first.startswith("2/2 checked. ") and "2 of them have more random variants" in first and "`every`" in first
+    last = a.check(run, wait=0, workers=1, home=home, spawn=spawn, every=True)
+    assert last.startswith("2/2 checked on every variant.") and "more random variants" not in last
+    a.check(run, wait=0, workers=1, home=home, spawn=spawn, every=True)
+    assert asked == [False, True], "nothing left: no worker started"
 
 
 def test_with_no_size_the_reading_is_split_so_up_to_ten_subagents_read_at_once(tmp_path, home):

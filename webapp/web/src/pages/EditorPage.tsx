@@ -48,7 +48,7 @@ import { PrtSection } from "../editor/PrtSection";
 import { NameAndPlace, nameFrom } from "../editor/NameAndPlace";
 import { rememberRoad } from "../components/NewRoads";
 import { rememberNewCategory } from "../work/newCategory";
-import { useAllFields } from "../editor/whichForm";
+import { formChosen, opensInAllFields, useAllFields } from "../editor/whichForm";
 import { WhichFields } from "../editor/WhichFields";
 import { FormPlace, openFormWindow, useFormWindow } from "../editor/formWindow";
 import { OwnWindowButton, OwnWindowTip } from "../shell/OwnWindow";
@@ -197,7 +197,8 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const placing = useRef<{ done: Promise<void>; end: () => void } | null>(null);
   const started = useRef("");
   // The short form, on a blank question: what the person wrote in it, and the question it makes.
-  const [shortPicked, setShort] = useState(true);
+  // Who said they write STACK questions starts where Moodle does: one never opened "All the fields", and took the short form for all there is (T30, 2026-12-31).
+  const [shortPicked, setShort] = useState(() => !(formChosen() && opensInAllFields()));
   const [shortForm, setShortForm] = useState(EMPTY_FORM);
   const named = useRef(!!search.get("name"));   // by the person: until then its text names it
   // What was typed here and never saved, kept on this computer (editor/keptEdits.ts).
