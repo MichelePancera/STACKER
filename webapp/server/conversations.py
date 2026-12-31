@@ -75,8 +75,8 @@ _SAFE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 def _now() -> str:
-    # Milliseconds, so two conversations made in the same second still sort newest first.
-    return datetime.datetime.now().isoformat(timespec="milliseconds")
+    # Microseconds: two made one after the other still sort newest first (a Mac makes two in a millisecond, 2026-12-31).
+    return datetime.datetime.now().isoformat(timespec="microseconds")
 
 
 # --- The store: conversations on disk ---------------------------------------------------

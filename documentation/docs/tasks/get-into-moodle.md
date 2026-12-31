@@ -22,6 +22,8 @@ flowchart LR
 
 Everywhere but the editor, a download takes the bank's version of each question: a [draft](../glossary.md#draft) stays out until you **Add to bank**.
 
+We tried it: 150 questions went into a real Moodle (4.5, with STACK 4.15) from files made this way, ran there, and came back the same. Still, on your own Moodle import one question first, and try it as a student.
+
 Each import makes new copies in Moodle, so import a file once per course.
 
 ## A bank linked to Moodle

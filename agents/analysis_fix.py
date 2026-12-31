@@ -220,7 +220,7 @@ def _change(run: str, folder: str, bank, item: dict, saving, draft: list) -> dic
         raise ValueError("The AI found nothing to change in it. Look at it yourself, or say it is fine.")
     # A test for each answer put right: the author is asked to add none, and an expert looked for them (T29, 2026-12-30).
     open_still = [t["answers"] for t in still]
-    result.final_xml, tests = with_tests_of(result.final_xml, [(t["answers"], t.get("why", "")) for t in tries if t["answers"] not in open_still], guide_work._client())
+    result.final_xml, tests = with_tests_of(result.final_xml, [t["answers"] for t in tries if t["answers"] not in open_still], guide_work._client())
     if tests:
         said = [*said, f"{tests} question test{'' if tests == 1 else 's'} added, for the answers above"]
     plan, of_plan = improve.plan_after(run, bank, item["path"], path, place.branch_name, old, result.final_xml)
