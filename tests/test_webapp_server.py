@@ -463,6 +463,13 @@ def test_a_preview_goes_on_the_sitting_and_the_agent_hears_of_it_once(tmp_path):
     assert client.get(f"/api/sittings/{sitting_id}/records/{seq}/xml").text == QUESTION_XML
     bad = client.post(f"/api/sittings/{sitting_id}/preview", json={"bank_name": "Bank", "relative_path": RELATIVE_PATH, "index": 7})
     assert bad.status_code == 422
+    # Asked by its commit, it is that version wherever it stands now: a draft discarded meanwhile showed as "In your bank" (T29, 2026-12-31).
+    first = client.get("/api/banks/Bank/versions", params={"path": RELATIVE_PATH}).json()["versions"][1]
+    asked = {"bank_name": "Bank", "relative_path": RELATIVE_PATH, "index": 0}
+    by_commit = client.post(f"/api/sittings/{sitting_id}/preview", json={**asked, "commit": first["commit"]}).json()["seq"]
+    record = next(e["data"] for e in _events(client, sitting_id)[1] if e["data"].get("event") == "question_preview" and e["data"]["seq"] == by_commit)
+    assert record["details"]["version_number"] == 1
+    assert client.post(f"/api/sittings/{sitting_id}/preview", json={**asked, "commit": "gone"}).status_code == 409
     unknown = client.post(f"/api/sittings/{sitting_id}/preview", json={"bank_name": "Elsewhere", "relative_path": "q.xml"})
     assert unknown.status_code == 404
     _, events = _events(client, sitting_id)

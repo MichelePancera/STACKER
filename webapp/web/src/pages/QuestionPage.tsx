@@ -462,7 +462,9 @@ function usePreparedVersion(bank: string, path: string, version: Version | null)
   useEffect(() => {
     if (!version || !sitting.id) return;
     let live = true;
-    api.openVersion(sitting.id, bank, path, version.index, preferredPreviewLanguage())
+    // By its commit, not its place in the list: a draft made or discarded meanwhile moves the places, and the page showed the
+    // discarded draft as "In your bank" (tester T29, 2026-12-31).
+    api.openVersion(sitting.id, bank, path, version.commit, preferredPreviewLanguage())
       .then(
         ({ prepared, render }) => {
           keepFirstRender(prepared.preview_id, render);

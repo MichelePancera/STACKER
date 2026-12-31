@@ -24,11 +24,12 @@ function whoReviewed(review: QuestionReview): string {
   return [whose(review), review.when ? shortDate(review.when) : ""].filter(Boolean).join(", ");
 }
 
-export function ReviewBadge({ review }: { review?: QuestionReview }) {
+/* `short`: in a list, where the whole words covered the date beside them (T28, 2026-12-31). */
+export function ReviewBadge({ review, short }: { review?: QuestionReview; short?: boolean }) {
   if (!review) return null;
   if (review.state === "reviewed") {
     return (
-      <span className="badge badge--success" title={`This version was reviewed: ${whoReviewed(review)}.`}>{whose(review) ? `${verb(review)} by ${whose(review)}` : "Reviewed"}</span>
+      <span className="badge badge--success" title={short && whose(review) ? `${verb(review)} by ${whoReviewed(review)}.` : `This version was reviewed: ${whoReviewed(review)}.`}>{whose(review) ? short ? (review.by.includes("planner") ? "AI reviewed" : "By a person") : `${verb(review)} by ${whose(review)}` : "Reviewed"}</span>
     );
   }
   if (review.state === "changed") {

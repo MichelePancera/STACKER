@@ -256,14 +256,14 @@ def _missing(folder: str, decided: dict) -> list:
     return kept
 
 
-def _words(fix: int, doubt: int, better: int, fine: int, checked: int, total: int, fixed: int = 0) -> str:
+def _words(fix: int, doubt: int, better: int, fine: int, checked: int, total: int, fixed: int = 0, read: bool = True) -> str:
     if not checked:
         return "Nothing checked yet."
     parts = [f"{fix} to fix"] if fix else []
     parts += [f"{doubt} where a right answer may lose marks, or a wrong one get them"] if doubt else []
     parts += [f"{better} that could be better"] if better else []
     parts += [f"{fixed} put right in your draft"] if fixed else []
-    parts += [f"{fine} with nothing to say"] if fine else []
+    parts += [f"{fine} good as {'it is' if fine == 1 else 'they are'}" if read else f"{fine} that {'passes' if fine == 1 else 'pass'} STACK's checks"] if fine else []
     lead = f"So far, of {checked} of {total}: " if checked < total else f"Of {total}: "
     return lead + ", ".join(parts) + "."
 
@@ -476,7 +476,8 @@ def view(run: str) -> dict:
         "step": step(run, folder, info, state, results) if going else "",
         "minutes_left": _minutes_left(run, folder, len(bank_analysis.left_to_try(info, results))) if going and state.get("every") else None,
         "ai": state["ai"], "running": going, "stopping": going and _stops[run].is_set(), "parts": parts,
-        "headline": _words(counted[FIX], counted[DOUBT], counted[BETTER], fine, len(results), len(info["questions"]), fixed),
+        "headline": _words(counted[FIX], counted[DOUBT], counted[BETTER], fine, len(results), len(info["questions"]), fixed,
+                           bool(state["ai"]) and (state["parts"].get("reading") or {}).get("state") == DONE),
         "counts": {**counted, "fine": fine, "fixed": fixed}, "level_of": worst,
         "questions": [{"path": q["path"], "file": question_file(q["path"], info), "name": titles[q["path"]],
                        "where": q["path"].rpartition("/")[0], "checked": q["path"] in results} for q in info["questions"]],

@@ -475,6 +475,8 @@ class PreviewBody(BaseModel):
     bank_name: str
     relative_path: str
     index: int = 0
+    # The version's own name, when the page knows it: its place moves when a draft is made or discarded meanwhile.
+    commit: str = ""
     # Also prepare it and render its first variant, in this same call (webapp/server/preview.py's open_for_preview).
     prepare: bool = False
     language: Optional[str] = None   # the preview language chosen in Settings, if any
@@ -1471,12 +1473,15 @@ def create_app(
         browser = _browser(request, allowed.workspace)
         try:
             versions = browser.versions(body.bank_name, body.relative_path)
-            if not 0 <= body.index < len(versions):
-                raise HTTPException(422, f"That question has {len(versions)} version(s); there is no number {body.index}.")
-            browser.preview_version(sitting.run, body.bank_name, body.relative_path, versions, body.index)
+            index = next((i for i, v in enumerate(versions) if v.commit == body.commit), -1) if body.commit else body.index
+            if body.commit and index < 0:
+                raise HTTPException(409, "That version isn't there any more. Open the question again.")
+            if not 0 <= index < len(versions):
+                raise HTTPException(422, f"That question has {len(versions)} version(s); there is no number {index}.")
+            browser.preview_version(sitting.run, body.bank_name, body.relative_path, versions, index)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, f"Couldn't open that version: {exc}") from exc
-        sitting.previewed = (body.bank_name, body.relative_path, version_note_label(versions, body.index))
+        sitting.previewed = (body.bank_name, body.relative_path, version_note_label(versions, index))
         seq = _last_record_seq(sitting.run, "question_preview")
         if not body.prepare:
             return {"seq": seq}

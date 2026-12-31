@@ -273,10 +273,12 @@ function Standing({ view, only, setOnly }: { view: AnalysisView; only: Level | n
   // "Nothing to say" only once the AI has looked: until then a question has only passed STACK's checks.
   const looked = view.ai && view.parts.find((p) => p.id === "reading")?.state === "done";
   const waiting = view.total - c.fix - c.doubt - c.better - c.fixed - c.fine;
+  const putRight = new Set(view.fixes.items.filter((i) => i.state === "done").map((i) => i.path));
+  const good = view.questions.filter((q) => q.checked && !view.level_of[q.path] && !putRight.has(q.path));
   const kinds: { id: string; n: number; says: string; level?: Level }[] = [
     { id: "fix", n: c.fix, says: "to fix", level: "fix" }, { id: "doubt", n: c.doubt, says: "for you to judge", level: "doubt" },
     { id: "better", n: c.better, says: "could be better", level: "better" }, { id: "fixed", n: c.fixed, says: "put right in your draft" },
-    { id: "fine", n: c.fine, says: looked ? "nothing to say" : "pass STACK's checks" }, { id: "waiting", n: waiting, says: view.running ? "still to check" : "not checked" },
+    { id: "fine", n: c.fine, says: looked ? "good as they are" : "pass STACK's checks" }, { id: "waiting", n: waiting, says: view.running ? "still to check" : "not checked" },
   ];
   return (
     <div className="stack-s" role="group" aria-label={view.headline}>
@@ -293,6 +295,9 @@ function Standing({ view, only, setOnly }: { view: AnalysisView; only: Level | n
             : <span key={k.id} className="an-count is-plain">{inner}</span>;
         })}
       </div>
+      {/* By name: "1 nothing to say" over a list with an idea on every question, and which one it was nobody could tell (T32, 2026-12-31). */}
+      {looked && good.length && good.length <= 12
+        ? <p className="small muted">Good as {good.length === 1 ? "it is" : "they are"}: {good.map((q) => q.name).join(", ")}. An idea the AI had on {good.length === 1 ? "it" : "them"} is listed below, but not counted.</p> : null}
     </div>
   );
 }

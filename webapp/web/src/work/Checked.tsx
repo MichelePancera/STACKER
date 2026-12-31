@@ -53,7 +53,7 @@ export function CheckedTick({ bank, path, mark }: { bank: string; path: string; 
   }
   const on = mark.variants === 1 ? "" : mark.tried === mark.variants ? ` on all its ${mark.variants} variants` : ` on ${mark.tried} of its ${mark.variants} variants`;
   // Hollow with every variant tried: only the question's own tests were run, not the usual answers (agents/checked_marks.py's `deep`).
-  const words = `Checked with STACK${on}, ${whenOf(mark)}: ${mark.state === "some" && mark.tried === mark.variants ? "it works, and its own tests pass" : "it works, and the usual answers are marked right"}.`;
+  const words = `Checked with STACK${on}, ${whenOf(mark)}: ${mark.state === "some" && mark.tried === mark.variants ? "it works, and passes any test of its own" : "it works, and the usual answers are marked right"}.`;
   return <span className={mark.state === "all" ? "tick tick--all" : "tick"} title={words} role="img" aria-label={words}><Icon name="check" /></span>;
 }
 

@@ -348,7 +348,7 @@ function QuestionList({ bank, questions, isOpen, canFold, onFold, picked, onPick
                 <span role="cell" className="col-status qrow__status">
                   {going ? <span className="row-s small"><span className="spinner" aria-hidden="true" />Deleting…</span> : <>
                   <CheckedTick bank={bank} path={q.path} mark={checked[q.path]} />
-                  {added.has(q.path) ? <Badge tone="accent">Just added</Badge> : <ReviewBadge review={q.review} />}
+                  {added.has(q.path) ? <Badge tone="accent">Just added</Badge> : <ReviewBadge review={q.review} short />}
                   {q.open_branches.length ? (
                     <Link className="badge badge--draft qrow__draft" to={draftHref(bank, q.path)}
                       title="See the draft: saved, not in your bank yet">Draft open</Link>

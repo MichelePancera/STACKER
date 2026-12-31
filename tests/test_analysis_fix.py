@@ -147,3 +147,20 @@ def test_a_change_to_the_question_itself_is_told():
     assert analysis_fix._itself(changed(numbers, words)) == ["what students read", "its numbers"]
     same = ("Question variables", [["-", "a: 2+rand(5); c: 3;"], ["+", "a: 2 + rand(5);"], ["+", "c: 3;"]])
     assert analysis_fix._itself(changed(same)) == [], "laid out otherwise, the same numbers"
+
+
+def test_feedback_alone_never_changes_the_question_and_what_it_changed_is_asked_back(chosen, monkeypatch):
+    """"Name the mistake... consider a non-integer c": the draft came with other numbers and was thrown away (tester T29, 2026-12-31)."""
+    named = "teaching: feedback names the mistake: say why a*c is wrong. Consider a non-integer c"
+    assert analysis_fix._feedback_only([named, "a wrong answer gets no feedback: 2*8"])
+    assert not analysis_fix._feedback_only([named, "a wrong answer gets full marks: (x+2)^2"])
+    assert not analysis_fix._feedback_only(["teaching: one step a part: split it"]), "asked for by its own name, it may"
+    a.decide(chosen.run, chosen.finding, "U1/q2", "later")
+    monkeypatch.setattr(analysis_fix, "_feedback_only", lambda what: True)
+    touched = [["its numbers"], []]
+    monkeypatch.setattr(analysis_fix, "_itself", lambda changes: touched.pop(0) if touched else [])
+    _marks(monkeypatch)
+    analysis_fix.fix(chosen.run, BANK)
+    item = _done(chosen.run)["fixes"]["items"][0]
+    assert "stays exactly as it is" in chosen.asked[0] and "its numbers changed, and nobody asked for that" in chosen.asked[1]
+    assert item["said"] == "" and item["state"] == "done"

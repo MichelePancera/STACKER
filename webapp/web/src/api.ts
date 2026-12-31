@@ -790,9 +790,9 @@ export const api = {
     call<{ seq: number }>("POST", `/api/sittings/${sitting}/preview`, { bank_name: bank, relative_path: path, index }),
   /* The same, prepared and with its first variant rendered, in one request (2026-11-10: opening a question was
      four requests in a row, each waiting for a free connection behind slower reads). */
-  openVersion: (sitting: string, bank: string, path: string, index: number, language: string | null) =>
+  openVersion: (sitting: string, bank: string, path: string, commit: string, language: string | null) =>
     call<{ seq: number; prepared: Prepared; render: FirstRender }>("POST", `/api/sittings/${sitting}/preview`,
-      { bank_name: bank, relative_path: path, index, prepare: true, language }),
+      { bank_name: bank, relative_path: path, commit, prepare: true, language }),
 
   /* The STACK preview: prepared once, then referred to by its id (tech plan 8.1). */
   prepare: (sitting: string, seq: number) => call<Prepared>("POST", "/api/preview/prepare", { reference: { sitting_id: sitting, seq } }),

@@ -150,6 +150,17 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
 - **A Mac's app brings git with it**, used only when the Mac has none: a new one has a stand-in that asks for Apple's tools, a gigabyte and more, before the first bank.
   It is the git GitHub Desktop is made with, less its sign-in program. Its own always first: the Keychain's sign-ins come with Apple's git.
 - GitHub's run of the tests goes in four parts: whole, it took 19 minutes of the 20 it has.
+- **Round 63** (8 lecturers, Haiku, $0.08; 5 done, 3 partly; would use it: 3 yes, 5 maybe; opened next time: STACKER 7, Moodle 1). Put right:
+  - *A discarded draft shown as "In your bank".* The page asked the server for a version by its place in the list, and a draft made meanwhile had moved the places: the draft's text
+    came back under the bank's name, and was remembered for the whole run. A version is asked for by its commit. Considered: reading the list again first; it leaves the same gap, shorter.
+  - *Improve changed the numbers when only feedback was ticked.* The reader's suggestion had "consider a non-integer c" inside "the feedback doesn't name the mistake". When all that is chosen is feedback,
+    the author is told the question stays whatever a line suggests, and what it changed all the same goes back once. Considered: taking such sentences out of the suggestions, which code can't tell apart.
+  - *"1 nothing to say", and no way to know which.* The analysis names the questions that are good as they are, and says that an idea on one is listed but not counted.
+  - The list's "Put in the bank by a person" covered the date: "By a person" there. The tick no longer says a question's "own tests pass" when it may have none.
+- **Two saves in the same instant** (`agents/batch.py`). A batch's file was known by its size and its time; Windows' clock moves every 16 ms, so of two changes of one length within that, the second was read as the first,
+  and the next save would have written it away. Two red tests on GitHub's computers, never here. Forgotten at each save now. Considered: running those tests again; they were right.
+- **The Mac's STACK failed its first whole trial**, 1 answer of 69: its PHP lacked `intl`, which STACK asks at every question for the language. Our rehearsal here had used a PHP that has it. Added to the build, and
+  the trial prints what STACK wrote for itself, not only "An Error occured". Considered: our own two small functions in its place (30 MB less on disk); a later STACK may ask for more of it, and the answers must be the same.
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 
