@@ -12,9 +12,9 @@ The page fills in while the work goes on: a violet band says what is happening n
 
 ## What it shows
 
-- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Sorted by topic**, **Each topic reviewed**, **What is missing**, **Tried by the AI**, **Studied as teaching**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every random variant tried** then goes through the others. A line under the bar says what is going on at this moment. The AI's cost so far is at the top.
-- **How they stand**: a line that says how many need fixing, then one bar, with a count of each kind. Press a count to see only those; press it again for all.
-- **To fix**: STACK's own checks fail on these, such as a model answer that doesn't get full marks.
+- **How far it is**: **Checked on STACK**, which is free, then what the AI does if you asked for it: **Sorted by topic**, **Each topic reviewed**, **What is missing**, **Tried by the AI**, **Studied as teaching**. STACK first tries three [variants](../glossary.md#variant) of each question, so the first results show in seconds; **Every random variant tried** then goes through the others. At the top, which step it is at, a bar that fills with the whole of it, the time and what the AI has cost so far. When only the variants are left it says **The report is ready**: you can read it and start fixing, while STACK, for free, looks for a variant that behaves differently. The two go on side by side, and what is found later can be fixed afterwards. It names the questions it is on and about how many minutes are left.
+- **How they stand**: a line that says how many need fixing, then a count of each kind, and a bar once it is all done. Press a count to see only those; press it again for all.
+- **To fix**: STACK's own checks fail on these, such as a model answer that doesn't get full marks. **Fix it with the AI**, at the foot of the page, does all of these in one press.
 - **For you to judge**: the AI typed an answer into the question and STACK marked it in a way the AI finds wrong, such as `(x+2)^2` with full marks where the question says to expand. The mark is certain. A second AI reads each of these and leaves out the ones that don't hold; whether the rest are fair, you say.
 - **Could be better** (folded): suggestions, on questions that work.
 - **As teaching**: the AI's study of the whole set, for you to weigh; it counts as no fault. What a student does in it; how many questions ask to remember a fact, carry out a known method, choose a method, explain, or model a situation; what would improve it most, with a box where the AI can do it; which usual mistakes get an answer that speaks to them; and what the set does well.
@@ -27,12 +27,12 @@ The page fills in while the work goes on: a violet band says what is happening n
 
 - **Look at it**: opens the question in place, to try as a student, on the variant where the problem was seen, with links to open it in your bank and to edit it yourself, which needs no AI.
 - **It's fine**: you judged it. It leaves the list and is no longer counted; **Put it back**, at the foot of the page, returns it.
-- The **box** beside a finding or a missing question chooses it; **Tick all** chooses all of one problem.
+- **Fix it**, beside a finding, puts it on the list for the AI (**To be fixed**; press again to take it off), and **Fix all of these** does it for all of one problem. A missing question has a box to tick.
 - **Put the 5 right with the AI**: the AI changes each chosen question, and only what was found, a few at a time; a missing one is written. STACK checks each. An answer that was marked wrongly is tried again on the changed question, and the line says how it is marked now; **What changed** shows the lines that changed. They come in one [draft](../glossary.md#draft); **Look at them, and add them** opens it.
 - **Go through them one by one**: makes an [issue](requests.md) and [a batch](batch.md) of what you chose, with a plan, practice students and a review for each question.
 - **Have the AI try them**: adds the AI's part to an analysis that only used STACK.
 - **See the questions**, after you bring questions in: your list, while the check goes on.
-- **Stop** and **Carry on**: what is done is kept. **Try the rest again**, when a part failed: the reason is under the parts.
+- **Stop** and **Carry on**: what is done is kept, and it starts again from there. **Try the rest again**, when a part failed: the reason is under the parts.
 - **Copy the conclusion**, once the analysis has finished: how the questions stand in one paragraph, to paste into an email.
 - **Save the report**: a page to keep or send, in your downloads, for somebody who has never used STACKER: the conclusion, a line for each question with how it stands and why, the set as teaching, what is missing, and which parts didn't finish.
 

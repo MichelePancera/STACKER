@@ -116,6 +116,8 @@ def test_what_a_question_usually_costs_on_each_choice(monkeypatch):
     # Every suggested model is one there is, and none is an earlier one.
     for pair in model_list._SUGGESTED.values():
         assert all(m is None or (m in model_registry.selectable_ids() and not model_registry.spec(m).older) for m in pair)
+    # An analysis is said before it starts, a question at a time: 28 of them cost 22 cents on 2026-12-31.
+    assert found["recommended"]["typical"]["analysis"]["usd"] * 28 == pytest.approx(0.223, abs=0.02)
     # Small steps' form is filled in by the model its pipeline names, whatever is chosen: the strongest doesn't change that part.
     assert "claude-haiku-5-5" in found["strongest"]["typical"]["small_steps"]["models"]
     assert found["strongest"]["typical"]["lightning"]["models"] == ["claude-opus-5-6"]

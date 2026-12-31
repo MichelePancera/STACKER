@@ -954,7 +954,9 @@ export interface AnalysisPart { id: "check" | "variants" | "groups" | "reading" 
 export interface AnalysisView {
   run: string; bank: string; only: string[]; created: string; started: string; total: number; checked: number; unchecked: number; read: number;
   ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string; conclusion: string;
-  many_variants: number; variants_left: number; now: string[];   // the questions STACK is working on at this moment
+  many_variants: number; variants_left: number;
+  now: { name: string; share: number }[];   // the questions STACK is working on at this moment, and how much of each is done
+  step: string; minutes_left: number | null;   // which step it is at, in words, while it runs
   counts: { fix: number; doubt: number; better: number; fine: number; fixed: number };
   level_of: Record<string, AnalysisFinding["level"]>;
   questions: { path: string; file: string; name: string; where: string; checked: boolean }[];
@@ -967,7 +969,7 @@ export interface AnalysisView {
   /* Improve: the questions with no plan (one is written unless unticked), and those read on their draft. */
   improve: { plans: { path: string; name: string; state: "write" | "later" | "done" }[]; drafts: string[] } | null;
 }
-export interface AnalysisRow { run: string; created: string; total: number; checked: number; only: string[]; running: boolean; improve?: boolean; fixing?: boolean }
+export interface AnalysisRow { run: string; created: string; total: number; checked: number; only: string[]; running: boolean; step: string; unfinished: boolean; improve?: boolean; fixing?: boolean }
 
 const analysesPath = (bank: string, run = "") => `/api/banks/${encodeURIComponent(bank)}/analyses${run ? `/${encodeURIComponent(run)}` : ""}`;
 

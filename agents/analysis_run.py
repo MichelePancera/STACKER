@@ -152,9 +152,11 @@ def _all(run: str, folder: str, stopping: threading.Event) -> None:
         return ""
 
     def every_variant() -> str:
-        # Half as many at once: the AI's answers are being tried meanwhile, and it is the person's own computer.
+        # Half as many at once: the person goes on using their computer. On a shared server two is already the most
+        # (default_workers), and one at a time made 28 questions a wait of twenty minutes (Michele, 2026-12-31).
         client = _client()
-        at_once = max(1, bank_analysis.default_workers(getattr(client, "base_url", "")) // 2)
+        most = bank_analysis.default_workers(getattr(client, "base_url", ""))
+        at_once = max(min(2, most), most // 2)
         bank_analysis.work(run, client, workers=at_once, stopped=stopping.is_set)
         return ""
 
@@ -311,6 +313,35 @@ def cost(run: str) -> float:
     return round(journal_totals_since("", run_id=run)[1], 3)
 
 
+def _minutes_left(run: str, folder: str, left: int) -> Optional[int]:
+    """How long the variants still to try take, from the ones already done; None until two are."""
+    took = [r["seconds"] for r in bank_analysis._results(folder).values() if r.get("all_variants") and r.get("seconds")]
+    if len(took) < 2 or not left:
+        return None
+    under_way = list(bank_analysis.now_checking.get(run, {}).values())
+    return max(1, round(sum(took) / len(took) * max(0.0, left - sum(under_way)) / max(1, len(under_way)) / 60))
+
+
+def step(run: str, folder: str, info: dict, state: dict, results: dict) -> str:
+    """
+    Which step a run at work is at, the same words on its page and in In progress: "28 of 28 checked" over a run with
+    a quarter of an hour to go read as finished (Michele, 2026-12-31). Once only the variants are left, the report is
+    there to be read, and that is what matters to the person.
+    """
+    total, checked = len(info["questions"]), len(results)
+    if checked < total:
+        return f"Checking on STACK: {checked} of {total} so far"
+    if state["ai"] and any((state["parts"].get(name) or {}).get("state", WAITING) in (WAITING, RUNNING)
+                           for name in (IMPROVE_PARTS if state.get("improve") else PARTS)
+                           if name not in ("check", "variants") and (name != "teaching" or bank_analysis.has_agent("teaching_reader"))):
+        return "Still working: the AI is reading the questions"
+    many = sum(1 for r in results.values() if r.get("first_look") or r.get("all_variants"))
+    left = len(bank_analysis.left_to_try(info, results))
+    if not left:
+        return "Finishing the report"
+    return f"The report is ready. Still trying more random variants: {many - left} of {many} questions done"
+
+
 def view(run: str) -> dict:
     """The analysis as its page draws it now (the module docstring)."""
     from agents import analysis_fix, analysis_handover, analysis_report
@@ -388,7 +419,9 @@ def view(run: str) -> dict:
         "total": len(info["questions"]), "checked": len(results), "unchecked": unchecked,
         "read": len(bank_analysis._jsonl(os.path.join(folder, "review.jsonl"))),
         "many_variants": many, "variants_left": len(bank_analysis.left_to_try(info, results)),
-        "now": [titles[p] for p in list(bank_analysis.now_checking.get(run, ())) if p in titles] if going else [],
+        "now": [{"name": titles[p], "share": share} for p, share in list(bank_analysis.now_checking.get(run, {}).items()) if p in titles] if going else [],
+        "step": step(run, folder, info, state, results) if going else "",
+        "minutes_left": _minutes_left(run, folder, len(bank_analysis.left_to_try(info, results))) if going else None,
         "ai": state["ai"], "running": going, "stopping": going and _stops[run].is_set(), "parts": parts,
         "headline": _words(counted[FIX], counted[DOUBT], counted[BETTER], fine, len(results), len(info["questions"]), fixed),
         "counts": {**counted, "fine": fine, "fixed": fixed}, "level_of": worst,
@@ -409,7 +442,7 @@ def view(run: str) -> dict:
 
 
 def listing(bank: str) -> list:
-    """This bank's analyses, newest first: {run, created, total, checked, only, running, improve, fixing}."""
+    """This bank's analyses, newest first: {run, created, total, checked, only, running, step, unfinished, improve, fixing}."""
     from agents import analysis_fix
     root, found = bank_analysis.analyze_home(), []
     for name in os.listdir(root) if os.path.isdir(root) else []:
@@ -418,7 +451,10 @@ def listing(bank: str) -> list:
         except (bank_analysis.AnalyzeError, OSError, ValueError):
             continue
         if info.get("kind") == "configured" and info.get("name") == bank:
+            going, state, results = alive(name), _state(folder), bank_analysis._results(folder)
+            unfinished = not going and any(p["state"] != DONE for p in state["parts"].values())
             found.append({"run": name, "created": info["created"], "total": len(info["questions"]),
-                          "checked": len(bank_analysis._results(folder)), "only": info.get("only") or [], "running": alive(name),
-                          "improve": bool(_state(folder).get("improve")), "fixing": analysis_fix.alive(name)})
+                          "checked": len(results), "only": info.get("only") or [], "running": going,
+                          "step": step(name, folder, info, state, results) if going else "", "unfinished": unfinished,
+                          "improve": bool(state.get("improve")), "fixing": analysis_fix.alive(name)})
     return sorted(found, key=lambda r: r["created"], reverse=True)

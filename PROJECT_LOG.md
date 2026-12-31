@@ -48,6 +48,21 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   Pressed before the end, it waits for that same check. Considered: dropping the second check, which is the one that finds a wrong mark.
 - *A full bar while the work goes on.* The bar is full only when the question can be changed; until then it stays short of the end, moving, and says what is left.
 - The violet is a little softer.
+- *"I'm running Analyze. Where is the cost?"* (the same day, on the new version). In grey under the title, and not in the top bar, which counted conversations only. The top bar now counts all the AI did
+  since the app was opened; an analysis says about how much before it starts (from Michele's own: 22 cents for 28 questions), and what it has cost beside its bar. Considered: today's total in the bar, which
+  would again be the first thing seen on opening the app in the afternoon.
+- *"From the bar it looks finished, and it is still working."* The coloured bar of an analysis showed what was found, full from the first minute, under "Every question is checked". While it runs
+  there is one bar, of how far the whole of it is, never full before the end, and the title names the step ("Last step: every random variant, 4 of 28 questions done").
+- *"It isn't clear that what is to fix has to be fixed."* A bare tick at the left was the only sign. Each finding now has a **Fix it** button, and while STACK refuses something the foot of the page
+  offers all of it in one press, "Fix it with the AI". Considered: everything ticked from the start, as in Improve; there one asked for changes, here for a report.
+- A finding nobody had named was "Other: ... write the product in one i": its own first words now, whole. On a STACK server that is shared, the last step took one question at a time
+  where two are allowed: two.
+- *"It looks stuck, I don't know where it is, nor whether I lose everything if I stop it."* After 18 minutes the AI had long ended, and STACK was trying the other 27 variants of each question. The page
+  now says what matters first, "The report is ready", then which questions STACK is on, how much of each is done, about how many minutes are left, that it is free, and that Stop loses nothing. Stop used
+  to wait for the end of a question, two minutes; now for the variants already sent. In progress said "28 of 28 checked" all that time: it says the same words as the page, made in one place
+  (`analysis_run.step`). Considered: leaving the other variants out, or behind a button. On this run they had found something new in one question of 14, and a variant that breaks is what a lecturer hears of
+  from a student; so they stay, but no longer as something to wait for. The bar at the foot says that pressing
+  it before the end is fine: the fixes and the analysis go on side by side.
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

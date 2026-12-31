@@ -42,13 +42,23 @@ export function Part({ part, view }: { part: AnalysisPart; view: AnalysisView })
   );
 }
 
+/* How much of the whole analysis is done, 0 to 1: the variants take most of the time, so they weigh most. The page looked
+   finished with 24 questions of 28 still to go through (Michele, 2026-12-31). */
+export function shareDone(view: AnalysisView): number {
+  const of = (part: AnalysisPart) => (["done", "failed", "stopped"].includes(part.state) ? 1
+    : part.id === "check" ? view.checked / Math.max(1, view.total) : part.id === "reading" ? view.read / Math.max(1, view.total)
+    : part.id === "variants" && part.state === "running" ? (view.many_variants - view.variants_left + view.now.reduce((sum, q) => sum + q.share, 0)) / Math.max(1, view.many_variants) : 0);
+  const weight = (part: AnalysisPart) => (part.id === "variants" ? 5 : 1);
+  return view.parts.reduce((sum, p) => sum + weight(p) * of(p), 0) / Math.max(1, view.parts.reduce((sum, p) => sum + weight(p), 0));
+}
 /* What is going on at this moment, a line for each part at work: a page that only says "running" reads as stuck. */
 export function Now({ view }: { view: AnalysisView }) {
   const at = (id: AnalysisPart["id"]) => view.parts.find((p) => p.id === id)?.state === "running";
-  const names = view.now.slice(0, 3).join(", ") + (view.now.length > 3 ? ` and ${view.now.length - 3} more` : "");
+  const names = view.now.slice(0, 3).map((q) => q.name).join(", ") + (view.now.length > 3 ? ` and ${view.now.length - 3} more` : "");
   const lines = [
     at("check") && (names ? `STACK is typing the model answers and the usual slips into ${names}.` : "STACK is starting on the questions."),
-    at("variants") && `STACK is going through every random variant${names ? ` of ${names}` : ""}. What you see above holds for the first few.`,
+    at("variants") && view.now.length > 0 && `Now on ${view.now.slice(0, 3).map((q) => `${q.name} (${Math.round(q.share * 100)}%)`).join(", ")}${view.now.length > 3 ? ` and ${view.now.length - 3} more` : ""}.`,
+    at("variants") && `${view.minutes_left ? `About ${plural(view.minutes_left, "minute")} left. ` : ""}What you read below holds for the first three variants of each question. STACK is trying the others, in case one behaves differently: it is free, and anything new is added to the report.`,
     at("groups") && "The AI is sorting the questions into groups by topic.",
     at("reading") && "The AI is typing answers a student might give, right and wrong. STACK marks them, and a second reader looks at every mark that seems unfair.",
     at("group_review") && "The AI is reading each group as a set: the order, the repeats.",
@@ -61,17 +71,21 @@ export function Now({ view }: { view: AnalysisView }) {
 /* One question under one finding: tick it, look at it, or say it is fine. */
 export function Row({ finding, q, acts, name, look }: { finding: AnalysisFinding; q: AnalysisQuestion; acts: Acts; name?: boolean; look?: ReactNode }) {
   const opened = name && acts.open === `${finding.id} ${q.path}`;
+  const chosen = q.decision === "batch";
+  const tick = <input type="checkbox" aria-label={`Put right: ${q.name}, ${finding.title.toLowerCase()}`} checked={chosen} disabled={acts.busy === finding.id}
+    onChange={(e) => acts.choose(finding.id, q.path, e.target.checked)} />;
   return (
     <div className="stack-s">
       <div className="an-row">
-        <input type="checkbox" aria-label={`Put right: ${q.name}, ${finding.title.toLowerCase()}`} checked={q.decision === "batch"} disabled={acts.busy === finding.id}
-          onChange={(e) => acts.choose(finding.id, q.path, e.target.checked)} />
+        {acts.improve ? tick : null}
         <div className="an-row__what">
           {name ? <span><b>{q.name}</b>{q.where ? <span className="small muted"> · {q.where}</span> : null}</span> : <b className="small">{finding.title}</b>}
           {q.tried.length ? q.tried.map((t, i) => <Tried key={i} t={t} />) : <span className="small muted">{inline(q.detail)}</span>}
           {acts.improve && finding.of_question ? <span className="small muted">This changes the question itself: tick it if you want that.</span> : null}
         </div>
         <div className="btn-group">
+          {/* A bare tick on the left didn't say that something was to be done (Michele, 2026-12-31): the tick is in a button that names it. */}
+          {acts.improve ? null : <label className={chosen ? "btn btn--sm an-pick is-on" : "btn btn--sm an-pick"}>{tick}<span>{chosen ? "To be fixed" : "Fix it"}</span></label>}
           {name ? <Button kind="quiet" size="sm" expanded={opened} onClick={() => acts.setOpen(`${finding.id} ${q.path}`)}>{opened ? "Close" : "Look at it"}</Button> : null}
           {/* In an Improve everything comes ticked: taking the tick away says it, and two ways to say one thing were read as two things. */}
           {acts.improve ? null : <Button kind="quiet" size="sm" disabled={acts.busy === finding.id} onClick={() => acts.choose(finding.id, q.path, true, true)}>It's fine</Button>}

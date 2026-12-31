@@ -146,7 +146,14 @@ def test_kinds_are_read_from_the_engine_s_own_words():
     assert a.kind_of("Input ans1: its syntax hint `[x1,y1]` is itself a correct answer (prt1 gives it full marks)") \
         == "the syntax hint is itself a right answer"
     assert a.kind_of("Seed 1: 1 test case(s) failed — ") == "its own test cases fail"
-    assert a.kind_of("something nobody has seen").startswith("other: ")
+    assert a.kind_of("something nobody has seen") == "something nobody has seen"
+    # Regression (2026-12-31): a finding's title was "Other: Two numbers ... write the product in one i", cut in a word.
+    assert a.kind_of("Two numbers next to each other read as one: write the product in one injection, {@k*b*y@}, or put \\cdot "
+                     "between them.") == "two numbers side by side, read as one"
+    assert a.kind_of("The drawing has no axes: students can't read the point off it.") == "The drawing has no axes"
+    long = a.kind_of("a word " * 40)
+    assert long.endswith("word…") or long.endswith("a…")
+    assert len(long) <= 90
     record = {"failed": ["Seed 1: 1 test case(s) failed — ", "  Test case 1, PRT 'prt1': got score 0"], "warnings": []}
     assert a.kinds_of(record) == ["its own test cases fail"], "an indented detail line belongs to the line above"
 

@@ -30,7 +30,7 @@ Below the box there are four lines, each with a few words on what is inside. Cli
 ## Buttons
 
 - **See the questions**, while there is no AI key: opens [the bank's questions](questions.md).
-- **Analyze**: asks which questions, the whole bank, a category or a quiz, and opens [the analysis](analysis.md), which fills in at once. Untick "Have the AI try answers" for STACK's check alone, which is free. **What should they cover?** takes a syllabus or a level, for what is missing. Your earlier analyses are listed there.
+- **Analyze**: asks which questions, the whole bank, a category or a quiz, and opens [the analysis](analysis.md), which fills in at once. It says about what the AI's part will cost. Untick "Have the AI try answers" for STACK's check alone, which is free. **What should they cover?** takes a syllabus or a level, for what is missing. Your earlier analyses are listed there.
 - **Bring in from Moodle**: your own questions from a Moodle XML file, [analyzed](analysis.md) as they arrive.
 - **Download for Moodle**: the same menu as on [Questions](questions.md): all questions, one category, and your Moodles' import pages.
 - [Quizzes](quizzes.md) and [Your materials](materials.md) open from [the bank's questions](questions.md), one click away on **Questions**.

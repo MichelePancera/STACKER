@@ -26,6 +26,9 @@ TYPICAL_TOKENS = {
     "small_steps": {"plan_drafter": (3400, 1400, 0, 0), "plan_voice": (1600, 300, 0, 0), "plan_router": (1100, 0, 0, 0),
                     "plan_listener": (1400, 400, 0, 0), "form_filler": (2900, 3700, 4700, 2400), "breaker": (300, 700, 3400, 2900),
                     "student": (300, 1000, 3100, 6100), "planner": (0, 4300, 11600, 61700)},
+    # Analyze with the AI, for each question looked at: Michele's category of 28 (2026-12-31), its whole cost shared among them.
+    "analysis": {"bank_organizer": (143, 45, 19, 0), "gaps_reader": (361, 307, 0, 0), "group_reviewer": (6546, 668, 82, 41),
+                 "analysis_reviewer": (6754, 3155, 0, 444), "marking_judge": (1033, 139, 0, 0), "teaching_reader": (704, 329, 35, 0)},
 }
 
 # For each key: the model that costs least and still writes good questions, and the strongest one.

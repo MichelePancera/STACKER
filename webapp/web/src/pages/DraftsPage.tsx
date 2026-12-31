@@ -307,7 +307,7 @@ export function DraftsPage() {
             {analyses.map((a) => (
               <p key={a.run} className="row-s"><Icon name="search" /><Link to={hrefFor("analysis", { bank, run: a.run })}><b>{a.improve ? "Improving" : "Analysis of"} {plural(a.total, "question")}</b></Link>
                 <span className="muted small row-s">{a.running || a.fixing ? <span className="pulse pulse--live" aria-hidden="true" /> : null}
-                  {a.fixing ? "being put right" : a.running ? `${a.checked} of ${a.total} checked` : `${sinceWords(a.created)}: what it found, and what was put right`}</span></p>
+                  {a.fixing ? "being put right" : a.running ? a.step : a.unfinished ? `${sinceWords(a.created)}: stopped before the end, open it to carry on` : `${sinceWords(a.created)}: what it found, and what was put right`}</span></p>
             ))}
           </section>
         ) : null}

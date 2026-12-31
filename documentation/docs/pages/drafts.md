@@ -16,7 +16,7 @@ page: drafts
 - **Batches**: each [batch](../glossary.md#batch) still being agreed or running, with its issue, how many questions it has and where it stands. **Its drafts** opens the list of its questions' drafts.
 - **From a document**: the questions being made from a document, a line each, with how many are written so far. Each becomes a draft when it is ready.
 - **Questions made together**: a set still being written, one whose list is ready, or one where STACK didn't accept a change you asked for.
-- **What was analysed**: this week's [analyses](analysis.md) of the bank, a line each, those still at work first. An analysis goes on when you leave its page, and this is the way back to its report.
+- **What was analysed**: this week's [analyses](analysis.md) of the bank, a line each, those still at work first, with the step each is at. An analysis goes on when you leave its page, and this is the way back to its report.
 - **Drafts**, the ones waiting for you first, then yours. For each draft:
   - **Draft**: the question or quiz it holds, marked "new question" when the bank doesn't have it yet. **On GitHub ↗** opens its [pull request](../glossary.md#pull-request).
   - **For**: the issue it answers, or "No issue".

@@ -26,19 +26,20 @@ import { inline } from "../chat/ChatPanel";
 import { BackLink, Button, ErrorCard, Icon, useToast } from "../components/ui";
 import { WrittenList } from "../components/WrittenList";
 import { AtWork } from "../components/AtWork";
+import { inCents } from "../settings/models";
 import { chosenWords } from "../work/Analyze";
 import { StudentPreview } from "../preview/StudentPreview";
 import { APP_NAME } from "../shell/appName";
 import { forgetBankWork } from "../work/workData";
-import { isOpen, isSettled, Now, Part, PART_WORDS, plural, Row, stepsOf, type Acts } from "../work/findings";
+import { isOpen, isSettled, Now, Part, PART_WORDS, plural, Row, shareDone, stepsOf, type Acts } from "../work/findings";
 import { ImproveView } from "../work/ImproveView";
 import { hrefFor, nameThisAddress } from "../shell/pages";
 
 type Level = AnalysisFinding["level"];
 const LEVELS: { id: Level; title: string; says: string }[] = [
-  { id: "fix", title: "To fix", says: "STACK's own checks fail on these." },
+  { id: "fix", title: "To fix", says: "STACK's own checks fail on these, so students would meet the problem. Fix them with the AI, or by hand." },
   { id: "doubt", title: "For you to judge", says: "The AI typed these answers and STACK marked them. The marks are certain; whether they are fair is yours to say." },
-  { id: "better", title: "Could be better", says: "They work. These are suggestions." },
+  { id: "better", title: "Could be better", says: "They work. These are suggestions: press Fix it on the ones you agree with." },
 ];
 
 export function AnalysisPage() {
@@ -105,6 +106,19 @@ export function AnalysisPage() {
   const acts: Acts = { bank, run, busy, open, setOpen: (path) => setOpen(path === open ? "" : path),
     improve: view.improve,
     choose: (finding, path, on, fine) => { void act(finding, () => analysisApi.choose(bank, run, finding, path, on, fine)); } };
+  // What STACK itself refuses is to be fixed: with nothing chosen yet, the bar at the foot offers all of it in one press.
+  const mustFix = view.findings.filter((f) => f.level === "fix" && isOpen(f));
+  const questionsToFix = new Set(mustFix.flatMap((f) => f.questions.filter((q) => !isSettled(q)).map((q) => q.path))).size;
+  // "I don't know what happens if I press it before the end" (Michele, 2026-12-31).
+  const meanwhile = running && !view?.cannot_fix_here ? " No need to wait for the analysis: it goes on beside this, and what it finds later you can fix afterwards." : "";
+  const fixAll = () => act("fixNow", async () => {
+    for (const f of mustFix) {
+      const left = f.questions.filter((q) => !isSettled(q));
+      if (left.length === f.questions.length) await analysisApi.choose(bank, run, f.id, "*", true, false);
+      else for (const q of left) await analysisApi.choose(bank, run, f.id, q.path, true, false);
+    }
+    return analysisApi.fixNow(bank, run);
+  });
   const stopped = !running && view.parts.some((p) => p.state === "stopped" || p.state === "failed");
   const shown = view.findings.filter((f) => !only || f.level === only);
   const saidFine = view.findings.flatMap((f) => f.questions.filter((q) => q.decision === "skipped").map((q) => ({ f, q })));
@@ -116,7 +130,7 @@ export function AnalysisPage() {
         <div>
           <h1 className="t-h1">{`Analysis of ${bank}`}</h1>
           <p className="muted small">{view.only.length && view.only.length < 3 ? `${chosenWords(view.only)} · ` : ""}{`${plural(view.total, "question")} · `}{shortDate(view.created)}
-            {view.cost_usd >= 0.005 ? ` · AI cost ${running ? "so far " : ""}$${view.cost_usd.toFixed(2)}` : ""}</p>
+            {view.ai && !running ? <> · <b>{`the AI cost ${inCents(view.cost_usd)}`}</b></> : null}</p>
         </div>
         <div className="btn-group">
           {/* Come here from a file just brought in: the questions are what one wants next, and the check goes on (T30, 2026-12-29). */}
@@ -128,10 +142,10 @@ export function AnalysisPage() {
       </div>
 
       {running ? (
-        <AtWork title={view.checked < view.total ? `Checking: ${view.checked} of ${view.total} so far` : "Every question is checked. The rest of the report is forming."} since={view.started}
+        <AtWork title={view.step} share={shareDone(view)} since={view.started} cost={view.ai ? view.cost_usd : undefined}
           action={<Button kind="stop" size="sm" icon="stop" loading={view.stopping} loadingLabel="Stopping…" onClick={() => act("stop", () => analysisApi.stop(bank, run))}>Stop</Button>}>
           <Now view={view} />
-          <p className="small muted">You can leave this page: it goes on, and the report waits for you here.</p>
+          <p className="small muted">You can read the report, start fixing or leave this page: it goes on. If you stop it, nothing is lost: Carry on starts again from there.</p>
         </AtWork>
       ) : null}
 
@@ -207,7 +221,7 @@ export function AnalysisPage() {
       {problem ? <p className="field-error" role="alert"><Icon name="alert" /><span>{problem}</span></p> : null}
       {view.chosen && !view.fixes.running ? (
         <div className="an-bar card card--pad spread">
-          <p className="small">{view.cannot_fix_here || "The AI changes only what was found and STACK checks each one. They come in one draft: your bank stays as it is until you add them."}</p>
+          <p className="small">{view.cannot_fix_here || "The AI changes only what was found and STACK checks each one. They come in one draft: your bank stays as it is until you add them."}{meanwhile}</p>
           <div className="btn-group">
             <Button kind="quiet" size="sm" disabled={!!view.cannot_fix_here} loading={busy === "batch"} loadingLabel="Making the list…" onClick={() => { void asBatch(); }}
               title="A batch: you agree a plan with the AI for each question, practice students try it, and you review it. Slower. It makes an issue in your bank.">Go through them one by one</Button>
@@ -215,6 +229,15 @@ export function AnalysisPage() {
               loading={busy === "fixNow"} loadingLabel="Starting…" onClick={() => act("fixNow", () => analysisApi.fixNow(bank, run))}>
               {view.chosen === 1 ? "Put it right with the AI" : `Put the ${view.chosen} right with the AI`}</Button>
           </div>
+        </div>
+      ) : questionsToFix && !view.fixes.running ? (
+        <div className="an-bar card card--pad spread">
+          <div>
+            <p><b>{questionsToFix === 1 ? "1 question needs fixing" : `${questionsToFix} questions need fixing`}</b></p>
+            <p className="small">{view.cannot_fix_here || "The AI changes only what was found, STACK checks it, and it comes as a draft: your bank stays as it is until you add it."}{meanwhile}</p>
+          </div>
+          <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false} reason={aiReady === false ? "It needs an AI key" : undefined}
+            loading={busy === "fixNow"} loadingLabel="Starting…" onClick={() => { void fixAll(); }}>{questionsToFix === 1 ? "Fix it with the AI" : `Fix the ${questionsToFix} with the AI`}</Button>
         </div>
       ) : null}
     </div>
@@ -253,9 +276,10 @@ function Standing({ view, only, setOnly }: { view: AnalysisView; only: Level | n
   ];
   return (
     <div className="stack-s" role="group" aria-label={view.headline}>
-      <div className="an-standing" aria-hidden="true">
+      {/* Full from the first minute, it read as "finished" (Michele, 2026-12-31): drawn once it is. */}
+      {view.running ? null : <div className="an-standing" aria-hidden="true">
         {kinds.filter((k) => k.n > 0).map((k) => <span key={k.id} className={`an-standing__part is-${k.id}`} style={{ flexGrow: k.n }} />)}
-      </div>
+      </div>}
       <div className="an-legend">
         {kinds.filter((k) => k.n > 0).map((k) => {
           const inner = <><span className={`an-swatch is-${k.id}`} aria-hidden="true" /><b>{k.n}</b><span>{k.says}</span></>;
@@ -271,8 +295,8 @@ function Standing({ view, only, setOnly }: { view: AnalysisView; only: Level | n
 
 /* Every question as a small square that takes its colour as it is looked at: one sees the set being gone through. */
 function Mosaic({ view }: { view: AnalysisView }) {
-  const now = new Set(view.now);
-  const colour = (q: AnalysisView["questions"][number]) => (!q.checked ? now.has(q.name) ? "is-looking" : "is-waiting" : `is-${view.level_of[q.path] ?? "fine"}`);
+  const now = new Set(view.now.map((q) => q.name));
+  const colour = (q: AnalysisView["questions"][number]) => (now.has(q.name) ? "is-looking" : !q.checked ? "is-waiting" : `is-${view.level_of[q.path] ?? "fine"}`);
   if (view.total > 600) return null;
   return <div className="an-mosaic" aria-hidden="true">{view.questions.map((q) => <span key={q.path} className={colour(q)} title={q.name} />)}</div>;
 }
@@ -310,7 +334,7 @@ function Finding({ finding, acts }: { finding: AnalysisFinding; acts: Acts }) {
           // One at a time would be a request each: "*" is all of them, but never the ones already settled.
           if (left.length === finding.questions.length) acts.choose(finding.id, "*", ticked < left.length);
           else left.filter((q) => (q.decision === "batch") !== (ticked < left.length)).forEach((q) => acts.choose(finding.id, q.path, ticked < left.length));
-        }}>{ticked < left.length ? "Tick all" : "Untick all"}</Button> : null}
+        }}>{ticked < left.length ? "Fix all of these" : "Take them all off"}</Button> : null}
       </div>
       {left.slice(0, all ? left.length : SHOWN).map((q) => <Row key={q.path} finding={finding} q={q} acts={acts} name look={<Look q={q} acts={acts} />} />)}
       {left.length > SHOWN ? <Button kind="quiet" size="sm" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${left.length}`}</Button> : null}

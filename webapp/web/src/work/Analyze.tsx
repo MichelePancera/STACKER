@@ -11,6 +11,7 @@ import { useAiReady, useEmptyAccounts } from "../chat/aiParts";
 import { shortDate } from "../bankData";
 import { verbLabel } from "../components/nextActions";
 import { Button, Dialog } from "../components/ui";
+import { inCents, useModels } from "../settings/models";
 import { hrefFor } from "../shell/pages";
 
 /* What an analysis was asked for: a category or two by name, else how many (brought in from Moodle, each question is one). */
@@ -47,6 +48,10 @@ export function AnalyzeChoice({ bank, questions, free, ticked = [], tall }:
   const empty = useEmptyAccounts();
   const withAI = !free && (read ?? (many <= READ_UNASKED && !empty.length));
 
+  // Said before it is spent, with the box that decides it.
+  const usual = useModels()?.typical.analysis?.usd;
+  const price = usual === undefined ? "" : many > 1 ? ` About ${inCents(usual * many)} for these ${many}.` : ` About ${inCents(usual)} a question.`;
+
   const start = async () => {
     setBusy(true);
     setProblem(null);
@@ -77,7 +82,7 @@ export function AnalyzeChoice({ bank, questions, free, ticked = [], tall }:
         {tall ? null : go}
       </div>
       {free ? null : <label className="row-s small"><input type="checkbox" checked={withAI} onChange={(e) => setRead(e.target.checked)} />
-        <span>Have the AI try answers on each question and say what is missing. Without it, STACK only checks them, for free.
+        <span>Have the AI try answers on each question and say what is missing.{price} Without it, STACK only checks them, for free.
           {empty.length ? ` Your ${empty.join(" and ")} account is out of credit, so it would stop there.` : ""}</span></label>}
       {withAI ? <input className="input" aria-label="What should they cover?" value={outline} onChange={(e) => setOutline(e.target.value)}
         placeholder="What should they cover? A syllabus, a level (optional)" /> : null}

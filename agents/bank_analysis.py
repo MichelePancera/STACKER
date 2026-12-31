@@ -41,6 +41,7 @@ import json
 import os
 import re
 import shutil
+import textwrap
 import threading
 import time
 from collections import Counter
@@ -474,6 +475,8 @@ KINDS = [
     (r"Let the engine write the term|inside the braces|sign written twice|coefficient \S+ or|bare negative",
      "a sign or coefficient printed clumsily"),
     (r"maths delimiter", "a maths delimiter left open"),
+    (r"Two numbers next to each other|two values side by side", "two numbers side by side, read as one"),
+    (r"equals another answer the tree names", "two answers the tree tells apart are the same on some variant"),
     (r"^unchecked:", "not checked (STACK didn't answer)"),
 ]
 
@@ -482,7 +485,11 @@ def kind_of(message: str) -> str:
     for pattern, label in KINDS:
         if re.search(pattern, message):
             return label
-    return "other: " + re.sub(r"\s+", " ", message).strip()[:70]
+    # In its own words, as far as they say what it is: "Other: ... write the product in one i" was a title (Michele, 2026-12-31).
+    said = re.sub(r"\s+", " ", message).strip()
+    first = re.split(r"(?<=[^\d]): |\. |; ", said, maxsplit=1)[0]
+    said = first if 15 <= len(first) else said
+    return textwrap.shorten(said, 90, placeholder="…") if len(said) > 90 else said.rstrip(".")
 
 
 def kinds_of(record) -> list:
@@ -656,7 +663,7 @@ def check_next(run: str, client, count: int = 12, workers: int = 4, home: Option
 # half. Three show most faults; every variant is then tried on what passed.
 FIRST_LOOK = 3
 
-now_checking: dict = {}   # run -> the questions on STACK at this moment, for the page to name
+now_checking: dict = {}   # run -> {a question on STACK at this moment: how much of it is done, 0 to 1}, for the page
 
 
 def left_to_try(info: dict, results: dict) -> list:
@@ -669,7 +676,8 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
     """
     Check every question of the run not checked yet, `workers` at once, until none is left: the background worker's
     job (`check` starts it), so the engine never waits for the chat. A record is written as each question ends.
-    `stopped()`: asked before each question; true, no other is checked. `first_look`: on that many variants at most,
+    `stopped()`: asked before each question and each variant; true, no other is checked, and a question cut short is left
+    for the next time. `first_look`: on that many variants at most,
     the shortest questions first; called again without it, the ones that passed are tried on all their variants.
     """
     folder, info = _load(run, home)
@@ -680,14 +688,25 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
         todo.sort(key=lambda q: os.path.getsize(q["xml"]))
     else:
         todo += left_to_try(info, done)
-    lock, busy = threading.Lock(), now_checking.setdefault(run, set())
+    lock, busy = threading.Lock(), now_checking.setdefault(run, {})
 
     def one(q):
         if stopped():
             return
         most = info.get("max_seeds") or 0
+        from agents.stack_api_client import Following, following
+
+        def tried(done, of):
+            # Each variant is asked twice: the answers tried, then the question's own tests. The share never goes back.
+            half = 0.5 if passes["ended"] else 0.0
+            if done >= of:
+                passes["ended"] += 1
+            with lock:
+                busy[q["path"]] = max(busy.get(q["path"], 0.0), min(0.95, half + 0.5 * done / of))
+        passes, watcher = {"ended": 0}, Following(tried, stopped)
         with lock:
-            busy.add(q["path"])
+            busy[q["path"]] = 0.0
+        token = following.set(watcher)
         try:
             variants = min(most or first_look, first_look) if first_look else most
             record = check_sorted(q["path"], q["xml"], q["plan"], client, info.get("version_root") or None, variants)
@@ -699,8 +718,11 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
             elif q["path"] in done:
                 record["all_variants"] = True
         finally:
+            following.reset(token)
             with lock:
-                busy.discard(q["path"])
+                busy.pop(q["path"], None)
+        if watcher.cut:
+            return   # stopped half way: it isn't a result
         with lock:
             _append(results_path, record)
 

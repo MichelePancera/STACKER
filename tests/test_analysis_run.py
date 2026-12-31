@@ -75,6 +75,45 @@ def test_a_first_look_on_a_few_variants_then_every_variant_of_what_passed(bank, 
     assert (shown["checked"], shown["many_variants"], shown["variants_left"], shown["now"]) == (3, 3, 0, [])
 
 
+def test_with_only_the_variants_left_it_says_the_report_is_ready_and_how_far_it_is(bank, monkeypatch):
+    """28 of 28 checked, and a quarter of an hour to go: it read as finished, then as stuck (Michele, 2026-12-31)."""
+    seeds = "".join(f"<deployedseed>{n}</deployedseed>" for n in range(1, 11))
+    for name in ("q1", "q2", "q3"):
+        path = bank / "b" / "questions" / "U1" / name / f"{name}.xml"
+        path.write_text(XML.replace("</question>", seeds + "</question>", 1), encoding="utf-8")
+    half_way, tries = threading.Event(), []
+
+    def post(self, route, body, timeout=None):
+        tries.append(body)
+        if len(tries) > 3 * a.FIRST_LOOK + 5:
+            half_way.wait(5)
+        return {"results": {}}, None
+
+    def check(xml, client, root, say=None):
+        client.test(xml)
+        return SimpleNamespace(check_result=SimpleNamespace(passed=True, messages=[], connection_error=""), warnings=[],
+                               observation=SimpleNamespace(problems=[]))
+    monkeypatch.setattr("agents.stack_api_client.StackApiClient._post", post)
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", check)
+    monkeypatch.setattr(a, "default_workers", lambda *_: 2)
+    run = runs.begin("Bank")
+    for _ in range(400):
+        shown = runs.view(run)
+        if any(q["share"] > 0 for q in shown["now"]) and shown["variants_left"] == 3 and shown["checked"] == 3:
+            break
+        time.sleep(0.01)
+    assert shown["step"] == "The report is ready. Still trying more random variants: 0 of 3 questions done"
+    assert runs.listing("Bank")[0]["step"] == shown["step"], "In progress says the same"
+    runs.stop(run)
+    half_way.set()
+    ended = _ended(run)
+    assert ended["variants_left"] == 3 and len(tries) < 3 * a.FIRST_LOOK + 20, "Stop doesn't wait for every variant, and a question cut short isn't a result"
+    assert ended["step"] == "" and runs.listing("Bank")[0]["unfinished"]
+    runs.go(run)
+    ended = _ended(run)
+    assert ended["variants_left"] == 0 and not runs.listing("Bank")[0]["unfinished"]
+
+
 def test_a_part_that_fails_says_why_and_the_others_go_on(bank, monkeypatch):
     def ask(agent, *_):
         if agent == "bank_organizer":

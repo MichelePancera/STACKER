@@ -78,13 +78,13 @@ export function ImproveView({ view, busy, problem, act, aiReady }:
       </div>
 
       {making ? (
-        <AtWork title={one || items.length === 1 ? "Improving it" : `Improving: ${done.length} of ${items.length} done`} since={view.fixes.started}
+        <AtWork title={one || items.length === 1 ? "Improving it" : `Improving: ${done.length} of ${items.length} done`} since={view.fixes.started} cost={view.cost_usd}
           action={<Button kind="stop" size="sm" icon="stop" onClick={() => { void act("fixStop", () => analysisApi.fixStop(bank, run)); }}>Stop</Button>}>
           <ul className="an-now small">{items.filter((i) => i.state === "writing").map((i) => <li key={i.key}>{items.length > 1 ? <b>{i.title}: </b> : null}{i.said || "Reading the question"}…</li>)}</ul>
           <p className="small muted">Usually one to three minutes. You can leave this page: it goes on, and waits for you in a draft.</p>
         </AtWork>
       ) : view.running ? (
-        <AtWork title={things ? `Looking: ${plural(things, "thing")} to improve so far` : `Looking for what could be better in ${it}`} since={view.started}
+        <AtWork title={things ? `Looking: ${plural(things, "thing")} to improve so far` : `Looking for what could be better in ${it}`} since={view.started} cost={view.cost_usd}
           action={<Button kind="stop" size="sm" icon="stop" loading={view.stopping} loadingLabel="Stopping…" onClick={() => { void act("stop", () => analysisApi.stop(bank, run)); }}>Stop</Button>}>
           <Now view={view} />
         </AtWork>

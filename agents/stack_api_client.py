@@ -38,6 +38,8 @@ All four together are what agents/authoring_loop.py calls "all the
 checks we should run" before treating a draft as finished.
 """
 
+import contextvars
+import itertools
 import os
 import re
 import time
@@ -499,6 +501,20 @@ def without_validators(xml: str) -> str:
     return _INPUT_BLOCK.sub(lambda block: _INPUT_OPTIONS.sub(strip_options, block.group(0)), xml)
 
 
+class Following:
+    """
+    Somebody watching a question's test runs (contextvar `following`): `tried(done, of)` after each variant's answer, and
+    `stopped()`, asked before each: true, the others aren't sent and `cut` says so. Thirty variants on a shared server take
+    two minutes, in which a page said nothing and Stop waited (Michele, 2026-12-31).
+    """
+
+    def __init__(self, tried=lambda done, of: None, stopped=lambda: False):
+        self.tried, self.stopped, self.cut = tried, stopped, False
+
+
+following: contextvars.ContextVar = contextvars.ContextVar("following", default=None)
+
+
 def _seed_groups(xml: str) -> list:
     """The deployed seeds, one per group (see ONE SEED PER CALL above); one group when there is at most one seed."""
     seeds = _DEPLOYED_SEED.findall(xml)
@@ -748,11 +764,18 @@ class StackApiClient:
         groups = _seed_groups(xml)
         if len(groups) == 1:
             return self._post("test", {"questionDefinition": xml}, timeout=TEST_TIMEOUT_SECONDS)
+        watcher, answered = following.get(), itertools.count(1)   # read here: the pool's threads have a context of their own
+
+        def ask(seeds):
+            if watcher and watcher.stopped():
+                watcher.cut = True
+                return None, "Stopped before every variant was tried."
+            answer = self._post("test", {"questionDefinition": _xml_with_seeds(xml, seeds)}, timeout=TEST_TIMEOUT_SECONDS)
+            if watcher:
+                watcher.tried(next(answered), len(groups))
+            return answer
         with ThreadPoolExecutor(max_workers=TEST_CALLS_AT_ONCE) as pool:
-            answers = list(pool.map(
-                lambda seeds: self._post("test", {"questionDefinition": _xml_with_seeds(xml, seeds)},
-                                         timeout=TEST_TIMEOUT_SECONDS),
-                groups))
+            answers = list(pool.map(ask, groups))
         for _, error in answers:
             if error is not None:
                 return None, error
