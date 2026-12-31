@@ -1,0 +1,3 @@
+# Run by Linux and by Macs, also when the checkout is a Windows one: with Windows' line ends they don't start.
+stack-local/** text eol=lf
+stack-api/compiled_cache/** text eol=lf

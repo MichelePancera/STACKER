@@ -70,7 +70,7 @@ rm -rf "$work/questions" && mv "$stack/samplequestions" "$work/questions"   # wh
 curl -fsSL -o "$work/composer.phar" https://getcomposer.org/download/latest-2.x/composer.phar
 (cd "$stack/api" && "$root/bin/php" -n -d memory_limit=1G -d curl.cainfo=/etc/ssl/cert.pem -d openssl.cafile=/etc/ssl/cert.pem "$work/composer.phar" install --no-dev --quiet)
 # STACK gives Maxima its own folder's address as if it stood in a Moodle.
-mkdir -p "$stack/api/question/type" && ln -sfn "$stack" "$stack/api/question/type/stack"
+mkdir -p "$stack/api/question/type" && ln -sfn ../../.. "$stack/api/question/type/stack"
 # Each question compiled once, not at every request: as in our STACK in Docker.
 "$root/bin/php" -n "$here/../../stack-api/compiled_cache/install.php" "$stack"
 cp "$here/router.php" "$root/" && cp "$here/stack-start" "$root/bin/" && chmod +x "$root/bin/stack-start"

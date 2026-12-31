@@ -8,7 +8,8 @@ tools/compare_stack_servers.py (the log, that day).
 import os
 import re
 
-STACK_API = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stack-api")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STACK_API = os.path.join(ROOT, "stack-api")
 
 
 def _read(*parts):
@@ -40,3 +41,20 @@ def test_a_new_stack_version_that_moved_the_loader_fails_the_build():
     install = _read("compiled_cache", "install.php")
     assert "substr_count($code, $anchor) !== 1" in install
     assert "exit(1);" in install
+
+
+def test_what_linux_and_macs_run_has_their_line_ends_whatever_the_checkout():
+    # Built from a Windows checkout, a start.sh with Windows' line ends gives a STACK that never starts (2026-12-31).
+    for folder in ("stack-local", os.path.join("stack-local", "mac"), os.path.join("stack-api", "compiled_cache")):
+        for name in os.listdir(os.path.join(ROOT, folder)):
+            path = os.path.join(ROOT, folder, name)
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    assert b"\r\n" not in f.read(), path
+
+
+def test_the_stack_on_windows_never_answers_without_its_maxima():
+    # The app killed, Maxima went and Apache stayed: it answered, and could work out nothing (2026-12-31).
+    with open(os.path.join(ROOT, "stack-local", "start.sh"), encoding="utf-8") as f:
+        start = f.read()
+    assert "exec apache2" not in start and "kill $maxima $web" in start.split("done")[-1]
