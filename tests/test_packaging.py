@@ -187,12 +187,12 @@ def _app_with_tools(tmp_path):
 
 def test_the_apps_git_and_gh_come_first_and_git_signs_in_through_gh(tmp_path):
     app = _app_with_tools(tmp_path)
-    environ = {"PATH": r"C:\Windows\system32"}
+    environ = {"PATH": "system32"}
 
     added = desktop.use_bundled_tools(app, environ)
 
     assert added == [os.path.join(app, "tools", "git", "cmd"), os.path.join(app, "tools", "gh", "bin")]
-    assert environ["PATH"].split(os.pathsep) == added + [r"C:\Windows\system32"]
+    assert environ["PATH"].split(os.pathsep) == added + ["system32"]
     gh = os.path.join(app, "tools", "gh", "bin", desktop.GH_PROGRAM).replace(os.sep, "/")
     assert environ["GIT_CONFIG_COUNT"] == "1"
     assert environ["GIT_CONFIG_KEY_0"] == "credential.https://github.com.helper"
