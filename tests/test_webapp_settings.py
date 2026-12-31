@@ -920,7 +920,8 @@ def test_the_first_screen_needs_no_account_and_no_key():
         assert re.search(rf'\b{verb}: "', page), f"{verb} has no line under it"
     before_github = page[page.index("const acts"):page.index("open_a_bank: () =>")]
     assert "github" not in before_github.lower()
-    assert "markOverviewSeen()" in page   # the start asked what the person wants: the first bank page doesn't again
+    # And nothing covers the page the person chose after it: "What do you want to do?" opened over the Questions list (2026-12-31).
+    assert "FirstOpen" not in _code("shell/Overview.tsx") and "useEffect" not in _code("shell/Overview.tsx")
 
 
 def test_setup_s_alpha_tag_sits_in_the_brand_row():

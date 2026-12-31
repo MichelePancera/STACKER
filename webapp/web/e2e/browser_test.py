@@ -418,19 +418,13 @@ def main() -> int:
                 expect(page.get_by_role("region", name="What would you like to do?")).to_be_visible()
                 page.wait_for_timeout(800)
                 expect(first).to_have_count(0)
-                # On the questions, the first time, a window does (never over one question, opened from a link);
-                # About STACKER is one click away.
+                # Nor over the questions, which the person has just chosen (2026-12-31). About STACKER is behind ?.
                 page.evaluate("localStorage.removeItem('overview-seen')")
-                page.goto(base + "/banks/Stand-in%20bank/questions/algebra/expand_a_square/expand_a_square.xml")
-                expect(page.get_by_role("heading", level=1)).to_have_text("Expand a square")
+                page.goto(base + "/banks/Stand-in%20bank/questions")
+                expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
                 page.wait_for_timeout(800)
                 expect(first).to_have_count(0)
-                page.goto(base + "/banks/Stand-in%20bank/questions")
-                expect(first.get_by_role("link", name=re.compile("^Make a question"))).to_have_attribute("href", re.compile(r"/new$"))
-                expect(first.get_by_role("link", name=re.compile("^Make several together"))).to_have_attribute(
-                    "href", re.compile(r"/new\?way=several$"))
-                run.shot("first-open")
-                first.get_by_role("button", name="About STACKER").click()
+                page.get_by_role("button", name="About STACKER").click()
                 expect(dialog).to_contain_text("question bank management and authoring system")
                 expect(dialog).to_contain_text("only as a community question")
                 # One link, to the documentation, at the page on screen.
@@ -439,8 +433,6 @@ def main() -> int:
                 run.shot("overview")
                 dialog.get_by_role("button", name="Got it").click()
                 expect(dialog).to_have_count(0)
-                # Opened by itself, it had no opener: focus goes to the page's heading, not <body> (the walk round, 2026-10-30).
-                assert page.evaluate("document.activeElement.tagName") == "H1", page.evaluate("document.activeElement.outerHTML.slice(0, 80)")
                 page.reload()
                 expect(page.get_by_role("heading", level=1)).to_have_text("Stand-in bank")
                 expect(first).to_have_count(0)   # once only

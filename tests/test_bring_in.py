@@ -176,6 +176,8 @@ def test_a_file_brought_in_again_makes_no_second_question(bank):
     found = bring_in.found_in(corrected)
     here = bring_in.already_here(found, info)
     assert here[1]["same"] and not here[2]["same"] and here[2]["what"]
+    # What the bank's one would become, line by line, before anything is pressed (T28, 2026-12-31).
+    assert any(sign == "+" and "Mended in Moodle" in line for part in here[2]["parts"] for sign, line in part["lines"]) or here[2]["others"]
     before = set(list_question_files(bank))
     again = bring_in.add([found[1]], info, None, {n: q["path"] for n, q in here.items()})
     assert again == {2: paths[2]} and set(list_question_files(bank)) == before

@@ -396,7 +396,7 @@ def _prt_mismatched(prt_outcome: dict) -> bool:
     return not answer_note_matches(expected_note, _observed_notes(prt_outcome))
 
 
-def _is_blocking_mismatch(prt_outcome: dict) -> bool:
+def _is_blocking_mismatch(prt_outcome: dict, testcase: str = "1") -> bool:
     """
     Does this (already mismatched) PRT outcome indict the question? True for
     a full-marks assertion that didn't earn full marks, or an expectation we
@@ -405,8 +405,12 @@ def _is_blocking_mismatch(prt_outcome: dict) -> bool:
     input should reject the value) carries no score by design, and a failed
     one means the box accepted the value: an observation for the user, not
     a broken question.
+
+    The test with no number is STACK's own, made of the model answers when the question has none. It always
+    expects full marks, and says NULL when a box refuses its own model answer: taken for a test that expects no
+    mark, it let such a question be "Checked, ready to add" with 0 variants of 10 right (T27, 2026-12-31).
     """
-    if str(prt_outcome.get("expectedanswernote", "") or "").strip() == NULL_NOTE:
+    if str(testcase).strip() and str(prt_outcome.get("expectedanswernote", "") or "").strip() == NULL_NOTE:
         return False
     expected_score = _as_float(prt_outcome.get("expectedscore"))
     observed_score = _as_float(prt_outcome.get("score"))
@@ -831,7 +835,7 @@ class StackApiClient:
                     prt for prt in _as_dict(outcome.get("outcomes", {})).values()
                     if _prt_mismatched(prt)
                 ]
-                if mismatches and not any(_is_blocking_mismatch(prt) for prt in mismatches):
+                if mismatches and not any(_is_blocking_mismatch(prt, testcase) for prt in mismatches):
                     passed.add((str(seed), testcase))
         return passed
 
@@ -1040,7 +1044,7 @@ class StackApiClient:
                 for prt_name, prt_outcome in _as_dict(outcome.get("outcomes", {})).items():
                     if not _prt_mismatched(prt_outcome):
                         continue  # this PRT matched; the case failed on another one
-                    if _is_blocking_mismatch(prt_outcome):
+                    if _is_blocking_mismatch(prt_outcome, testcase):
                         # Blocking: a full-marks assertion that didn't earn
                         # full marks (or an expectation we can't even read —
                         # fail closed). penalty is surfaced unconditionally,

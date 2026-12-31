@@ -710,6 +710,13 @@ function LiveThinking({ who, text, seconds = null, activity = "", said = false }
   );
 }
 
+/* Once it is added, said here too: the words under it, "a draft, not yet in the bank", were true when they were written, and
+   two testers read them after Add to bank and doubted it had worked (T01, T42, 2026-12-31). */
+function NowInBank({ bank, path }: { bank: string; path: string }) {
+  const found = useBankQuestions(bank).listing?.questions.find((q) => q.path === path);
+  return found && !found.open_branches.length ? <p className="row-s small" role="status"><Icon name="check" /><span>In your bank now.</span></p> : null;
+}
+
 /*
  * A question written at once, as it is written: which road this is, each attempt, STACK's word, the thinking, the
  * question's text. Folded when it is done. It was one line for four minutes, "no question plan, no edit by hand and
@@ -748,6 +755,7 @@ function QuickCard({ row, now, live, bank, running, planFirst }: {
             {row.steps.map((s) => <StepView key={s.key} step={s} live={running && s.state === "current" ? thinking : null} stopping={false} />)}
           </ol> : <p className="small muted">Starting…</p>}
         </> : null}
+        {row.at?.path && !running ? <NowInBank bank={row.at.bank || bank} path={row.at.path} /> : null}
         <div className="row-s">
           <Button size="sm" kind="quiet" expanded={open} onClick={() => setPicked(!open)}>{open ? "Hide the work" : "Show the work"}</Button>
           {row.at?.path && !running ? <Button size="sm" kind="quiet" icon="edit" to={editHref(row.at.bank || bank, row.at.path)}>Edit by hand</Button> : null}

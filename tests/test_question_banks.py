@@ -32,11 +32,11 @@ def test_lists_every_bank_in_the_config_file(config_path):
     assert banks == [BankInfo(name="Bank A", path="/a"), BankInfo(name="Bank B", path="/b")]
 
 
-def test_falls_back_to_a_single_bank_from_question_bank_root_when_no_config_file(monkeypatch):
+def test_falls_back_to_a_single_bank_from_question_bank_root_when_no_config_file(monkeypatch, tmp_path):
     """README's original single-bank setup must keep working untouched — see this module's own docstring."""
-    monkeypatch.setenv("QUESTION_BANK_ROOT", r"C:\Users\ACER\question-banks\test-stack-questions")
+    monkeypatch.setenv("QUESTION_BANK_ROOT", str(tmp_path / "test-stack-questions"))
     banks = list_known_banks()
-    assert banks == [BankInfo(name="test-stack-questions", path=r"C:\Users\ACER\question-banks\test-stack-questions")]
+    assert banks == [BankInfo(name="test-stack-questions", path=str(tmp_path / "test-stack-questions"))]
 
 
 def test_raises_a_clear_error_when_nothing_is_configured_at_all(monkeypatch):

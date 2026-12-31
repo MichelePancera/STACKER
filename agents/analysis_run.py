@@ -361,10 +361,12 @@ def _all_tried(info: dict, state: dict, results: dict) -> Optional[dict]:
     whole = [q for q in info["questions"] if results.get(q["path"], {}).get("all_variants") and results[q["path"]]["level"] >= 0]
     if not state.get("every") or not whole or bank_analysis.left_to_try(info, results):
         return None
+    from agents.stack_api_client import with_check_seeds
     variants = 0
     for q in whole:
         with open(q["xml"], encoding="utf-8", errors="replace") as f:
-            variants += f.read().count("<deployedseed>")
+            # A random question with no variant of its own is tried on ten: "every random variant was tried: 0" (T48, 2026-12-31).
+            variants += with_check_seeds(f.read()).count("<deployedseed>")
     return {"questions": len(whole), "variants": variants, "wrong": sum(1 for q in whole if results[q["path"]]["level"] >= 2)}
 
 

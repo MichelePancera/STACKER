@@ -3,7 +3,7 @@ Bringing questions in from a Moodle XML file, the routes (2026-12-28). The work 
 
     POST /api/banks/{bank}/bring-in/read    {xml}
         What the file holds: {"questions": [{number, name, kind, category, problem, here}]}; `here`: the question of the
-        bank it is, {path, same, what: [parts the file has otherwise]}, or null. Changes nothing.
+        bank it is, {path, same, what: [parts the file has otherwise], parts, others: how}, or null. Changes nothing.
         422, in words, for a file that can't be read.
     POST /api/banks/{bank}/bring-in/check   {xml, numbers}
         STACK's word on those questions: {"checked": [{number, tried, works, words}]}; `tried` is false
