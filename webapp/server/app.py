@@ -1530,10 +1530,11 @@ def create_app(
                      allowed: Allowed = Depends(guard("sitting.edit", "sitting"))):
         """Add to bank's check of this edit, made while the person is still reading it: nothing is written; Add to bank then uses it."""
         try:
-            check = _check_to_add(edited_xml(_edited(request, sitting_id, body)))
+            xml = edited_xml(_edited(request, sitting_id, body))
+            check = _check_to_add(xml)
         except ValueError as exc:
             raise HTTPException(422, f"Can't build this edit: {exc}") from exc
-        return {**{k: check[k] for k in ("passed", "unreachable", "messages", "failing_tests")}, "tests": passing(check.get("tried"))}
+        return {**{k: check[k] for k in ("passed", "unreachable", "messages", "failing_tests")}, "tests": passing(check.get("tried"), xml)}
 
     @app.post("/api/sittings/{sitting_id}/edits/save")
     def save(sitting_id: str, body: SaveBody, request: Request,
@@ -1617,6 +1618,12 @@ def create_app(
             options, from_record = save_targets(record, path, editor["base_xml"])
         except SaveError as exc:
             raise HTTPException(422, str(exc)) from exc
+        if (built is None and len(options) == 1 and options[0].branch_name
+                and not based_on_current(editor["base_xml"], options[0].current_xml)):
+            # Nothing typed, and the draft moved on (its author's second look, another window): the choice "replace the version
+            # there with mine" was offered and then refused (tester T42, 2026-12-31). The page puts the draft as it is now on show.
+            raise HTTPException(409, {"message": "This question's draft holds a different version from the one open here, so nothing was "
+                                                 "added. The draft as it is now is on this page: look at it, then press Add to bank again.", "moved": True})
         target = _save_target(options, editor["base_xml"], body.choice, new_file=bool(record.get("new_question")))
         # No Add to bank behind the back of a conversation on this draft (issue #63).
         refused = hand_edit_refused(request.app.state.host.list(allowed.workspace.id), target.branch_name,

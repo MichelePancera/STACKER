@@ -289,6 +289,32 @@ def test_on_the_standin_a_hand_edit_is_saved_as_a_draft_then_added_to_the_bank(s
     assert os.path.isdir(standin.origin)
 
 
+def test_a_draft_that_moved_on_under_an_untouched_editor_is_shown_again_not_refused_twice(standin):
+    # T42, 2026-12-31: opened a moment before its author's second look was saved; Add to bank offered "Replace the version there
+    # with mine", though nothing was typed, and then refused that too.
+    client = standin.client
+    path = _expand_path(client)
+    sitting_id, seq = _open(client, path)
+    first = client.post(f"/api/sittings/{sitting_id}/edits/save",
+                        json={"seq": seq, "sections": _text_edit(client, sitting_id, seq, "Expand", "Multiply out")}).json()
+    other, other_seq = _open(client, path)
+    moved_on = client.post(f"/api/sittings/{other}/edits/save",
+                           json={"seq": other_seq, "sections": _text_edit(client, other, other_seq, "Multiply out", "Open the brackets of")})
+    assert moved_on.status_code == 200, moved_on.text
+
+    untouched = client.get(f"/api/sittings/{sitting_id}/records/{first['seq']}/fields").json()["sections"]
+    refused = client.post(f"/api/sittings/{sitting_id}/edits/add", json={"seq": first["seq"], "sections": untouched})
+    assert refused.status_code == 409 and refused.json()["detail"]["moved"] is True and "options" not in refused.json()["detail"]
+    assert "Open the brackets" not in _git(["show", f"main:questions/{path}"], standin.origin)
+
+    # What the page does then: opens the draft as it is now, and the same button adds it.
+    now_seq = client.post(f"/api/sittings/{sitting_id}/preview", json={"bank_name": "Stand-in bank", "relative_path": path}).json()["seq"]
+    now = client.get(f"/api/sittings/{sitting_id}/records/{now_seq}/fields").json()["sections"]
+    added = client.post(f"/api/sittings/{sitting_id}/edits/add", json={"seq": now_seq, "sections": now})
+    assert added.status_code == 200, added.text
+    assert "Open the brackets" in _git(["show", f"main:questions/{path}"], standin.origin)
+
+
 def test_on_the_standin_add_to_bank_on_a_draft_pushes_the_edit_and_its_mark_once(standin, monkeypatch):
     # Michele's Add to bank of 2026-11-29 took 41 s, most of it round trips to GitHub: on a draft
     # that has its PR, the edit and the review mark go up with the merge, in its one push (no push
@@ -418,7 +444,7 @@ def test_add_with_no_edit_never_merges_a_draft_stack_did_not_check(standin, monk
     sections = client.get(f"/api/sittings/{sitting_id}/records/{seq_main}/fields").json()["sections"]
     refused = client.post(f"/api/sittings/{sitting_id}/edits/add", json={
         "seq": seq_main, "sections": sections, "choice": {"branch_name": saved["branch_name"], "replace": True}})
-    assert refused.status_code == 422 and "different version" in refused.json()["detail"]
+    assert refused.status_code == 409 and refused.json()["detail"]["moved"] and "different version" in refused.json()["detail"]["message"]
     assert "BROKEN" not in _git(["show", f"main:questions/{path}"], standin.origin)
 
 

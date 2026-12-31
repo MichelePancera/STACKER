@@ -257,7 +257,8 @@ export function AddToBank({ target, titles = [], closes = [], others = [], readi
         <Dialog title="Add this to your bank?" onClose={() => setAsking(false)} alert
           foot={<>
             <Button kind="quiet" onClick={() => setAsking(false)}>Cancel</Button>
-            <Button kind="primary" onClick={() => add()}>{name}</Button>
+            {/* Not the page's button's name again: two "Add to bank" were on screen at once (T57, 2026-12-31). */}
+            <Button kind="primary" onClick={() => add()}>Yes, add it</Button>
           </>}>
           <div className="stack">
             {titles.length ? <ul>{titles.map((t) => <li key={t}><b>{t}</b></li>)}</ul> : null}

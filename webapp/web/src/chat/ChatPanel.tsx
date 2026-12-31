@@ -34,6 +34,7 @@ import { NextSteps } from "../components/NextSteps";
 import { MoodleDownload } from "../moodle/MoodleDownload";
 import { hrefFor, pageAt } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
+import { useAddedSince } from "../work/adding";
 import { useSharingAfterAdd } from "../work/sharing";
 import { OnGitHub } from "../work/parts";
 import { readDrafts } from "../work/workData";
@@ -215,6 +216,8 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
   const review = state?.conversation.phase === "review" ? state.conversation.review : null;
   const trouble = sitting?.trouble ?? null;
   const nothingYet = !rows.length && !live && !trouble;
+  // Added from its page after (or while) the answer above was written, which still calls it a draft.
+  const addedSince = useAddedSince(rows.filter((r) => r.kind === "you").length);
   // The conversation's last row, when it is a question's ending and nothing runs after it: its next steps.
   const lastRow = rows[rows.length - 1];
   const ending = dock?.endings && !isLive(state) && lastRow?.kind === "ended" && lastRow.question ? lastRow.key : null;
@@ -258,6 +261,8 @@ export function Panel({ sitting, rows, who, reply, bank, dock, inputId = "compos
                 <div className="msg__main"><LiveThinking who={thinker} text={live?.text ?? ""} said={liveInBuild} seconds={thinkingSeconds}
                   activity={state?.activity ?? ""} /></div></div>
             ) : null}
+            {addedSince ? <p className="status-line" role="status"><Icon name="check" />
+              <span>You added {addedSince === "it" ? "the question" : <b>{addedSince}</b>} to your bank: it's no longer a draft.</span></p> : null}
             {trouble ? <p className="status-line status-line--bad" role="status"><Icon name="alert" /><span>{trouble}</span></p> : null}
             {dock?.problem ? <p className="status-line status-line--bad" role="alert"><Icon name="alert" /><span>{dock.problem}</span></p> : null}
           </div>

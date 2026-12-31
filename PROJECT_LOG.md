@@ -164,6 +164,15 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   and the next save would have written it away. Two red tests on GitHub's computers, never here. Forgotten at each save now. Considered: running those tests again; they were right.
 - **The Mac's STACK failed its first whole trial**, 1 answer of 69: its PHP lacked `intl`, which STACK asks at every question for the language. Our rehearsal here had used a PHP that has it. Added to the build, and
   the trial prints what STACK wrote for itself, not only "An Error occured". Considered: our own two small functions in its place (30 MB less on disk); a later STACK may ask for more of it, and the answers must be the same.
+- **Round 64, and an Add to bank refused for nothing** (T42). The editor opened on a question in the second its author's second look was being saved, held the version of a moment before, and took the news for the
+  version it had. Add to bank then offered "replace the version there with mine", though nobody had typed, and refused that too. What the author wrote while the page was opening counts as new now; and a draft
+  that moved on under an untouched editor, for whatever reason, is put on the page as it is, to look at and add. Considered: adding the newer version by itself; the person would have put in words never seen.
+- **Also from round 64.** The chat went on calling a question a draft after it had been added: a line under its answer says it is in the bank. "Its test passes" stood over "Question tests (0)": STACK's check makes
+  one up for a question with none, and it isn't counted now. "By a person" in the list read as who wrote it (T29): **No AI review**. A new name no longer takes the tick away: the mark is of the question without
+  its name (marks made before today are made again). A copy shows the tags that came with it. Considered: leaving the tags out of a copy; Moodle keeps them, and most are right.
+- **The first screen was empty for its first seconds**, and that is the page four testers in eight judged and left: the box waited for the bank to be read. It is there at once, with the roads to a question under it.
+  An empty bank has the box too. Considered: a new home page with cards; the one there is was good, nobody had seen it. The dialog's button says "Yes, add it": two "Add to bank" were on screen (T57).
+- **The newest macOS too**: 69 of 69 on macOS 26. Speed: 22.6 s and 27.8 s against a limit of 25.8. Starting Maxima takes 30 ms and is not what costs; it now tidies its memory after 200 MB, not 50.
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

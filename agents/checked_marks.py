@@ -5,8 +5,8 @@ Michele, 2026-12-31: "a 'checked with STACK', a green tick that little by little
 Until then a check was known only on the page that ran it. Every check now leaves its mark here: an analysis, Add to bank,
 a build, and the checks the app runs by itself while nobody uses it (agents/idle_checks.py).
 
-A MARK IS OF ONE EXACT QUESTION, by the fingerprint its review has (agents/question_review.py): change anything a student
-sees, or a test, and the mark is gone by itself. The same question in two banks has one mark.
+A MARK IS OF ONE EXACT QUESTION, by the fingerprint its review has (agents/question_review.py) with its name left out: change
+anything a student sees, or a test, and the mark is gone by itself; rename it or tag it, and it stays (T38, 2026-12-31). The same question in two banks has one mark.
 
 WHAT IT SAYS. "some": STACK took it on a few of its variants; "all": on all of them, with the usual answers tried;
 "found": something is wrong, and what. It says the question works in STACK, never that it is a good question.
@@ -32,6 +32,7 @@ from agents.question_review import fingerprint
 FILE_ENV = "CHECKED_MARKS_FILE"   # another place for it; "off": none
 FOUND, SOME, ALL = "found", "some", "all"
 _QTEST = re.compile(r"\s*<qtest>.*?</qtest>", re.S)
+_NAME = re.compile(r"<name>\s*<text>.*?</text>\s*</name>", re.S)   # the question's; an input's has no <text>
 _lock = threading.Lock()
 
 
@@ -50,7 +51,7 @@ def _open(path: str) -> sqlite3.Connection:
 
 def key(xml: str) -> Optional[str]:
     """The exact question's fingerprint, as a bank stores it; None when it can't be read."""
-    return fingerprint(make_import_safe(xml))
+    return fingerprint(_NAME.sub("<name><text/></name>", make_import_safe(xml)))
 
 
 def variants_in(xml: str) -> int:
@@ -73,7 +74,7 @@ def keep(xml: str, wrong: Iterable[str] = (), tried: int = 0, deep: bool = True)
         return
     variants = variants_in(xml)
     tried = min(tried or variants, variants)
-    core, wrong = fingerprint(_QTEST.sub("", make_import_safe(xml))), [str(w)[:400] for w in wrong][:5]
+    core, wrong = key(_QTEST.sub("", xml)), [str(w)[:400] for w in wrong][:5]
     try:
         with _lock:
             db = _open(path)

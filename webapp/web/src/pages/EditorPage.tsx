@@ -129,13 +129,22 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
   const layout = banks?.find((b) => b.name === bank)?.layout;
   const end: RoadEnd = layout === "gitsync" ? "moodle" : "";
 
+  // Its author's second look put details right while it was open here: read again (below), unless something is typed in it.
+  const secondLook = useSecondLook(bank, path);
+  const secondLookNow = useRef(secondLook.written);
+  useEffect(() => { secondLookNow.current = secondLook.written; });
+  const readAt = useRef(0);   // how far it had written when the versions were asked for: what it wrote while they came counts as new
+
   // --- Which version is edited: the one asked for (?v=), else the open draft, else the current one.
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [versionsError, setVersionsError] = useState<ApiError | null>(null);
-  const readVersions = useCallback(() => blank ? Promise.resolve(setVersions([])).then(() => [] as Version[]) : api.versions(bank, path).then(
-    (r) => { setVersions(r.versions); setVersionsError(null); return r.versions; },
-    (e) => { setVersionsError(e); return null; },
-  ), [bank, path, blank]);
+  const readVersions = useCallback(() => {
+    readAt.current = secondLookNow.current;
+    return blank ? Promise.resolve(setVersions([])).then(() => [] as Version[]) : api.versions(bank, path).then(
+      (r) => { setVersions(r.versions); setVersionsError(null); return r.versions; },
+      (e) => { setVersionsError(e); return null; },
+    );
+  }, [bank, path, blank]);
   useEffect(() => { readVersions(); }, [readVersions]);
   const asked = Number(search.get("v"));
   const opened = blank ? BLANK_VERSION : versions ? versions.find((v) => v.number === asked) ?? versions[0] ?? null : null;
@@ -252,17 +261,15 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, sitting.id, bank, path, load, search]);
 
-  // Its author's second look put details right while it was open here: read again, unless something is typed in it (a save then asks).
-  const secondLook = useSecondLook(bank, path);
+  // The second look's own version is read again, unless something is typed in this one (a save then asks). One that arrived while
+  // the page was opening was taken for the one on it, and Add to bank was then refused (T42, 2026-12-31).
   const shownAt = useRef({ path: "", written: 0 });
   const typing = boxes.some(isChanged);
-  const secondLookNow = useRef(0);
-  useEffect(() => { secondLookNow.current = secondLook.written; });
   useEffect(() => {
     if (blank || !record) return;
     const before = shownAt.current;
-    if (before.path !== path) { shownAt.current = { path, written: secondLook.written }; return; }
-    if (secondLook.written <= before.written || typing) return;
+    if (before.path !== path) shownAt.current = { path, written: readAt.current };
+    if (secondLook.written <= shownAt.current.written || typing) return;
     shownAt.current = { path, written: secondLook.written };
     started.current = "";
     readVersions();
@@ -461,8 +468,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
     setFailure({ what: "add it to your bank", error: e });
     // The merge failed after the draft was saved: reopen the draft from the bank, so the
     // next save goes to it (this page's record points at a branch folder the merge removed).
-    const data = e.data as { committed?: boolean } | undefined;
-    if (data && typeof data.committed === "boolean") {
+    // Or the draft moved on while it was open here, untouched: the draft as it is now is put on the page.
+    const data = e.data as { committed?: boolean; moved?: boolean } | undefined;
+    if (data && (data.moved || typeof data.committed === "boolean")) {
       const sent = sentForAdd.current;
       (async () => {
         forgetBankListing(bank);
@@ -839,6 +847,9 @@ export function EditorPage({ blank = false }: { blank?: boolean }) {
             </div>
           )}
           {copying ? nameAndPlace : null}
+          {/* An "exam" tag went along unseen, and the copy would have gone out with the exam (T38, T26, 2026-12-31). */}
+          {copying && !allFields && settings.tags.length
+            ? detail("TAGS", "Tags", settings.tags.join(", "), "Copied with the question: take out any this one shouldn't have.") : null}
           {(!blank || copying) && !allFields ? <WordsForm boxes={boxes} prts={prts} settings={settings} edit={settingsNow} dispatch={dispatch} name={nameAndPlace ? undefined : settings.name} />
             : short ? <ShortForm value={shortForm} onChange={setShortForm} onMade={onMade}
             onTextLeft={(text) => { if (!named.current && !search.get("draft")) place({ name: nameFrom(text) }); }} /> : <div className="ed-sections">

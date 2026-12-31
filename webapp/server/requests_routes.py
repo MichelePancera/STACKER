@@ -424,7 +424,7 @@ def requests_routes(guard: Callable, browser_for: Callable, new_question_path: C
         checks = question_bank.at_once(check_question, texts)
         return {"checked": len(checks), "unreachable": any(c["unreachable"] for c in checks),
                 "failing": sum(1 for c in checks if not c["passed"] or c.get("failing_tests")),
-                "tests": [sum(one) for one in zip([0, 0], *(passing(c.get("tried")) for c in checks))]}
+                "tests": [sum(one) for one in zip([0, 0], *(passing(c.get("tried"), xml) for c, xml in zip(checks, texts)))]}
 
     @router.post("/api/banks/{bank_name}/drafts/merge")
     def merge_draft(bank_name: str, body: DraftMergeBody, request: Request,

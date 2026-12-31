@@ -30,6 +30,8 @@ def test_the_page_can_say_how_many_of_its_tests_pass():
                          "10": {"outcomes": {"1": _case(1, 1, True), "10": _case(0, 1, False)}}}}
     assert passing(read(_XML, reply)) == [1, 2], "one that fails on a variant doesn't pass"
     assert passing(read(_XML, None)) == passing(None) == [0, 0]
+    # One STACK made up for a question with none: "its test passes" stood over "Question tests (0)" (T26, 2026-12-31).
+    assert passing(read("<question/>", reply), "<question/>") == [0, 0]
 
 
 def test_an_answer_stack_refused_is_said_and_no_test_is_an_empty_table():

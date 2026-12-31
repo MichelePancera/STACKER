@@ -67,6 +67,16 @@ function useOverview(bank: string) {
   return { data, error: error?.bank === bank ? error.detail : null, retry: () => setRound((r) => r + 1), replace };
 }
 
+/* The box's place, while whether there is an AI, and what is in the bank, aren't known yet. */
+function Opening() {
+  return (
+    <section className="ask-box card" aria-busy="true" aria-label="What would you like to do?">
+      <h2 className="t-h2">What would you like to do?</h2>
+      <p className="row-s small muted" role="status"><span className="spinner" aria-hidden="true" />Reading your bank. You can start already:</p>
+    </section>
+  );
+}
+
 export function OverviewPage() {
   const bank = useParams().bank ?? "";
   const { listing, error: listError, loading, retry: retryList } = useBankQuestions(bank);
@@ -134,7 +144,10 @@ export function OverviewPage() {
       ) : null}
 
       <KnowsStack />
-      {!questions.length ? null : aiReady ? <><AskBox bank={bank} /><WaysToStart bank={bank} /></> : keyless ? <CheckBox bank={bank} questions={questions} /> : null}
+      {/* There from the first moment: while the bank was read the page was four folds and nothing to do, and that is the page four
+          testers in eight judged, and left within ten seconds (round 64, 2026-12-31). An empty bank has its roads in the head. */}
+      {aiReady ? <AskBox bank={bank} /> : keyless && questions.length ? <CheckBox bank={bank} questions={questions} /> : listing || listError ? null : <Opening />}
+      {empty || (keyless && listing) || listError ? null : <WaysToStart bank={bank} />}
 
       <div className="card ov-folds">
         <About bank={bank} overview={overview} />

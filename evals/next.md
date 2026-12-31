@@ -19,6 +19,9 @@ the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app d
 
 ## Still stops people (rounds 42 to 53, 2026-12-31)
 
+- **Round 64** (8 visits, 4 cents: 6 done, 2 partly; would use it: 1 yes, 7 maybe; next question in STACKER, not Moodle: all 8). Asked for now: to see on the first page where one's 400
+  Moodle questions would come in (T58); a list of one's own student answers tried on every variant at once (T32); a plot whose range can
+  hide the answer counted among the ideas (T32); several choices at once when writing multiple choice (T57).
 - **Rounds 62 and 63** (16 visits: 12 done, 4 partly; would use it: 6 yes, 10 maybe). Asked for now: taking one change of a proposal and not another (T29); a sight of a whole bank's health, for 400 old
   questions (T58: it is Analyze, which they never opened); the exported file beside the original (T28); "what goes to the AI, and where is my work kept" in one plain place (T57, T58);
   the Assistants page, too much at once (T57, T58); a question that had no deployed variants gets six from Improve, said in half a line (T29).

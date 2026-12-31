@@ -237,7 +237,7 @@ def confirm_add_private(page: Page) -> bool:
     dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
     expect(dialog.get_by_role("radio", name=re.compile("^Private question"))).to_be_checked()
     expect(dialog.get_by_role("radio", name=re.compile("^Community question"))).not_to_be_checked()
-    dialog.get_by_role("button", name="Add to bank").click()
+    dialog.get_by_role("button", name="Yes, add it").click()
     return True
 
 
@@ -3907,7 +3907,7 @@ def main() -> int:
                 dialog = page.get_by_role("alertdialog", name="Add this to your bank?")
                 expect(dialog).to_contain_text("If STACK's check doesn't pass, nothing changes")
                 expect(dialog).to_contain_text("It closes issue #")
-                dialog.get_by_role("button", name="Add to bank").click()
+                dialog.get_by_role("button", name="Yes, add it").click()
                 bar = page.locator("main#main .next-bar")
                 expect(bar).to_contain_text("“Diagonalise a symmetric 3x3 matrix” is now in your bank.", timeout=30_000)
                 expect(bar.get_by_role("button", name="Download for Moodle")).to_be_visible()

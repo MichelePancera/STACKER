@@ -9,6 +9,7 @@
  *   Reviewed by the AI, Put in the bank by a person
  *                          the version in the bank is the one approved, and by whom (when, on hover): "Reviewed" alone
  *                          left a careful person wondering who had looked at what they had just added (2026-12-29)
+ *                          In the list a person's says "No AI review": "By a person" there read as who wrote it (T29, 2026-12-31).
  *   Changed since review   approved once, changed since
  *   Never reviewed         no approval kept (every question from before 2026-11-11)
  */
@@ -27,9 +28,12 @@ function whoReviewed(review: QuestionReview): string {
 /* `short`: in a list, where the whole words covered the date beside them (T28, 2026-12-31). */
 export function ReviewBadge({ review, short }: { review?: QuestionReview; short?: boolean }) {
   if (!review) return null;
+  if (review.state === "reviewed" && short && !review.by.includes("planner")) {
+    return <span className="muted small" title={`${verb(review)}${whose(review) ? ` by ${whoReviewed(review)}` : ""}. The AI didn't review this version.`}>No AI review</span>;
+  }
   if (review.state === "reviewed") {
     return (
-      <span className="badge badge--success" title={short && whose(review) ? `${verb(review)} by ${whoReviewed(review)}.` : `This version was reviewed: ${whoReviewed(review)}.`}>{whose(review) ? short ? (review.by.includes("planner") ? "AI reviewed" : "By a person") : `${verb(review)} by ${whose(review)}` : "Reviewed"}</span>
+      <span className="badge badge--success" title={short && whose(review) ? `${verb(review)} by ${whoReviewed(review)}.` : `This version was reviewed: ${whoReviewed(review)}.`}>{whose(review) ? short ? "AI reviewed" : `${verb(review)} by ${whose(review)}` : "Reviewed"}</span>
     );
   }
   if (review.state === "changed") {

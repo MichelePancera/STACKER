@@ -26,8 +26,13 @@ def _natural(name: str) -> list:
     return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", str(name))]
 
 
-def passing(tried: dict) -> list:
-    """[how many of the question's tests end as expected on every variant tried, how many there are], from tests_tried()."""
+def passing(tried: dict, xml: str = "<qtest>") -> list:
+    """
+    [how many of the question's own tests end as expected on every variant tried, how many there are], from tests_tried(). For a
+    question (`xml`) with none STACK's check makes one up, and "its test passes" was said over "Question tests (0)" (T26, 2026-12-31).
+    """
+    if "<qtest" not in xml:
+        return [0, 0]
     tests = (tried or {}).get("tests") or []
     return [sum(all(one["as_expected"] for one in test["on"]) for test in tests), len(tests)]
 

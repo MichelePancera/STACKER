@@ -3,11 +3,11 @@ import pytest
 
 from agents import bank_analysis, checked_marks, idle_checks
 
-ONE = "<question type=\"stack\"><name><text>%s</text></name><questionvariables><text>a: rand(5);</text></questionvariables>%s%s</question>"
+ONE = "<question type=\"stack\"><name><text>%s</text></name><questionvariables><text>a: rand(5);%s</text></questionvariables>%s%s</question>"
 
 
-def _question(name="q", seeds=4, tests=""):
-    return ONE % (name, tests, "".join(f"<deployedseed>{s}</deployedseed>" for s in range(1, seeds + 1)))
+def _question(name="q", seeds=4, tests="", asks=""):
+    return ONE % (name, asks, tests, "".join(f"<deployedseed>{s}</deployedseed>" for s in range(1, seeds + 1)))
 
 
 @pytest.fixture(autouse=True)
@@ -32,7 +32,8 @@ def test_two_variants_are_some_and_all_of_them_all_and_nothing_takes_that_back()
 
 def test_a_change_takes_the_tick_away_and_its_tags_dont():
     checked_marks.keep(_question())
-    assert _state(_question("another name")) is None
+    assert _state(_question(seeds=5)) is None and _state(_question().replace("rand(5)", "rand(6)")) is None
+    assert _state(_question("another name")) == "all", "renamed, it is the same question (T38, 2026-12-31)"
     assert _state(_question().replace("</question>", "<tags><tag><text>new</text></tag></tags></question>")) == "all"
 
 
@@ -72,7 +73,7 @@ def test_a_broken_file_is_no_trouble(tmp_path):
 @pytest.fixture
 def idle(monkeypatch):
     clock, asked = {"t": 0.0}, []
-    files = {"Mine": {"old": _question("old"), "new": _question("new"), "one": _question("one", seeds=2)}}
+    files = {"Mine": {"old": _question(asks="old"), "new": _question(asks="new"), "one": _question(asks="one", seeds=2)}}
 
     def check(path, file, plan, client, root, variants):
         asked.append((path, variants))
@@ -93,7 +94,7 @@ def test_nobody_there_the_newest_first_on_two_variants_then_the_others_on_all(id
     assert idle.work() == 5
     assert idle.asked == [("new", 2), ("one", 2), ("old", 2), ("new", 0), ("old", 0)]
     assert idle.work() == 0                             # all done: STACK isn't asked again
-    idle.files["Mine"]["old"] = _question("old, changed")
+    idle.files["Mine"]["old"] = _question(asks="old, changed")
     assert idle.work() == 2
 
 

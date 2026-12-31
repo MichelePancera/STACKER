@@ -395,7 +395,7 @@ function ByQuestion({ findings, acts }: { findings: AnalysisFinding[]; acts: Act
           <div className="card card--pad stack-s" key={q.path}>
             <div className="spread">
               <h3 className="t-h3">{q.name}{q.where ? <span className="small muted"> · {q.where}</span> : null}</h3>
-              <Button kind="quiet" size="sm" expanded={opened} onClick={() => acts.setOpen(q.path)}>{opened ? "Close" : "Look at it"}</Button>
+              <Button kind="quiet" size="sm" expanded={opened} label={`${opened ? "Close" : "Look at"} ${q.name}`} onClick={() => acts.setOpen(q.path)}>{opened ? "Close" : "Look at it"}</Button>
             </div>
             {opened ? <Look q={q} acts={acts} /> : null}
             {said.map(({ f, q: one }) => <Row key={f.id} finding={f} q={one} acts={acts} />)}

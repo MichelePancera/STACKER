@@ -21,7 +21,7 @@ You write the question yourself, in a short form or in one laid out like Moodle'
 
 ## Start from a question you have
 
-On a question's page, **⋯** › **Make a copy** opens a new question that starts as that one. Give it its name, change its words or any of its fields, and save it. The one you copied stays as it is.
+On a question's page, **⋯** › **Make a copy** opens a new question that starts as that one. Give it its name, take out any tag it shouldn't have (they come along), change its words or any of its fields, and save it. The one you copied stays as it is.
 
 ## When the short form isn't enough
 
