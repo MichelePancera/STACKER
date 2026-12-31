@@ -62,9 +62,6 @@ jobs:
       - name: Nothing of it left running
         if: always()
         run: if pgrep -fl STACKER/stack; then exit 1; fi
-      - name: Where the time goes
-        if: always()
-        run: bash stack-local/mac/how_fast.sh "$RUNNER_TEMP/trial/stack-mac.tar.gz" "$RUNNER_TEMP/trial/stacklibrary"
       - if: always()
         uses: actions/upload-artifact@v5
         with:

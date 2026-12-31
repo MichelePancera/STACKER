@@ -8,7 +8,8 @@ Check a built server folder the way the desktop shell will use it
    reads its ready line, opens the app, and asks for the page, a script,
    MathJax and /api/me, then makes the server itself start git (look inside
    a folder) and gh (who is signed in); --with-stack also previews the tests' sample question
-   through the STACK server (IDEMS's by default: a network call, no AI).
+   through the STACK server (IDEMS's by default: a network call, no AI), and
+   goes a lecturer's first road (check_road).
 2. Runs the app's own git and gh (--version).
 3. Makes a throwaway git repository, installs the hook the app installs, and
    commits with ONLY the app's git on PATH, as on a computer without Git for
@@ -72,6 +73,57 @@ def check_banks(window, base):
     if elsewhere:
         fail(f"banks read from somewhere else: {elsewhere}")
     ok(f"the open bank and {len(community)} community banks copied from GitHub in {time.monotonic() - started:.0f} s")
+
+
+def check_road(window, base):
+    """
+    What a lecturer does on the first day, with no AI and no GitHub (2026-12-31): a bank on this computer, a question written
+    in the short form, saved as a draft, checked by STACK, added, and downloaded for Moodle. With a file of STACK at hand
+    (LOCAL_STACK_FILE), STACK is put on this computer first, by the app, and the road goes through that one.
+    """
+    def ask(what, path, body=None, wanted=(200, 201), wait=180):
+        answer = window.post(base + path, json=body if body is not None else {}, headers={"Origin": base}, timeout=wait)
+        if answer.status_code not in wanted:
+            fail(f"{what}: {answer.status_code} {answer.text[:500]}")
+        return answer
+
+    from agents import local_stack
+    here = bool(os.environ.get(local_stack.FILE_ENV))
+    if here:
+        started = time.monotonic()
+        job = ask("STACK on this computer", "/api/settings/stack/here", wanted=(200, 201, 202)).json()["job"]
+        while (state := window.get(f"{base}/api/settings/jobs/{job}", timeout=30).json()).get("state") == "running":
+            if time.monotonic() - started > 600:
+                fail(f"STACK on this computer: still going after 10 minutes: {state}")
+            time.sleep(1)
+        if state.get("state") != "done" or not local_stack.answers():
+            fail(f"STACK on this computer: {state}")
+        ok(f"the app put STACK on this computer in {time.monotonic() - started:.0f} s, and it answers")
+    bank = "First day"
+    ask("a bank on this computer", "/api/settings/banks/here", {"name": bank})
+    made = ask("the short form", "/api/forms/short", {"text": "Work out {a} + {b}", "boxes": [
+        {"kind": "expression", "answer": "{a}+{b}"}]}).json()
+    sitting = ask("a page to edit on", "/api/sittings").json()["id"]
+    blank = ask("a blank question", f"/api/sittings/{sitting}/blank", {"bank_name": bank, "category": "", "name": "Add two numbers"}).json()
+    sections = [*made["sections"], {"label": "DEPLOYED", "body": " ".join(made["seeds"])}]
+    saved = ask("Save draft", f"/api/sittings/{sitting}/edits/save", {"seq": blank["seq"], "sections": sections}).json()
+    if not saved.get("saved"):
+        fail(f"Save draft: {saved}")
+    ok("a question written in the short form is a draft, in a bank on this computer")
+    started = time.monotonic()
+    added = ask("Add to bank", f"/api/sittings/{sitting}/edits/add", {"seq": saved["seq"], "sections": sections}).json()
+    ok(f"STACK checked it and it is in the bank, in {time.monotonic() - started:.1f} s ({', '.join(sorted(added))})")
+    file = ask("Download for Moodle", f"/api/banks/{bank}/moodle-export", {"category": ""})
+    if file.headers.get("x-question-count") != "1" or "Work out" not in file.text or "<deployedseed>" not in file.text:
+        fail(f"Download for Moodle: {file.headers.get('x-question-count')} question(s), {file.text[:300]}")
+    if make_import_safe(file.text) != file.text:
+        fail("Download for Moodle: the file is not import-safe")
+    ok("Download for Moodle: a file with the question, import-safe")
+    if here:
+        gone = window.delete(base + "/api/settings/stack/here", headers={"Origin": base}, timeout=120)
+        if gone.status_code != 200 or local_stack.answers():
+            fail(f"STACK taken away again: {gone.status_code} {gone.text[:200]}")
+        ok("and STACK is taken away again when asked")
 
 
 def check_server(exe, data, with_stack, with_banks=False):
@@ -154,6 +206,7 @@ def check_server(exe, data, with_stack, with_banks=False):
             if rendered.status_code != 200 or not rendered.json().get("questionrender"):
                 fail(f"preview render: {rendered.status_code} {rendered.text[:200]}")
             ok("a question previewed through STACK")
+            check_road(window, base)
         stopped = time.monotonic()
         process.stdin.close()
         process.wait(timeout=30)

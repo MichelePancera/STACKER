@@ -42,6 +42,15 @@ jobs:
         run: python -m pip install -r requirements.txt -r packaging/requirements.txt
       - name: Build the app and its .dmg
         run: python packaging/build_app.py
+      # The last one made and tried by stack-on-mac.yml: the app puts it there itself, and the first day's road goes through it.
+      - name: STACK for this Mac
+        if: matrix.chip == 'Apple-silicon'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=stack-mac&per_page=1" -q '.artifacts[0].workflow_run.id')
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n stack-mac -D "$RUNNER_TEMP/stack-mac"
+          echo "LOCAL_STACK_FILE=$RUNNER_TEMP/stack-mac/stack-mac.tar.gz" >> "$GITHUB_ENV"
       - name: Check the app as a person gets it, out of the .dmg
         run: |
           set -euo pipefail
