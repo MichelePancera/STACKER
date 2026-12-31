@@ -505,11 +505,12 @@ class Following:
     """
     Somebody watching a question's test runs (contextvar `following`): `tried(done, of)` after each variant's answer, and
     `stopped()`, asked before each: true, the others aren't sent and `cut` says so. Thirty variants on a shared server take
-    two minutes, in which a page said nothing and Stop waited (Michele, 2026-12-31).
+    two minutes, in which a page said nothing and Stop waited (Michele, 2026-12-31). `lost`: what was said when the server
+    didn't answer: what a check says after that isn't about the question.
     """
 
     def __init__(self, tried=lambda done, of: None, stopped=lambda: False):
-        self.tried, self.stopped, self.cut = tried, stopped, False
+        self.tried, self.stopped, self.cut, self.lost = tried, stopped, False, ""
 
 
 following: contextvars.ContextVar = contextvars.ContextVar("following", default=None)
@@ -762,18 +763,20 @@ class StackApiClient:
         """
         xml = with_check_stamp(xml)
         groups = _seed_groups(xml)
-        if len(groups) == 1:
-            return self._post("test", {"questionDefinition": xml}, timeout=TEST_TIMEOUT_SECONDS)
         watcher, answered = following.get(), itertools.count(1)   # read here: the pool's threads have a context of their own
 
         def ask(seeds):
             if watcher and watcher.stopped():
                 watcher.cut = True
                 return None, "Stopped before every variant was tried."
-            answer = self._post("test", {"questionDefinition": _xml_with_seeds(xml, seeds)}, timeout=TEST_TIMEOUT_SECONDS)
+            answer = self._post("test", {"questionDefinition": _xml_with_seeds(xml, seeds) if len(groups) > 1 else xml}, timeout=TEST_TIMEOUT_SECONDS)
+            if watcher and "Could not reach" in (answer[1] or ""):
+                watcher.lost = watcher.lost or answer[1]
             if watcher:
                 watcher.tried(next(answered), len(groups))
             return answer
+        if len(groups) == 1:
+            return ask(groups[0])
         with ThreadPoolExecutor(max_workers=TEST_CALLS_AT_ONCE) as pool:
             answers = list(pool.map(ask, groups))
         for _, error in answers:

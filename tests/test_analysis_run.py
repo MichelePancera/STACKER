@@ -309,3 +309,56 @@ def test_a_detail_is_said_without_tags_or_the_readers_mark():
 def test_the_same_gap_with_an_example_after_it_is_listed_once():
     assert runs._much_alike("Factorise a quadratic into two linear factors", "Factorise a quadratic. Write x^2+5x+6 as a product of two brackets.")
     assert not runs._much_alike("Find the slope of a tangent", "Integrate a polynomial. Find the slope too.")
+
+
+def _many_variants(bank, names=("q1", "q2", "q3"), n=30):
+    seeds = "".join(f"<deployedseed>{k}</deployedseed>" for k in range(1, n + 1))
+    for name in names:
+        path = bank / "b" / "questions" / "U1" / name / f"{name}.xml"
+        path.write_text(XML.replace("</question>", seeds + "</question>", 1), encoding="utf-8")
+
+
+def _passes(xml, client, root, say=None):
+    client.test(xml)
+    return SimpleNamespace(check_result=SimpleNamespace(passed=True, messages=[], connection_error=""), warnings=[], observation=SimpleNamespace(problems=[]))
+
+
+def test_on_a_shared_server_it_tries_ten_variants_and_the_person_may_ask_for_all(bank, monkeypatch):
+    """47 minutes for 28 questions on IDEMS's server (Michele, 2026-12-31)."""
+    _many_variants(bank)
+    calls = []
+    monkeypatch.setattr("agents.stack_api_client.StackApiClient._post", lambda self, *_, **__: (calls.append(1), ({"results": {}}, None))[1])
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _passes)
+    monkeypatch.setattr(runs, "_client", lambda: __import__("agents.stack_api_client", fromlist=["x"]).StackApiClient(base_url="https://stack.example.org"))
+    shown = _ended(runs.begin("Bank"))
+    assert len(calls) == 3 * (a.FIRST_LOOK + a.SHARED_VARIANTS)
+    assert shown["variants_left"] == 0 and shown["more"]["questions"] == 3
+    runs.go(shown["run"], every=True)
+    shown = _ended(shown["run"])
+    assert len(calls) == 3 * (a.FIRST_LOOK + a.SHARED_VARIANTS + 30) and shown["more"] is None
+    # Its time up, it ends by itself, and is done: nothing to carry on, only the offer.
+    monkeypatch.setattr(a, "SHARED_MINUTES", -1)
+    shown = _ended(runs.begin("Bank"))
+    assert shown["parts"][-1]["state"] == runs.DONE and shown["more"]["questions"] == 3
+    assert not runs.listing("Bank")[0]["unfinished"]
+
+
+def test_a_server_that_stops_answering_never_writes_over_what_was_found(bank, monkeypatch):
+    _many_variants(bank)
+    calls = []
+
+    def post(self, *_, **__):
+        calls.append(1)
+        return ({"results": {}}, None) if len(calls) <= 3 * a.FIRST_LOOK else (None, "Could not reach the STACK API at x: Connection aborted.")
+    monkeypatch.setattr("agents.stack_api_client.StackApiClient._post", post)
+    monkeypatch.setattr("agents.authoring_loop.check_with_engine", _passes)   # says "fine" though nothing was tried
+    monkeypatch.setattr(a, "default_workers", lambda *_: 2)
+    shown = _ended(runs.begin("Bank"))
+    assert shown["parts"][-1]["state"] == runs.FAILED and "stopped answering" in shown["parts"][-1]["said"]
+    assert shown["unchecked"] == 0 and shown["variants_left"] == 3, "the first look's results hold"
+
+
+def test_an_old_run_where_no_answer_was_written_over_a_result_reads_well_again(tmp_path):
+    rows = [{"path": "q", "level": 1.5, "first_look": True}, {"path": "q", "level": -1}, {"path": "p", "level": -1}]
+    (tmp_path / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    assert {p: r["level"] for p, r in a._results(str(tmp_path)).items()} == {"q": 1.5, "p": -1}

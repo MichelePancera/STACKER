@@ -439,9 +439,8 @@ def default_workers(base_url: str = "") -> int:
     if not base_url:
         from agents.stack_api_client import StackApiClient
         base_url = StackApiClient().base_url
-    from urllib.parse import urlparse
     chosen = pipeline_settings()["questions_at_once"]
-    if (urlparse(base_url).hostname or "") not in ("localhost", "127.0.0.1", "::1"):
+    if is_shared(base_url):
         return min(chosen or 2, 2)
     return chosen or max(2, min(16, (os.cpu_count() or 6) - 4))
 
@@ -532,8 +531,12 @@ def _append(path: str, row: dict) -> None:
 
 
 def _results(folder: str) -> dict:
-    """path -> its latest check record."""
-    return {r["path"]: r for r in _jsonl(os.path.join(folder, "results.jsonl"))}
+    """path -> its latest check record; "STACK didn't answer" never hides what an earlier check found (Michele's run, 2026-12-31)."""
+    found = {}
+    for r in _jsonl(os.path.join(folder, "results.jsonl")):
+        if r["level"] != -1 or r["path"] not in found:
+            found[r["path"]] = r
+    return found
 
 
 def _given_questions(given: list, run_dir: str) -> list:
@@ -666,19 +669,34 @@ FIRST_LOOK = 3
 now_checking: dict = {}   # run -> {a question on STACK at this moment: how much of it is done, 0 to 1}, for the page
 
 
-def left_to_try(info: dict, results: dict) -> list:
-    """The questions that passed a first look on a few variants, whose others were not tried yet."""
-    return [q for q in info["questions"] if results.get(q["path"], {}).get("first_look") and results[q["path"]]["level"] < 2]
+def left_to_try(info: dict, results: dict, every: bool = False) -> list:
+    """The questions that passed a first look on a few variants, whose others were not tried yet; `every`: also those tried on some more, not on all."""
+    def left(r: dict) -> bool:
+        return bool(r) and r["level"] < 2 and bool(r.get("first_look") or every and r.get("some_variants"))
+    return [q for q in info["questions"] if left(results.get(q["path"], {}))]
+
+
+# A STACK server that is shared answers about four requests at once however many are sent (measured on IDEMS's, 2026-12-31:
+# four took 12 s, eight 31 s). All 30 variants of 28 questions took 41 minutes there and found one thing, on the fifth variant.
+SHARED_VARIANTS = 10          # as many as a build's check tries
+SHARED_MINUTES = 5            # and no longer than this for the whole set; the person can ask for the rest
+LOST_IN_A_ROW = 2             # questions STACK didn't answer on, one after the other: it is the server
+
+
+def is_shared(base_url: str) -> bool:
+    from urllib.parse import urlparse
+    return (urlparse(base_url).hostname or "") not in ("", "localhost", "127.0.0.1", "::1")
 
 
 def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped=lambda: False,
-         first_look: int = 0) -> None:
+         first_look: int = 0, at_most: int = 0, every: bool = False) -> None:
     """
     Check every question of the run not checked yet, `workers` at once, until none is left: the background worker's
     job (`check` starts it), so the engine never waits for the chat. A record is written as each question ends.
     `stopped()`: asked before each question and each variant; true, no other is checked, and a question cut short is left
-    for the next time. `first_look`: on that many variants at most,
-    the shortest questions first; called again without it, the ones that passed are tried on all their variants.
+    for the next time. `first_look`: on that many variants at most, the shortest questions first; called again without it,
+    the ones that passed are tried on all their variants, or on `at_most`, the quickest first; `every`: those stopped at
+    `at_most` too. When STACK doesn't answer, what was known of a question stays, and after LOST_IN_A_ROW it says so and ends.
     """
     folder, info = _load(run, home)
     results_path = os.path.join(folder, "results.jsonl")
@@ -687,13 +705,16 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
     if first_look:
         todo.sort(key=lambda q: os.path.getsize(q["xml"]))
     else:
-        todo += left_to_try(info, done)
+        todo += sorted(left_to_try(info, done, every), key=lambda q: done[q["path"]].get("seconds") or 0)
+    lost = {"row": 0}
     lock, busy = threading.Lock(), now_checking.setdefault(run, {})
 
     def one(q):
-        if stopped():
+        if stopped() or lost["row"] >= LOST_IN_A_ROW:
             return
         most = info.get("max_seeds") or 0
+        if at_most and not first_look:
+            most = min(most or at_most, at_most)
         from agents.stack_api_client import Following, following
 
         def tried(done, of):
@@ -716,18 +737,30 @@ def work(run: str, client, workers: int = 0, home: Optional[str] = None, stopped
                 if cap_seeds(xml, first_look) != xml:
                     record["first_look"] = True
             elif q["path"] in done:
-                record["all_variants"] = True
+                with open(q["xml"], encoding="utf-8") as f:
+                    xml = f.read()
+                record["some_variants" if most and most != (info.get("max_seeds") or 0) and cap_seeds(xml, most) != xml else "all_variants"] = True
         finally:
             following.reset(token)
             with lock:
                 busy.pop(q["path"], None)
         if watcher.cut:
             return   # stopped half way: it isn't a result
+        from agents.stack_api_client import NO_ANSWER_IN_TIME
+        # A question that never ends its tests is the question's own fault, where nothing else was known of it.
+        unanswered = record["level"] == -1 or bool(watcher.lost) and (q["path"] in done or NO_ANSWER_IN_TIME not in watcher.lost)
         with lock:
+            lost["row"] = lost["row"] + 1 if unanswered else 0
+            if unanswered:
+                if q["path"] in done:
+                    return   # what the first look found holds
+                record.update(level=-1, failed=record["failed"] if record["level"] == -1 else [f"unchecked: {watcher.lost}"], warnings=[])
             _append(results_path, record)
 
     with ThreadPoolExecutor(max_workers=max(1, workers or default_workers(getattr(client, "base_url", "")))) as pool:
         list(pool.map(one, todo))
+    if lost["row"] >= LOST_IN_A_ROW and not first_look and not stopped():
+        raise AnalyzeError("STACK's server stopped answering. What was found so far holds; the other variants can be tried later.")
 
 
 def _worker_file(folder: str) -> str:

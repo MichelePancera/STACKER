@@ -9,7 +9,7 @@ import { Button, Icon } from "../components/ui";
 
 export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export const PART_WORDS: Record<AnalysisPart["id"], string> = {
-  check: "Checked on STACK", variants: "Every random variant tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Each topic reviewed", missing: "What is missing", teaching: "Studied as teaching",
+  check: "Checked on STACK", variants: "More random variants tried", groups: "Sorted by topic", reading: "Tried by the AI", group_review: "Each topic reviewed", missing: "What is missing", teaching: "Studied as teaching",
 };
 /* The parts in the order they tend to end, for the eye; making the groups and reviewing them is one step to the person. */
 const STEPS: AnalysisPart["id"][] = ["check", "groups", "group_review", "missing", "reading", "teaching", "variants"];
@@ -58,7 +58,7 @@ export function Now({ view }: { view: AnalysisView }) {
   const lines = [
     at("check") && (names ? `STACK is typing the model answers and the usual slips into ${names}.` : "STACK is starting on the questions."),
     at("variants") && view.now.length > 0 && `Now on ${view.now.slice(0, 3).map((q) => `${q.name} (${Math.round(q.share * 100)}%)`).join(", ")}${view.now.length > 3 ? ` and ${view.now.length - 3} more` : ""}.`,
-    at("variants") && `${view.minutes_left ? `About ${plural(view.minutes_left, "minute")} left. ` : ""}What you read below holds for the first three variants of each question. STACK is trying the others, in case one behaves differently: it is free, and anything new is added to the report.`,
+    at("variants") && `${view.minutes_left ? `About ${plural(view.minutes_left, "minute")} left. ` : ""}What you read below holds for the first three variants of each question. STACK is trying more of them, in case one behaves differently: it is free, and anything new is added to the report.`,
     at("groups") && "The AI is sorting the questions into groups by topic.",
     at("reading") && "The AI is typing answers a student might give, right and wrong. STACK marks them, and a second reader looks at every mark that seems unfair.",
     at("group_review") && "The AI is reading each group as a set: the order, the repeats.",

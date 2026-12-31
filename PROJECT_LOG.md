@@ -63,6 +63,15 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   (`analysis_run.step`). Considered: leaving the other variants out, or behind a button. On this run they had found something new in one question of 14, and a variant that breaks is what a lecturer hears of
   from a student; so they stay, but no longer as something to wait for. The bar at the foot says that pressing
   it before the end is fine: the fixes and the analysis go on side by side.
+- *"47 minutes. It was showing that it was working, so I didn't stop it."* The last step had taken 41 of them for 20 questions, and found one new thing, on the fifth variant of thirty. Measured on IDEMS's
+  server: four requests at once took 12 s, eight 31 s, so two questions at a time (tried that morning, never published) gain nothing. Now, on a shared server, the step tries up to ten variants a question,
+  the quickest questions first, and ends by itself after five minutes; "Try every variant" does the rest, with the time it would take. On one's own computer nothing changes. Considered: three
+  variants only (it would have missed that one), and STACK on every computer (Docker is too much to ask of a newcomer).
+- In the same run the server stopped answering, and three good results were written over: two became "couldn't be checked", and one, whose answers were never tried, "nothing to say". What was known
+  now stays, and after two questions with no answer the step ends and says so.
+- *"Why do I find these at once, and you and the testers don't?"* Our testers had analysed six questions at most, on a STACK of our own, with a task to finish and the page's text to read. So: the glance
+  (`tools/glance.py`), one picture a reader, no task, nine questions (what is happening, is it over, how long, what does it cost, what do you do now...), held against what was true. Tried on the pictures
+  Michele sent that day, it found again what they had found, and two things more: "21 min 52 s" doesn't say whether it is gone or left ("so far" now), and "Put the 3 right" under "1 to fix" ("the 3 you chose").
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
 

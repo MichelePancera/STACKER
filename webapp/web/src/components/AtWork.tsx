@@ -26,7 +26,7 @@ export function AtWork({ title, since, children, action, cost, share }: { title:
           {children}
         </div>
         {cost !== undefined ? <span className="small"><b>{inCents(cost)}</b> so far</span> : null}
-        {since ? <span className="at-work__time small" aria-hidden="true">{elapsed(since, now)}</span> : null}
+        {since ? <span className="at-work__time small" aria-hidden="true">{`${elapsed(since, now)} so far`}</span> : null}
         {action}
       </div>
       {share === undefined ? <span className="bar-going" aria-hidden="true" />

@@ -41,6 +41,7 @@ class ImproveBody(BaseModel):
 
 class GoBody(BaseModel):
     ai: Optional[bool] = None
+    every: bool = False
 
 
 class ChooseBody(BaseModel):
@@ -102,7 +103,7 @@ def analysis_routes(guard: Callable) -> APIRouter:
         needs_key(request, body.ai)
         of_bank(bank_name, run)
         with use_session(new_user_session()):
-            in_words(lambda: analysis_run.go(run, body.ai))
+            in_words(lambda: analysis_run.go(run, body.ai, body.every))
         return analysis_run.view(run)
 
     @router.post(base + "/{run}/stop")

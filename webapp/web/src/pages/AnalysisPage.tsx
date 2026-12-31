@@ -166,6 +166,12 @@ export function AnalysisPage() {
               onClick={() => act("ai", () => analysisApi.go(bank, run, true))}>Have the AI try them</Button>
           </div>
         ) : null}
+        {view.more && !running ? (
+          <div className="spread">
+            <p className="small muted">{`${plural(view.more.questions, "question")} ${view.more.questions === 1 ? "was" : "were"} tried on a few random variants, not on all: your STACK server is shared, and slow. All of them would take about ${plural(view.more.minutes, "minute")}, and cost nothing.`}</p>
+            <Button size="sm" loading={busy === "every"} onClick={() => act("every", () => analysisApi.go(bank, run, undefined, true))}>Try every variant</Button>
+          </div>
+        ) : null}
       </section>
 
       {view.fixes.items.length ? (
@@ -227,7 +233,7 @@ export function AnalysisPage() {
               title="A batch: you agree a plan with the AI for each question, practice students try it, and you review it. Slower. It makes an issue in your bank.">Go through them one by one</Button>
             <Button kind="primary" icon="bolt" disabled={!!view.cannot_fix_here || aiReady === false} reason={aiReady === false ? "It needs an AI key" : undefined}
               loading={busy === "fixNow"} loadingLabel="Starting…" onClick={() => act("fixNow", () => analysisApi.fixNow(bank, run))}>
-              {view.chosen === 1 ? "Put it right with the AI" : `Put the ${view.chosen} right with the AI`}</Button>
+              {view.chosen === 1 ? "Put it right with the AI" : `Put the ${view.chosen} you chose right with the AI`}</Button>
           </div>
         </div>
       ) : questionsToFix && !view.fixes.running ? (

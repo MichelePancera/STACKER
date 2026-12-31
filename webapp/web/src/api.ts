@@ -956,6 +956,7 @@ export interface AnalysisView {
   ai: boolean; running: boolean; stopping: boolean; parts: AnalysisPart[]; headline: string; conclusion: string;
   many_variants: number; variants_left: number;
   now: { name: string; share: number }[];   // the questions STACK is working on at this moment, and how much of each is done
+  more: { questions: number; minutes: number } | null;   // not tried on every variant, the shared server being slow
   step: string; minutes_left: number | null;   // which step it is at, in words, while it runs
   counts: { fix: number; doubt: number; better: number; fine: number; fixed: number };
   level_of: Record<string, AnalysisFinding["level"]>;
@@ -979,7 +980,7 @@ export const analysisApi = {
   /* The same on these questions as they stand now, each on its draft when it has one; what is found comes ticked (agents/improve.py). */
   improve: (bank: string, questions: string[]) => call<AnalysisView>("POST", `${analysesPath(bank)}/improve`, { questions }),
   view: (bank: string, run: string) => call<AnalysisView>("GET", analysesPath(bank, run)),
-  go: (bank: string, run: string, ai?: boolean) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/go`, { ai: ai ?? null }),
+  go: (bank: string, run: string, ai?: boolean, every = false) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/go`, { ai: ai ?? null, every }),
   stop: (bank: string, run: string) => call<AnalysisView>("POST", `${analysesPath(bank, run)}/stop`),
   /* `fine`: the person says it is fine as it is (or takes that back). */
   choose: (bank: string, run: string, finding: string, path: string, on: boolean, fine = false) =>
