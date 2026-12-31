@@ -44,7 +44,7 @@ ADDRESS = "http://127.0.0.1:3190"
 FILE_ENV = "LOCAL_STACK_FILE"
 HOME = "/Users/Shared/STACKER/stack"   # on a Mac: `root` in stack-local/mac/build.sh
 PUBLISHED = {"win32": {"url": "", "sha256": "", "download_mb": 136, "disk_mb": 492},
-             "darwin": {"url": "", "sha256": "", "download_mb": 60, "disk_mb": 250}}
+             "darwin": {"url": "", "sha256": "", "download_mb": 42, "disk_mb": 140}}
 OLDEST_MACOS = 13             # MACOSX_DEPLOYMENT_TARGET in stack-local/mac/build.sh
 STARTS_WITHIN = 40            # seconds; a cold computer's first start of WSL takes most of them
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

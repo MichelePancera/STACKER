@@ -19,7 +19,7 @@ The first three make a bank **on this computer**: a folder of its own, with ever
 
 ### Where STACK runs
 
-On Windows, when the app offers it, **Put STACK on this computer** downloads STACK itself (135 MB; 492 MB on disk) while you start working. Checks then take seconds, on every variant, and work without internet. Without it, the app uses IDEMS's server, shared with others: slower, and two variants first. [Settings › STACK](settings.md#stack) changes it any time.
+On Windows and on a Mac with an Apple chip, when the app offers it, **Put STACK on this computer** downloads STACK itself (136 MB on Windows, 42 MB on a Mac) while you start working. Checks then take seconds, on every variant, and work without internet. Without it, the app uses IDEMS's server, shared with others: slower, and two variants first. [Settings › STACK](settings.md#stack) changes it any time.
 
 ### An AI key
 
