@@ -210,6 +210,13 @@ function keepLines(bank: string, lines: WorkLine[]) {
   countListeners.forEach((told) => told());
 }
 
+/* What waited has just gone into the bank: no number until it is read again, rather than one that is wrong ("1 waiting", T08, 2026-12-31). */
+export function forgetCount(bank: string) {
+  if (!lastLines.delete(bank)) return;
+  countVersion += 1;
+  countListeners.forEach((told) => told());
+}
+
 function subscribeCount(told: () => void) {
   countListeners.add(told);
   return () => { countListeners.delete(told); };

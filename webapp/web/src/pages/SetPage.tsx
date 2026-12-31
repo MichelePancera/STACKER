@@ -22,6 +22,7 @@ import { APP_NAME } from "../shell/appName";
 import { hrefFor } from "../shell/pages";
 import { AddToBank } from "../work/AddToBank";
 import { forgetBankWork } from "../work/workData";
+import { forgetCount } from "../work/waiting";
 
 const AT_WORK = ["waiting", "writing", "trying"];
 const isAtWork = (q: SetQuestion) => AT_WORK.includes(q.state);
@@ -132,7 +133,7 @@ export function SetPage() {
           {toAdd.length ? (
             <AddToBank target={{ kind: "draft", bank, branch: view.branch }} titles={toAdd.map((q) => q.name)} share={{ bank, paths: toAdd.map((q) => q.file) }}
               label={toAdd.length === 1 ? "Add it to bank" : written.length < inSet.length ? `Add the ${toAdd.length} written to bank` : notIn.length < written.length || own.length ? `Add the other ${toAdd.length} to bank` : `Add all ${toAdd.length} to bank`} disabled={working.length ? "When they are all written" : undefined}
-              onDone={() => { void act("added", () => setApi.added(bank, run)); forgetBankWork(bank); }} />
+              onDone={() => { void act("added", () => setApi.added(bank, run)); forgetBankWork(bank); forgetCount(bank); }} />
           ) : written.length && !working.length && !notIn.length ? (
             <><span className="small muted"><Icon name="check" /> In your bank.</span>
               {quiz ? <Button kind="primary" to={hrefFor("new_quiz", { bank }, { questions: quiz.questions!.join(","), name: quiz.name || view.name, marks: quiz.marks!.join(","), grade: String(quiz.grade) })}>
@@ -186,7 +187,7 @@ export function SetPage() {
               inBank={isWritten(shown) && isIn(shown)} add={!notIn.includes(shown) || (notIn.length < 2 && !shown.alone) ? null : (
                 <AddToBank target={{ kind: "draft", bank, branch: shown.alone || view.branch, own: () => setApi.alone(bank, run, shown.id).then((now) => { setView(now); return now.questions.find((one) => one.id === shown.id)?.alone || now.branch; }) }}
                   titles={[shown.name]} share={{ bank, paths: [shown.file] }} kind="secondary" size="sm" label="Add only this one to bank" disabled={isAtWork(shown) ? "When it is done" : undefined}
-                  onDone={() => { void act("added", () => setApi.added(bank, run, shown.id)); forgetBankWork(bank); }} />)} />
+                  onDone={() => { void act("added", () => setApi.added(bank, run, shown.id)); forgetBankWork(bank); forgetCount(bank); }} />)} />
           </section>
         ) : null}
 

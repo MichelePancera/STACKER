@@ -43,6 +43,17 @@ none no. No app error. What they met had causes in our code more than in the AI:
 
 Not done: a French teacher still gets English around their question (the app's language is Michele's to decide); the chat's word on what it changed can still be ahead of the screen (T08).
 
+**Round 53** (eight testers on Haiku, $0.20): six finished, in 1.4 to 4.3 minutes; T54 and T08 in part (7.5 and 9). Two yes, six maybe, none no; no app error.
+
+- *"18.8 m/s" refused for the third round running* (T54), now from `stackunits(v, m/s)` in a formula box. Mending one way of writing at a time was the mistake. So
+  now the build types the model answer with a space before the unit into every such box, and a refusal sends the question back with what to set; and the rule that
+  sets it by itself reads that form too. The assistant had said "fixed" twice: with the check it can't.
+- *A second tree read the first box* (T44, by hand): it now reads the box that stands before its feedback.
+- *In progress still said "1 waiting"* after the set was added (T08): no number until it is read again.
+
+Heard again and not done: Improve starts at one press, with no word of cost (T24); a quiz from some of a set's questions takes a press for each one left out (T41);
+two questions of one set naming the same point (h, k) and (x, y) (T08).
+
 **Against a chat with an AI.** Testers set STACKER against Moodle's form and an ordinary chat, so eight standard requests (expand, add fractions, factorise,
 differentiate, solve, a line, a speed with its unit, an integral) went to three writers, one go each. Then the same 46 answers, right in several forms and wrong in
 the usual ways, were typed into each on ten variants, and the files went into a real Moodle.

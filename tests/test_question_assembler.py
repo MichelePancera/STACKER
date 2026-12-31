@@ -458,5 +458,7 @@ def test_a_value_with_its_unit_in_an_algebraic_box_is_typed_as_people_do():
     assert answers_with_a_unit("ta1", given, text) and answers_with_a_unit("ta_num*m/s^2", given, text) and answers_with_a_unit("5*(km/h)", "", text)
     assert not answers_with_a_unit("ta1", given, "<p>Simplify.</p>"), "letters, unless the question speaks of units"
     assert not answers_with_a_unit("2*m", "m: rand(5)+1;", text) and not answers_with_a_unit("3*x", "", text)
+    third = "d: 900;\nt: 40;\nvd: if d/t<10 then 1 else float(round(10*d/t)/10);\nta1: stackunits(vd, m/s);"
+    assert answers_with_a_unit("ta1", third, "<p>Find her speed.</p>") and answers_with_a_unit("stackunits(round(3.2), km/h)", "", "")
     block = _input_block(InputSpec(name="ans1", type="algebraic", tans="ta1", options={"insertstars": "1"}), with_unit=True)
     assert "<insertstars>4</insertstars>" in block and "<forbidfloat>0</forbidfloat>" in block

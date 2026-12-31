@@ -151,3 +151,12 @@ def test_a_number_is_no_constant_of_integration():
     text, given = "<p>Include the constant of integration.</p>", "p: 2*x;\nq: int(p,x);\nta1: q+k_c;"
     assert number_for_constant("ta1", given, text) == "ev(subst(5, k_c, ta1), simp)" and own_constant("ta1", given, text) == "ev(subst(C, k_c, ta1), simp)"
     assert number_for_constant("ta1", given, "<p>Find an antiderivative.</p>") == "" == number_for_constant("q", given, text)
+
+
+def test_the_unit_is_tried_after_a_space():
+    """"18.8 m/s", refused in three rounds from boxes written three ways (T54, 2026-12-31)."""
+    from agents.answer_forms import unit_after_a_space
+    text = "<p>Give it with its unit.</p>"
+    assert unit_after_a_space("ta1", "v: 3;\nta1: stackunits(v, m/s);", text) == "CT:{#first(args(ta1))#} m/s"
+    assert unit_after_a_space("ta1", "v: 3;\nta1: v*m/s;", text) == "CT:{#ev((ta1)/(m/s), simp)#} m/s"
+    assert unit_after_a_space("ta1", "ta1: 3*x;", text) == "" == unit_after_a_space("ta1", "m: 2;\nta1: 3*m;", text)

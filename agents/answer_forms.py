@@ -63,6 +63,33 @@ def _constant_in(tans: str, variables: str) -> tuple:
     return free, [name for name in sorted(free) if name in CONSTANT_LETTERS or re.fullmatch(r"[cCkK]_\w+", name)]
 
 
+_UNITS = "mm cm dm m km s ms min h g mg kg N J kJ W kW Pa kPa V A Hz K C mol L ml mL cL".split()
+SPACE_HINT = " Everybody writes the unit after a space: give this box INSERTSTARS: 4, which reads both `24 km/h` and `24km/h` (or TYPE: units)."
+
+
+def unit_of(tans: str, variables: str) -> tuple:
+    """("m/s", True) for `stackunits(v, m/s)`, ("m/s", False) for `v*m/s`; ("", False) for an answer without a unit."""
+    text = _written_out(tans, variables)
+    while text.startswith("(") and _closes_at(text) == len(text) - 1:
+        text = text[1:-1].strip()
+    if text.startswith("stackunits"):
+        unit = re.search(r",\s*([A-Za-z][A-Za-z0-9*/^() -]*)\)$", text)
+        return (unit[1].strip(), True) if unit else ("", False)
+    unit = re.search(r"\*\s*(\(?\s*[A-Za-z]+(?:\s*\^\s*\d+)?(?:\s*[*/]\s*[A-Za-z]+(?:\s*\^\s*\d+)?)?\s*\)?)$", text)
+    names, own = re.findall(r"[A-Za-z]+", unit[1]) if unit else [], _ASSIGNED.findall(variables or "")
+    return (unit[1].strip("() "), False) if names and all(name in _UNITS and name not in own for name in names) else ("", False)
+
+
+def unit_after_a_space(tans: str, variables: str, question_text: str) -> str:
+    """"18.8 m/s", as everybody types it: refused three rounds running, each time from a box written another way (T54)."""
+    from agents.question_assembler import answers_with_a_unit
+    unit, declared = unit_of(tans, variables)
+    if not answers_with_a_unit(tans, variables, question_text):
+        return ""
+    value = f"first(args({tans.strip()}))" if declared else f"ev(({tans.strip()})/({unit}), simp)"
+    return f"CT:{{#{value}#}} {unit}"
+
+
 NUMBER_HINT = (
     " A particular number is no constant of integration: treat it as the missing constant. The answer test Int says so by itself "
     "(the variable as TESTOPTIONS); by hand, check that the answer holds a letter besides the variable.")

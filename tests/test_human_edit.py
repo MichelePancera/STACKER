@@ -509,3 +509,11 @@ def test_a_new_prt_takes_its_inputs_model_answer_when_it_has_one():
     ]
     (prt,) = sections_for_new_tags(sections)
     assert prt.label == "PRT prt_ans1" and prt.body == "NODE 0:\nSANS: ans1\nTANS: ta1\nTRUESCORE: 1\nFALSESCORE: 0"
+
+
+def test_a_new_tree_reads_the_box_before_it():
+    """T44, 2026-12-31: a tree called "vertex" read the first box, the roots'."""
+    from agents.human_edit import _input_for_prt
+    text = "[[input:roots]] [[feedback:zeros]] [[input:v]] [[validation:v]] [[feedback:vertex]]"
+    inputs = {"roots": "", "v": ""}
+    assert _input_for_prt("zeros", inputs, text) == "roots" and _input_for_prt("vertex", inputs, text) == "v" and _input_for_prt("prt1", inputs) == "roots"

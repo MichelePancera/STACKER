@@ -181,22 +181,17 @@ _HOUSE_INSERTSTARS = "1"
 # With units, both (4), whatever the Author chose: "24 km/h" is how everybody writes it, and below 4 STACK refuses it, or
 # "24km/h" (checked on the engine with each option). A teacher asked for it over three builds and gave up (T54, 2026-12-30).
 _UNITS_INSERTSTARS = "4"
-_UNITS = "mm cm dm m km s ms min h g mg kg t N J kJ W kW Pa kPa V A Hz K C mol L ml mL cL".split()
-_SAYS_UNIT = re.compile(r"\b(?:units?|unit(?:à|a) di misura|unités?|Einheit(?:en)?|unidad(?:es)?)\b", re.I)
-
-
 def answers_with_a_unit(tans: str, question_variables: str, question_text: str) -> bool:
     """
-    Whether an algebraic box takes a value with its unit, `ta1: v*m/s`, in a question that speaks of units: written so rather than as a
-    `units` box, "31.6 m/s" was refused for its space, and the text told the student to leave it out (T54, 2026-12-31).
+    Whether an algebraic box takes a value with its unit, `v*m/s` or `stackunits(v, m/s)`: written so rather than as a `units` box,
+    "31.6 m/s" was refused for its space, and the text told the student to leave it out (T54, 2026-12-31, twice).
     """
-    given = {name: value for name, value in re.findall(r"(?m)^\s*([A-Za-z_]\w*)\s*:\s*([^;$]+)[;$]", question_variables or "")}
-    said = given.get((tans or "").strip(), tans or "")
-    last = re.search(r"\*\s*\(?\s*([A-Za-z]+)(?:\s*\^\s*\d+)?(?:\s*[*/]\s*([A-Za-z]+)(?:\s*\^\s*\d+)?)?\s*\)?\s*$", said)
-    names = [name for name in (last.groups() if last else ()) if name]
-    return bool(names) and all(name in _UNITS and name not in given for name in names) and bool(_SAYS_UNIT.search(question_text or ""))
+    from agents.answer_forms import unit_of
+    unit, declared = unit_of(tans, question_variables)
+    return bool(unit) and (declared or bool(_SAYS_UNIT.search(question_text or "")))
 
 
+_SAYS_UNIT = re.compile(r"\b(?:units?|unit(?:à|a) di misura|unités?|Einheit(?:en)?|unidad(?:es)?)\b(?! (?:vector|circle|normal|tangent|square|step|matrix|length|interval))", re.I)
 _TYPED_INPUT_TYPES = ("algebraic", "equiv", "matrix", "varmatrix", "textarea")
 
 

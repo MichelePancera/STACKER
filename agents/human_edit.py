@@ -518,13 +518,18 @@ def _key_value(body: str, key: str) -> str:
     return ""
 
 
-def _input_for_prt(prt_name: str, inputs: dict) -> str:
-    """The input a new PRT most likely grades: prt_ans2 -> ans2, prt2 -> ans2, else the first input."""
+def _input_for_prt(prt_name: str, inputs: dict, text: str = "") -> str:
+    """The input a new PRT most likely grades: prt_ans2 -> ans2, prt2 -> ans2, else the box last seen before its feedback in the text
+    (a tree called "vertex" read the first box, the roots', and only an error said so: T44, 2026-12-31), else the first input."""
     if prt_name.startswith("prt_") and prt_name[4:] in inputs:
         return prt_name[4:]
     digits = re.search(r"(\d+)$", prt_name)
     if digits and f"ans{digits.group(1)}" in inputs:
         return f"ans{digits.group(1)}"
+    before = re.split(rf"\[\[\s*feedback\s*:\s*{re.escape(prt_name)}\s*\]\]", text)[0] if text else ""
+    boxes = [name for name in _INPUT_TAG.findall(before) if name in inputs]
+    if boxes:
+        return boxes[-1]
     return next(iter(inputs), "")
 
 
@@ -550,7 +555,7 @@ def sections_for_new_tags(sections: list) -> list:
         if f"PRT {name}" in labels or name in seen_prts:
             continue
         seen_prts.add(name)
-        graded = _input_for_prt(name, inputs)
+        graded = _input_for_prt(name, inputs, text)
         # Scores written out, as Moodle's form starts a node (2026-10-20: a
         # branch that ends the tree must state its score).
         body = f"NODE 0:\nSANS: {graded}\nTANS: {_key_value(inputs.get(graded, ''), 'TANS')}\nTRUESCORE: 1\nFALSESCORE: 0"

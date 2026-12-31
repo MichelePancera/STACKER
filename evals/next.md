@@ -10,14 +10,14 @@ would accept. `python tools/evals.py left` lists what wasn't finished in its lat
 Four things come before real lecturers get it: everybody finishes; "would you use it?" answered yes and not maybe; a clean install and
 a real import in Moodle; an update tried from one published version to the next.
 
-## Would they use it? (rounds 47 to 52: 9 yes, 40 maybe, 0 no)
+## Would they use it? (rounds 47 to 53: 11 yes, 46 maybe, 0 no)
 
 What they set it against is Moodle's own form and a chat with an AI. Better than the form: the live preview, the variants side by side, many answers
 at once, the versions. Better than a chat: STACK really runs and marks. Worse: slower, wordier, more to learn. Tried on eight standard requests (log, 2026-12-31): Haiku in a
 chat 0 of 8 files work, Haiku in STACKER 8, Sonnet in a chat 8, marking as well as ours. So what is ours is the rest: sets, one's own bank, changing, proof. Why "maybe":
 the trip to Moodle (tried on a real one since, `tools/test_moodle.py`; the app doesn't say so yet); what was checked (said since round 50, to be measured); too much to read (reviews folded since round 50); waits.
 
-## Still stops people (rounds 42 to 52, 2026-12-31)
+## Still stops people (rounds 42 to 53, 2026-12-31)
 
 - **An ugly variant in several questions** (T56): only one of them was mended.
 - **Two questions at once** (T18): the chat and the pill mix the two; which is which isn't said.
