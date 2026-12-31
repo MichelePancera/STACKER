@@ -112,8 +112,8 @@ def test_the_icon_holds_every_size_windows_asks_for(build):
     assert {16, 32, 48, 256} <= set(sizes)
 
 
-def test_the_mac_installer_is_named_for_its_chip_and_carries_no_git(build):
-    """2026-12-01: a .dmg for each of Apple's chips; git is Apple's own, gh is carried, unpacked to be run."""
+def test_the_mac_installer_is_named_for_its_chip_and_carries_git_and_gh(build):
+    """2026-12-01: a .dmg for each of Apple's chips; git too since 2026-12-31, as a new Mac has none."""
     import fetch_tools
 
     assert build["mac"]["identity"] is None   # no Apple account: signed ad hoc by build_app.py itself
@@ -122,7 +122,8 @@ def test_the_mac_installer_is_named_for_its_chip_and_carries_no_git(build):
     assert build_app._installer_name(mac=True, arch="arm64") == f"STACKER-{version}-Mac-Apple-silicon.dmg"
     assert build_app._installer_name(mac=True, arch="x64") == f"STACKER-{version}-Mac-Intel.dmg"
     assert build_app._installer_name(mac=False, linux=False) == f"STACKER-Setup-{version}.exe"
-    assert list(fetch_tools.tools_here("darwin", "arm64")) == ["gh"]
+    assert list(fetch_tools.tools_here("darwin", "arm64")) == ["git", "gh"]
+    assert list(fetch_tools.tools_here("darwin", "x86_64")) == ["gh"]
     assert "macOS_amd64" in fetch_tools.tools_here("darwin", "x86_64")["gh"]["url"]
     assert list(fetch_tools.tools_here("win32")) == ["git", "gh"]
 
@@ -217,3 +218,15 @@ def test_an_app_folder_is_checked_for_its_fuses_and_its_parts(tmp_path, build):
 
     exe.unlink()
     assert build_app.app_problems(str(folder), mac=False, linux=False) == [f"{exe} is missing"]
+
+
+def test_a_macs_git_is_only_git(tmp_path):
+    """GitHub Desktop's git comes with a sign-in program and git-lfs, 130 MB of its 157 (2026-12-31)."""
+    import fetch_tools
+    core = tmp_path / "libexec" / "git-core"
+    (core / "it").mkdir(parents=True)
+    for name in ("git", "git-remote-http", "git-submodule", "git-lfs", "git-credential-manager.dll", "System.Text.Json.dll"):
+        (core / name).write_text("x")
+    fetch_tools._only_git(str(tmp_path))
+    assert sorted(os.listdir(core)) == ["git", "git-remote-http", "git-submodule"]
+    fetch_tools._only_git(str(tmp_path / "it"))   # Windows' MinGit and gh have no such folder

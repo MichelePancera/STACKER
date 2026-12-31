@@ -1,0 +1,29 @@
+# The whole test suite on a Mac with Apple's chip: it had only ever run on Windows, and people use the app, and Claude Code
+# in this repo, on Macs too (Michele, 2026-12-31).
+name: Tests on a Mac
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-stack]
+    paths: ["agents/**", "webapp/server/**", "tests/**", "bank_tools/**", ".github/workflows/tests-on-mac.yml"]
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - run: python -m pip install -q -r requirements.txt
+      - run: |
+          git config --global user.name "Tests"
+          git config --global user.email "tests@example.com"
+      - run: python -m pytest -n auto -q --tb=short $(ls tests/test_*.py | awk -v part=${{ matrix.part }} 'NR % 3 == part')

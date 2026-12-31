@@ -53,7 +53,9 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 from typing import Callable, Optional
@@ -110,10 +112,43 @@ _SERVER_LOG_LIMIT_BYTES = 5_000_000
 
 # Where the packaged app keeps git and gh, under the folder of its server program
 # (packaging/build_server.py puts them there): MinGit's cmd\git.exe, gh's bin\gh.exe.
-BUNDLED_GIT = os.path.join("tools", "git", "cmd")
+BUNDLED_GIT = os.path.join("tools", "git", "cmd" if sys.platform == "win32" else "bin")
 BUNDLED_GH = os.path.join("tools", "gh", "bin")
-# gh's program in that folder: a Mac's has no ".exe", and carries no git (Apple's is used).
+# gh's program in that folder: a Mac's has no ".exe".
 GH_PROGRAM = "gh.exe" if sys.platform == "win32" else "gh"
+
+
+def _has_git() -> bool:
+    """
+    Whether this Mac has a git that runs. A new one has only /usr/bin/git, a stand-in that opens a window to install Apple's
+    command line tools; xcode-select says whether they are there without opening it.
+    """
+    found = shutil.which("git")
+    if found != "/usr/bin/git":
+        return bool(found)
+    return subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0
+
+
+def _carried_git(app_dir: str, environ) -> list:
+    """
+    The folder of the app's own git to put on PATH, or none. On Windows always. On a Mac only when the computer has none
+    (2026-12-31): a person's own knows their sign-ins (the Keychain's helper comes with Apple's git, not with ours).
+    Ours was made to stand anywhere, so it is told where its parts are.
+    """
+    folder = os.path.join(app_dir, BUNDLED_GIT)
+    if not os.path.isdir(folder) or (sys.platform == "darwin" and _has_git()):
+        return []
+    if sys.platform == "darwin":
+        environ.update(where_its_parts_are(folder))
+    return [folder]
+
+
+def where_its_parts_are(folder: str) -> dict:
+    """What a Mac's git carried by the app has to be told; `folder`: the one its program is in."""
+    root = os.path.dirname(folder)
+    return {"GIT_EXEC_PATH": os.path.join(root, "libexec", "git-core"),
+            "GIT_TEMPLATE_DIR": os.path.join(root, "share", "git-core", "templates"),
+            "GIT_CONFIG_SYSTEM": os.path.join(root, "etc", "gitconfig")}
 
 
 def use_bundled_tools(app_dir: str, environ=os.environ) -> list:
@@ -130,8 +165,7 @@ def use_bundled_tools(app_dir: str, environ=os.environ) -> list:
     promise a value that isn't there and stop ("missing config value",
     exit 128). MinGit has no helper of its own, and gh's is added last.
     """
-    added = [os.path.join(app_dir, folder) for folder in (BUNDLED_GIT, BUNDLED_GH)
-             if os.path.isdir(os.path.join(app_dir, folder))]
+    added = _carried_git(app_dir, environ) + [folder for folder in [os.path.join(app_dir, BUNDLED_GH)] if os.path.isdir(folder)]
     if added:
         environ["PATH"] = os.pathsep.join(added + [environ.get("PATH", "")])
     gh = os.path.join(app_dir, BUNDLED_GH, GH_PROGRAM)

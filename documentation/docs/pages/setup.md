@@ -19,7 +19,7 @@ The first three make a bank **on this computer**: a folder of its own, with ever
 
 ### Where STACK runs
 
-On Windows, when the app offers it, **Put STACK on this computer** downloads STACK itself (135 MB; 492 MB on disk) while you start working. Checks then take seconds, on every variant, and work without internet. Without it, the app uses IDEMS's server, shared with others: slower, and two variants first. [Settings › STACK](settings.md#stack) changes it any time.
+On Windows and on a Mac with an Apple chip, when the app offers it, **Put STACK on this computer** downloads STACK itself (136 MB on Windows, 42 MB on a Mac) while you start working. Checks then take seconds, on every variant, and work without internet. Without it, the app uses IDEMS's server, shared with others: slower, and two variants first. [Settings › STACK](settings.md#stack) changes it any time.
 
 ### An AI key
 
@@ -31,7 +31,7 @@ Under the choices, **Add it now** takes a key for one AI provider: **Anthropic (
 ## If something doesn't work
 
 - **"We can't reach GitHub."**: only copying a bank from GitHub needs it. **Try again** when you are connected, or go **Back** and start another way.
-- **"The app couldn't start git…"**: git keeps every version of your questions. Windows has it with the app; on a Mac, the message says what to type once in Terminal.
+- **"The app couldn't start git…"**: git keeps every version of your questions. the app has it on Windows and on a Mac with an Apple chip; on an older Mac, the message says what to type once in Terminal.
 - **No internet**: the example bank opens, and its questions show as they first look. Checking an answer waits for the connection.
 
 Outside the desktop app, Setup says it is part of the desktop app and offers **Go to your questions**.

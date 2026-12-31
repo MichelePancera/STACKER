@@ -172,8 +172,17 @@ SERVER_PROGRAM = "stack-authoring-server" + (".exe" if WINDOWS else "")
 
 
 def check_tools(app):
-    # A Mac's app carries no git: Apple's is used.
-    git = os.path.join(app, "tools", "git", "cmd", "git.exe") if WINDOWS else shutil.which("git")
+    # A Mac with an Apple chip has one for when the computer has none; Linux uses the system's.
+    carried = os.path.join(app, "tools", "git", *(("cmd", "git.exe") if WINDOWS else ("bin", "git")))
+    git = carried if WINDOWS or os.path.isfile(carried) else shutil.which("git")
+    if git == carried and not WINDOWS:   # this Mac has a git of its own: the app's is tried all the same, as on a Mac without
+        from webapp.server.desktop import where_its_parts_are
+        os.environ.update(where_its_parts_are(os.path.dirname(git)))
+        out = subprocess.run([git, "ls-remote", "https://github.com/desktop/dugite-native", "HEAD"], capture_output=True, text=True,
+                             env={**os.environ, "PATH": f"{os.path.dirname(git)}:/usr/bin:/bin"})
+        if out.returncode != 0:
+            fail(f"the app's git over the internet: {out.stderr[:300]}")
+        ok("the app's git reads a repository over the internet")
     gh = os.path.join(app, "tools", "gh", "bin", "gh.exe" if WINDOWS else "gh")
     for tool in (git, gh):
         out = subprocess.run([tool, "--version"], capture_output=True, text=True)

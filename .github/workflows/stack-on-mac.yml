@@ -1,0 +1,103 @@
+# STACK as a Mac's own program (stack-local/mac/), on GitHub's own Macs with Apple's chip: built, then tried on a Mac that has
+# nothing of what built it, its answers, pictures and widgets compared word for word with those of the STACK in Docker
+# (tools/same_answers.py). Mac users must be as well served as Windows' (Michele, 2026-12-31). By hand, and when something of it
+# changes on its branch.
+name: STACK on a Mac
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-stack]
+    paths: ["stack-local/mac/**", "stack-api/compiled_cache/**", ".github/workflows/stack-on-mac.yml", "tools/same_answers.py", "tools/try_local_stack.py", "agents/local_stack.py", "tests/stack_answers_expected.json.gz"]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        id: kept
+        with:
+          path: |
+            ~/work-stack/maxima
+            ~/work-stack/bin
+          key: stack-mac-programs-${{ hashFiles('stack-local/mac/build.sh') }}
+          restore-keys: stack-mac-programs-
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # what builds PHP looks for its sources on GitHub, which soon refuses who doesn't say who they are
+        run: bash stack-local/mac/build.sh "$HOME/work-stack"
+      # Kept even when a later step fails: they take a quarter of an hour to build.
+      - if: always() && steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/work-stack/maxima
+            ~/work-stack/bin
+          key: ${{ steps.kept.outputs.cache-primary-key }}
+      - run: tar czf "$HOME/work-stack/questions.tar.gz" -C "$HOME/work-stack/questions" stacklibrary
+      - uses: actions/upload-artifact@v5
+        with:
+          name: stack-mac
+          path: |
+            ~/work-stack/stack-mac.tar.gz
+            ~/work-stack/questions.tar.gz
+          retention-days: 14
+      # Tried here at once too, with everything that built it put away: when GitHub has no second Mac to give (it gives up after a
+      # quarter of an hour, 2026-12-31) there is still an answer.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install --quiet -r requirements.txt
+      - name: Tried on this Mac, with what built it put away
+        run: |
+          mkdir "$RUNNER_TEMP/trial"
+          mv "$HOME/work-stack/stack-mac.tar.gz" "$RUNNER_TEMP/trial/"
+          tar xzf "$HOME/work-stack/questions.tar.gz" -C "$RUNNER_TEMP/trial"
+          mv "$HOME/work-stack" "$HOME/work-stack-away"
+          sudo mv /opt/homebrew /opt/homebrew-away
+          sudo mv /Users/Shared/STACKER /Users/Shared/STACKER-away   # where it was built is where the app puts it
+          LOCAL_STACK_FILE="$RUNNER_TEMP/trial/stack-mac.tar.gz" python tools/try_local_stack.py "$RUNNER_TEMP/trial/stacklibrary" answers.json.gz
+      - name: Nothing of it left running
+        if: always()
+        run: if pgrep -fl STACKER/stack; then exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: answers-where-built
+          path: "*.json.gz"
+          if-no-files-found: ignore
+
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-26]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v5
+        with:
+          name: stack-mac
+      - run: pip install --quiet -r requirements.txt
+      - name: A Mac without Homebrew, like a lecturer's
+        run: |
+          sudo mv /opt/homebrew /opt/homebrew-away
+          mkdir questions && tar xzf questions.tar.gz -C questions
+      - name: Put there by the app, asked the questions, used by Analyze, taken away
+        run: LOCAL_STACK_FILE="$PWD/stack-mac.tar.gz" python tools/try_local_stack.py questions/stacklibrary answers.json.gz
+      - name: Nothing of it left running
+        if: always()
+        run: if pgrep -fl STACKER/stack; then exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: answers-${{ matrix.system }}
+          path: "*.json.gz"
+          if-no-files-found: ignore

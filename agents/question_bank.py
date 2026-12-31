@@ -169,6 +169,11 @@ def _safe_questions_filesystem_path(relative_path: str, bank_root: str, layout: 
     (which, as the docstring above explains, can miss a drive-letter path).
     """
     questions_root = os.path.abspath(os.path.join(bank_root, _layout_for(layout).root_folder))
+    # Windows' own ways out, refused everywhere: on a Mac they are odd but legal
+    # file names, and the same bank is then cloned on a Windows computer.
+    if "\\" in relative_path or re.match(r"[A-Za-z]:", relative_path):
+        if os.name != "nt":
+            raise ValueError(f"'{relative_path}' is not a valid question-bank path.")
     candidate = os.path.abspath(os.path.join(questions_root, relative_path))
     if os.path.commonpath([questions_root, candidate]) != questions_root:
         raise ValueError(f"'{relative_path}' is not a valid question-bank path.")

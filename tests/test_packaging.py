@@ -178,20 +178,22 @@ def test_outside_the_app_the_hook_still_runs_python_and_the_checker(monkeypatch)
 # --- The app's own git and gh -------------------------------------------------------------
 
 
-def _app_with_tools(tmp_path):
-    (tmp_path / "tools" / "git" / "cmd").mkdir(parents=True)
+def _app_with_tools(tmp_path, monkeypatch=None):
+    if monkeypatch:
+        monkeypatch.setattr(desktop, "_has_git", lambda: False)   # a new Mac
+    (tmp_path / desktop.BUNDLED_GIT).mkdir(parents=True)
     (tmp_path / "tools" / "gh" / "bin").mkdir(parents=True)
     (tmp_path / "tools" / "gh" / "bin" / desktop.GH_PROGRAM).write_bytes(b"")
     return str(tmp_path)
 
 
-def test_the_apps_git_and_gh_come_first_and_git_signs_in_through_gh(tmp_path):
-    app = _app_with_tools(tmp_path)
+def test_the_apps_git_and_gh_come_first_and_git_signs_in_through_gh(tmp_path, monkeypatch):
+    app = _app_with_tools(tmp_path, monkeypatch)
     environ = {"PATH": "system32"}
 
     added = desktop.use_bundled_tools(app, environ)
 
-    assert added == [os.path.join(app, "tools", "git", "cmd"), os.path.join(app, "tools", "gh", "bin")]
+    assert added == [os.path.join(app, desktop.BUNDLED_GIT), os.path.join(app, "tools", "gh", "bin")]
     assert environ["PATH"].split(os.pathsep) == added + ["system32"]
     gh = os.path.join(app, "tools", "gh", "bin", desktop.GH_PROGRAM).replace(os.sep, "/")
     assert environ["GIT_CONFIG_COUNT"] == "1"
@@ -203,8 +205,8 @@ def test_the_apps_git_and_gh_come_first_and_git_signs_in_through_gh(tmp_path):
         assert environ[f"GIT_CONFIG_KEY_{i}"] and environ[f"GIT_CONFIG_VALUE_{i}"]
 
 
-def test_settings_already_given_through_the_environment_are_kept(tmp_path):
-    app = _app_with_tools(tmp_path)
+def test_settings_already_given_through_the_environment_are_kept(tmp_path, monkeypatch):
+    app = _app_with_tools(tmp_path, monkeypatch)
     environ = {"PATH": "", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.longpaths", "GIT_CONFIG_VALUE_0": "true"}
 
     desktop.use_bundled_tools(app, environ)
@@ -212,6 +214,19 @@ def test_settings_already_given_through_the_environment_are_kept(tmp_path):
     assert environ["GIT_CONFIG_COUNT"] == "2"
     assert environ["GIT_CONFIG_KEY_0"] == "core.longpaths"
     assert environ["GIT_CONFIG_KEY_1"] == "credential.https://github.com.helper"
+
+
+def test_a_mac_uses_its_own_git_and_the_apps_when_it_has_none(tmp_path, monkeypatch):
+    """A new Mac asked for Apple's tools, a gigabyte and more, before its first bank (2026-12-31)."""
+    app = _app_with_tools(tmp_path)
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    monkeypatch.setattr(desktop, "_has_git", lambda: True)
+    environ = {"PATH": "x"}
+    assert desktop.use_bundled_tools(app, environ) == [os.path.join(app, desktop.BUNDLED_GH)] and "GIT_EXEC_PATH" not in environ
+    monkeypatch.setattr(desktop, "_has_git", lambda: False)
+    environ = {"PATH": "x"}
+    assert desktop.use_bundled_tools(app, environ)[0] == os.path.join(app, desktop.BUNDLED_GIT)
+    assert environ["GIT_EXEC_PATH"].startswith(os.path.join(app, "tools", "git"))
 
 
 def test_outside_the_packaged_app_nothing_changes(tmp_path):

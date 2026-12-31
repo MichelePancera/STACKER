@@ -138,6 +138,17 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   it is pressed. *"In your bank now"* stands on the card of a question written in the chat, whose older words still say it is a draft; rewriting what an
   assistant said was the other way, and a conversation should stay as it was. *Every variant tried: 0* counted only deployed ones.
   questions of STACK's library; now 60 of 60 alike, at the same speed. The 28 questions it was tried on before included none of that kind.
+- **STACK as a Mac's own program**, beside the Linux Windows uses (Michele: "many of the first beta testers would have Macs... as satisfied as those on
+  Windows"). Maxima is built for Apple's chip and saved with STACK already in it, PHP and gnuplot are a file each, and all of it stands in one folder,
+  `/Users/Shared/STACKER/stack`: 42 MB to download, 140 on disk, macOS 13 or later, nothing else to install. Built and tried on GitHub's Macs, free, at every change
+  (`.github/workflows/stack-on-mac.yml`): put there by the app's own code on a Mac without Homebrew, asked 60 questions, 8 pictures and 4 widgets whose
+  answers must be those of the STACK in Docker word for word, used by Analyze, taken away with nothing left running. Other ways considered: Docker Desktop (a program of its
+  own, with a licence for institutions), a small Linux through Apple's Virtualization framework (kept as the way back, heavier), rented Macs (15 to 32 dollars a day, not needed).
+  Intel Macs are left out (Michele); they use IDEMS's server.
+- **The tests run on a Mac too** (`tests-on-mac.yml`), for the first time: 6 of about 4,950 failed. Five were tests written with a Windows address or folder;
+  one was ours: a bank's file named `..\..\x.xml` was refused only on Windows, and is now refused everywhere, since the same bank is read on both.
+- **A Mac's app brings git with it**, used only when the Mac has none: a new one has a stand-in that asks for Apple's tools, a gigabyte and more, before the first bank.
+  It is the git GitHub Desktop is made with, less its sign-in program. Its own always first: the Keychain's sign-ins come with Apple's git.
 - GitHub's run of the tests goes in four parts: whole, it took 19 minutes of the 20 it has.
 
 ## 2026-12-31: a wait you can see through, the tree in sight, and nothing said that isn't so
