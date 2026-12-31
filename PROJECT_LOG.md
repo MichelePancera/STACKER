@@ -158,6 +158,8 @@ Michele tried the app as a newcomer would and wrote down what they met. What eac
   - *"1 nothing to say", and no way to know which.* The analysis names the questions that are good as they are, and says that an idea on one is listed but not counted.
   - *"No obvious diff before I added it."* **What changed** is a button on a draft, beside Edit; it was only at the foot of the versions' menu. Considered: the lines open on the page itself; it is long already.
   - The list's "Put in the bank by a person" covered the date: "By a person" there. The tick no longer says a question's "own tests pass" when it may have none.
+- **"What goes to the AI, and where is my work kept?"** (T57, T58; the last thing between a careful lecturer and unpublished exams). One page of the documentation, *Your work and your data*: a table of what is kept and where,
+  one of what leaves, to whom and when, in what cases nothing does; linked under every box for an AI key and in About. Written from the code, reports to our public page included. Considered: a notice at the first start; nobody reads one before having something to lose.
 - **Two saves in the same instant** (`agents/batch.py`). A batch's file was known by its size and its time; Windows' clock moves every 16 ms, so of two changes of one length within that, the second was read as the first,
   and the next save would have written it away. Two red tests on GitHub's computers, never here. Forgotten at each save now. Considered: running those tests again; they were right.
 - **The Mac's STACK failed its first whole trial**, 1 answer of 69: its PHP lacked `intl`, which STACK asks at every question for the language. Our rehearsal here had used a PHP that has it. Added to the build, and

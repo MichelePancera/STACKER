@@ -31,6 +31,9 @@ export function helpFor(pathname: string, search: string): string {
   return found && found.page.level !== "unlisted" ? `/help/pages/${found.page.id}/` : "/help/";
 }
 
+/* Where one's work is kept and what leaves the computer, to whom: asked by two newcomers of eight, who found it said nowhere (2026-12-31). */
+export const DataLink = () => <a href="/help/concepts/your-data/" target="_blank" rel="noopener">Where your work is kept, and what leaves this computer ↗</a>;
+
 /* The words and the one link: the ? dialog's body, and Setup's Ready step. */
 export function AboutStacker() {
   const { pathname, search } = useLocation();
@@ -41,6 +44,7 @@ export function AboutStacker() {
       <p>{ABOUT_WORDS.custom}</p>
       <p className="muted"><b>{ABOUT_WORDS.sharing_title}.</b> {ABOUT_WORDS.sharing}</p>
       <p><a href={helpFor(pathname, search)} target="_blank" rel="noopener">{ABOUT_WORDS.docs} ↗</a></p>
+      <p><DataLink /></p>
       <p><ReportLink about="">{ABOUT_WORDS.report}</ReportLink></p>
     </>
   );

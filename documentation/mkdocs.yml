@@ -90,6 +90,7 @@ nav:
       - concepts/stack.md
       - concepts/moodle.md
       - concepts/costs-and-keys.md
+      - concepts/your-data.md
   - Glossary: glossary.md
   - Developers: developers/index.md
   - Contributors: contributors/writing-pages.md

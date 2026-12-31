@@ -13,6 +13,7 @@ import {
 } from "../api";
 import { forgetBanks } from "../bankData";
 import { Button, ErrorCard, Icon } from "../components/ui";
+import { DataLink } from "../shell/Overview";
 
 // --- The settings, shared by every page that shows them ---------------------------------
 
@@ -217,6 +218,7 @@ export function KeyForm({ provider: p, onSaved }: { provider: ProviderState; onS
         <input className="input" id={id} type="password" placeholder="paste your key here" autoComplete="off" spellCheck={false}
           value={key} onChange={(e) => setKey(e.target.value)} aria-invalid={state === "refused" || undefined} />
       </Field>
+      <p className="small"><DataLink /></p>
       {state === "refused" ? <ErrorCard title={`${name} refused this key.`} safe={`It may be mistyped, expired or revoked. Copy it again from your ${name} account. Nothing was saved.`} details={detail} /> : null}
       {state === "unreachable" ? <ErrorCard title={`We couldn't reach ${name}.`} safe="Check this computer's internet connection, then try again. Nothing was saved." details={detail} /> : null}
       <div><Button kind="primary" loading={state === "testing"} loadingLabel="Checking…" disabled={!key.trim()}
